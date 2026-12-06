@@ -1,0 +1,256 @@
+name: Build Desktop Releases (Windows, macOS, Linux)
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-macos:
+    name: macOS Universal (Apple Silicon + Intel)
+    runs-on: macos-14
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain & universal targets
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+
+      - name: Cache Cargo registry & build artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "geiger-launcher -> target"
+
+      - name: Build Universal plugin_geiger_native.dylib
+        run: bash plugin-geiger-native/build_unix.sh
+
+      - name: Run unit tests on macOS
+        run: cargo test --locked --manifest-path geiger-launcher/Cargo.toml
+
+      - name: Build Geiger-Launcher & geiger-cli (Apple Silicon arm64)
+        run: cargo build --locked --release --manifest-path geiger-launcher/Cargo.toml --target aarch64-apple-darwin
+
+      - name: Build Geiger-Launcher & geiger-cli (Intel x86_64)
+        run: cargo build --locked --release --manifest-path geiger-launcher/Cargo.toml --target x86_64-apple-darwin
+
+      - name: Assemble Universal macOS binaries, .app bundle, .tar.gz, and .dmg
+        run: |
+          set -euo pipefail
+          mkdir -p dist/macos
+          lipo -create \
+            geiger-launcher/target/aarch64-apple-darwin/release/Geiger-Launcher \
+            geiger-launcher/target/x86_64-apple-darwin/release/Geiger-Launcher \
+            -output dist/macos/Geiger-Launcher
+          lipo -create \
+            geiger-launcher/target/aarch64-apple-darwin/release/geiger-cli \
+            geiger-launcher/target/x86_64-apple-darwin/release/geiger-cli \
+            -output dist/macos/geiger-cli
+          cp -f geiger-launcher/assets/plugin_geiger_native.dylib dist/macos/plugin_geiger_native.dylib
+          chmod 755 dist/macos/Geiger-Launcher dist/macos/geiger-cli dist/macos/plugin_geiger_native.dylib
+
+          # Create native macOS .app bundle
+          APP_DIR="dist/dmg_stage/Geiger Launcher.app"
+          mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources"
+          cp -f dist/macos/Geiger-Launcher "$APP_DIR/Contents/MacOS/Geiger-Launcher"
+          cp -f dist/macos/geiger-cli "$APP_DIR/Contents/MacOS/geiger-cli"
+          cp -f dist/macos/plugin_geiger_native.dylib "$APP_DIR/Contents/Resources/plugin_geiger_native.dylib"
+
+          cat > "$APP_DIR/Contents/Info.plist" <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>CFBundleDisplayName</key>
+            <string>Geiger Launcher</string>
+            <key>CFBundleExecutable</key>
+            <string>Geiger-Launcher</string>
+            <key>CFBundleIdentifier</key>
+            <string>com.vinhelysia.geiger-launcher</string>
+            <key>CFBundleInfoDictionaryVersion</key>
+            <string>6.0</string>
+            <key>CFBundleName</key>
+            <string>Geiger Launcher</string>
+            <key>CFBundlePackageType</key>
+            <string>APPL</string>
+            <key>CFBundleShortVersionString</key>
+            <string>1.7.0</string>
+            <key>CFBundleVersion</key>
+            <string>1.7.0</string>
+            <key>LSMinimumSystemVersion</key>
+            <string>11.0</string>
+            <key>NSHighResolutionCapable</key>
+            <true/>
+          </dict>
+          </plist>
+          PLIST
+
+          codesign --force --deep --sign - "$APP_DIR"
+          codesign --force --sign - dist/macos/Geiger-Launcher dist/macos/geiger-cli
+
+          cp -f LICENSE NOTICE README.md README.vi.md dist/macos/
+          tar -C dist/macos -czf dist/Geiger-Launcher-macOS-universal.tar.gz \
+            Geiger-Launcher geiger-cli plugin_geiger_native.dylib LICENSE NOTICE README.md README.vi.md
+
+          cp -f LICENSE NOTICE README.md README.vi.md dist/dmg_stage/
+          hdiutil create -volname "Geiger Launcher" \
+            -srcfolder dist/dmg_stage \
+            -ov -format UDZO \
+            dist/Geiger-Launcher-macOS-universal.dmg
+
+      - name: Upload macOS release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-universal
+          path: |
+            dist/Geiger-Launcher-macOS-universal.tar.gz
+            dist/Geiger-Launcher-macOS-universal.dmg
+
+  build-linux:
+    name: Linux x86_64 (glibc 2.35+)
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Linux desktop GUI & build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential pkg-config \
+            libgtk-3-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev \
+            libxkbcommon-dev libxkbcommon-x11-0 libssl-dev libgl1-mesa-dev libfontconfig1-dev
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo registry & build artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "geiger-launcher -> target"
+
+      - name: Build native Linux plugin_geiger_native.so
+        run: bash plugin-geiger-native/build_unix.sh
+
+      - name: Run unit tests on Linux
+        run: cargo test --locked --manifest-path geiger-launcher/Cargo.toml
+
+      - name: Build Geiger-Launcher & geiger-cli (Linux x86_64)
+        run: cargo build --locked --release --manifest-path geiger-launcher/Cargo.toml
+
+      - name: Package Linux x86_64 release tarball
+        run: |
+          set -euo pipefail
+          STAGE="dist/Geiger-Launcher-Linux-x86_64"
+          mkdir -p "$STAGE/linux_plugins"
+          cp -f geiger-launcher/target/release/Geiger-Launcher "$STAGE/Geiger-Launcher"
+          cp -f geiger-launcher/target/release/geiger-cli "$STAGE/geiger-cli"
+          cp -f geiger-launcher/assets/plugin.geiger_native.so "$STAGE/linux_plugins/plugin.geiger_native.so"
+          cp -f geiger-launcher/assets/plugin_geiger_native.so "$STAGE/linux_plugins/plugin_geiger_native.so"
+          cp -f LICENSE NOTICE README.md README.vi.md "$STAGE/"
+
+          cat > "$STAGE/install-desktop-shortcut.sh" <<'EOF'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+          chmod +x "$APP_DIR/Geiger-Launcher" "$APP_DIR/geiger-cli"
+          DESKTOP_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
+          mkdir -p "$DESKTOP_DIR"
+          cat > "$DESKTOP_DIR/geiger-launcher.desktop" <<DESK
+          [Desktop Entry]
+          Type=Application
+          Name=Geiger Launcher
+          Comment=Geiger Mod Loader (Forge Core v4.0)
+          Exec="$APP_DIR/Geiger-Launcher"
+          Path=$APP_DIR
+          Terminal=false
+          Categories=Game;
+          DESK
+          chmod +x "$DESKTOP_DIR/geiger-launcher.desktop"
+          echo "Installed desktop launcher: $DESKTOP_DIR/geiger-launcher.desktop"
+          EOF
+
+          chmod 755 "$STAGE/Geiger-Launcher" "$STAGE/geiger-cli" "$STAGE/install-desktop-shortcut.sh"
+          tar -C "$STAGE" -czf dist/Geiger-Launcher-Linux-x86_64.tar.gz .
+
+      - name: Upload Linux release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-x86_64
+          path: dist/Geiger-Launcher-Linux-x86_64.tar.gz
+
+  build-windows:
+    name: Windows x86_64 (+ Win32 native plugin)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain & Win32 target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: i686-pc-windows-msvc,x86_64-pc-windows-msvc
+
+      - name: Cache Cargo registry & build artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "geiger-launcher -> target"
+
+      - name: Build Win32 plugin_geiger_native.dll
+        shell: pwsh
+        run: |
+          cargo build --release --manifest-path plugin-geiger-native/Cargo.toml --target i686-pc-windows-msvc
+          Copy-Item -Force plugin-geiger-native/target/i686-pc-windows-msvc/release/plugin_geiger_native.dll geiger-launcher/assets/plugin_geiger_native.dll
+
+      - name: Run unit tests on Windows
+        run: cargo test --locked --manifest-path geiger-launcher/Cargo.toml
+
+      - name: Build Geiger-Launcher.exe & geiger-cli.exe
+        run: cargo build --locked --release --manifest-path geiger-launcher/Cargo.toml
+
+      - name: Upload Windows release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-x86_64
+          path: |
+            geiger-launcher/target/release/Geiger-Launcher.exe
+            geiger-launcher/target/release/geiger-cli.exe
+
+  publish-release:
+    name: Attach Desktop Binaries to GitHub Release
+    needs: [build-macos, build-linux, build-windows]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all platform artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release_assets
+          merge-multiple: true
+
+      - name: Generate SHA256SUMS.txt
+        run: |
+          cd release_assets
+          sha256sum Geiger-Launcher.exe \
+            Geiger-Launcher-macOS-universal.tar.gz \
+            Geiger-Launcher-macOS-universal.dmg \
+            Geiger-Launcher-Linux-x86_64.tar.gz > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Upload assets to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            release_assets/Geiger-Launcher.exe
+            release_assets/geiger-cli.exe
+            release_assets/Geiger-Launcher-macOS-universal.tar.gz
+            release_assets/Geiger-Launcher-macOS-universal.dmg
+            release_assets/Geiger-Launcher-Linux-x86_64.tar.gz
+            release_assets/SHA256SUMS.txt

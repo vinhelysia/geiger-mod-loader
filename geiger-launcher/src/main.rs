@@ -409,7 +409,7 @@ fn main() -> Result<()> {
                     let mut child = runtime::spawn_native_game(&native_exe, &dir)?;
                     let status = child.wait()?;
                     if !status.success() {
-                        anyhow::bail!("DayR.exe exited with status {status}");
+                        anyhow::bail!("Game exited with status {status}");
                     }
                     return Ok(());
                 }
@@ -447,7 +447,11 @@ fn main() -> Result<()> {
                 Some(bin) => println!("Solar2D runtime: FOUND ({})", bin.display()),
                 None => {
                     println!("Solar2D runtime: NOT FOUND");
-                    println!("\n{}", runtime::install_instructions());
+                    if let Some(wine) = runtime::find_wine_binary() {
+                        println!("Linux Wine fallback: FOUND ({})", wine.display());
+                    } else {
+                        println!("\n{}", runtime::install_instructions());
+                    }
                 }
             }
             match android::find_luac(solar2d.as_deref()) {

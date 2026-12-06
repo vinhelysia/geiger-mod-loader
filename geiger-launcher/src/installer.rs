@@ -11,7 +11,7 @@ pub const SOLAR2D_WIN_MSI_URL: &str =
 pub const SOLAR2D_MAC_DMG_URL: &str =
     "https://github.com/coronalabs/corona/releases/download/3739/Solar2D-macOS-2026.3739.dmg";
 
-#[cfg(target_os = "windows")]
+#[cfg(not(target_os = "macos"))]
 const WIN32_PLUGINS: &[(&str, &str)] = &[
     (
         "plugin_utf8.dll",
@@ -24,6 +24,36 @@ const WIN32_PLUGINS: &[(&str, &str)] = &[
     (
         "plugin_memoryBitmap.dll",
         "https://github.com/coronalabs/com.coronalabs-plugin.memoryBitmap/releases/download/v7/2020.3627-win32-sim.tgz",
+    ),
+];
+
+#[cfg(target_os = "macos")]
+const MACOS_PLUGINS: &[(&str, &str)] = &[
+    (
+        "plugin_utf8.dylib",
+        "https://github.com/coronalabs/com.coronalabs-plugin.utf8/releases/download/v6/2020.3627-mac-sim.tgz",
+    ),
+    (
+        "plugin_bit.dylib",
+        "https://github.com/coronalabs/com.coronalabs-plugin.bit/releases/download/v5/2020.3627-mac-sim.tgz",
+    ),
+    (
+        "plugin_memoryBitmap.dylib",
+        "https://github.com/coronalabs/com.coronalabs-plugin.memoryBitmap/releases/download/v7/2020.3627-mac-sim.tgz",
+    ),
+];
+
+#[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
+const LINUX_PLUGINS: &[(&str, &str, &str)] = &[
+    (
+        "plugin.utf8.so",
+        "plugin_utf8.so",
+        "https://github.com/coronalabs/com.coronalabs-plugin.utf8/releases/download/v6/2020.3627-linux.tgz",
+    ),
+    (
+        "plugin.bit.so",
+        "plugin_bit.so",
+        "https://github.com/coronalabs/com.coronalabs-plugin.bit/releases/download/v5/2020.3627-linux.tgz",
     ),
 ];
 
@@ -77,7 +107,7 @@ where
     Ok(())
 }
 
-#[cfg(target_os = "windows")]
+#[cfg(not(target_os = "macos"))]
 fn msi_long_name(raw: &str) -> &str {
     // Format: [target_short|target_long][:source_short|source_long]
     let target_part = raw.split(':').next().unwrap_or(raw);
@@ -87,7 +117,7 @@ fn msi_long_name(raw: &str) -> &str {
     }
 }
 
-#[cfg(target_os = "windows")]
+#[cfg(not(target_os = "macos"))]
 fn resolve_dir_rel_path(
     dir_key: &str,
     dir_map: &HashMap<String, (Option<String>, String)>,
@@ -129,7 +159,7 @@ fn resolve_dir_rel_path(
     rel
 }
 
-#[cfg(target_os = "windows")]
+#[cfg(not(target_os = "macos"))]
 fn extract_msi_portable<F>(msi_path: &Path, target_dir: &Path, progress: &mut F) -> Result<()>
 where
     F: FnMut(f32, &str),
@@ -248,16 +278,11 @@ where
     Ok(())
 }
 
-#[cfg(target_os = "windows")]
-pub fn install_portable_solar2d<F>(target_dir: &Path, mut progress: F) -> Result<PathBuf>
+#[cfg(not(target_os = "macos"))]
+fn install_portable_win32_msi<F>(target_dir: &Path, progress: &mut F) -> Result<PathBuf>
 where
     F: FnMut(f32, &str),
 {
-    if let Some(existing) = crate::runtime::find_binary_recursive(target_dir, 5) {
-        progress(1.0, &format!("Solar2D already present at {}", existing.display()));
-        return Ok(existing);
-    }
-
     fs::create_dir_all(target_dir)
         .with_context(|| format!("failed to create {}", target_dir.display()))?;
 
@@ -279,29 +304,173 @@ where
     if reuse_cached {
         progress(0.75, "Using cached Solar2D MSI installer...");
     } else {
-        let dl_res = download_file(SOLAR2D_WIN_MSI_URL, &tmp_msi, &mut progress);
+        let dl_res = download_file(SOLAR2D_WIN_MSI_URL, &tmp_msi, &mut *progress);
         if let Err(e) = dl_res {
             let _ = fs::remove_file(&tmp_msi);
             return Err(e);
         }
     }
 
-    let ext_res = extract_msi_portable(&tmp_msi, target_dir, &mut progress);
-    if let Err(e) = ext_res {
-        return Err(e);
-    }
+    extract_msi_portable(&tmp_msi, target_dir, progress)?;
     let _ = fs::remove_file(&tmp_msi);
 
-    progress(0.98, "Locating unpacked Solar2D executable...");
+    progress(0.98, "Locating unpacked Solar2D runtime...");
+    let bin = find_win32_template_zip(target_dir)
+        .or_else(|| crate::runtime::find_binary_recursive(target_dir, 5))
+        .with_context(|| {
+            format!(
+                "MSI extracted, but Solar2D files were not found inside {}",
+                target_dir.display()
+            )
+        })?;
+
+    progress(1.0, &format!("Portable Solar2D ready: {}", bin.display()));
+    Ok(bin)
+}
+
+#[cfg(target_os = "windows")]
+pub fn install_portable_solar2d<F>(target_dir: &Path, mut progress: F) -> Result<PathBuf>
+where
+    F: FnMut(f32, &str),
+{
+    if let Some(existing) = crate::runtime::find_binary_recursive(target_dir, 5) {
+        progress(1.0, &format!("Solar2D already present at {}", existing.display()));
+        return Ok(existing);
+    }
+    install_portable_win32_msi(target_dir, &mut progress)?;
     let exe = crate::runtime::find_binary_recursive(target_dir, 5).with_context(|| {
         format!(
             "MSI extracted, but no Solar2D.exe or Corona Simulator.exe was found inside {}",
             target_dir.display()
         )
     })?;
-
-    progress(1.0, &format!("Portable Solar2D ready: {}", exe.display()));
     Ok(exe)
+}
+
+#[cfg(target_os = "macos")]
+pub fn macos_simulator_plugins_dir() -> Option<PathBuf> {
+    let home = std::env::var("HOME").ok()?;
+    Some(
+        PathBuf::from(home)
+            .join("Library")
+            .join("Application Support")
+            .join("Corona")
+            .join("Simulator")
+            .join("Plugins"),
+    )
+}
+
+#[cfg(target_os = "macos")]
+fn download_plugin_tgz_dylibs(url: &str, dest_dirs: &[PathBuf]) -> Result<()> {
+    let resp = ureq::get(url)
+        .set("User-Agent", "geiger-launcher/1.7")
+        .call()
+        .with_context(|| format!("failed to download macOS plugin from {url}"))?;
+    let mut reader = resp.into_reader();
+    let gz = flate2::read::GzDecoder::new(&mut reader);
+    let mut archive = tar::Archive::new(gz);
+    for entry in archive.entries()? {
+        let mut entry = entry?;
+        if !entry.header().entry_type().is_file() {
+            continue;
+        }
+        let entry_path = entry.path()?;
+        let Some(fname) = entry_path.file_name().and_then(|s| s.to_str()) else {
+            continue;
+        };
+        if !fname.to_ascii_lowercase().ends_with(".dylib") {
+            continue;
+        }
+        let mut bytes = Vec::new();
+        entry.read_to_end(&mut bytes)?;
+        for dir in dest_dirs {
+            fs::create_dir_all(dir)?;
+            let dst = dir.join(fname);
+            fs::write(&dst, &bytes)
+                .with_context(|| format!("failed to write {}", dst.display()))?;
+            crate::runtime::ensure_executable_permission(&dst);
+        }
+    }
+    Ok(())
+}
+
+#[cfg(target_os = "macos")]
+fn bundle_optional_native_plugin_macos(runtime_dir: &Path, plugins_dir: &Path) {
+    let mut candidates = Vec::new();
+    if let Some(parent) = runtime_dir.parent() {
+        candidates.push(parent.join("plugin_geiger_native.dylib"));
+        candidates.push(
+            parent
+                .join("plugin-geiger-native")
+                .join("target")
+                .join("release")
+                .join("libplugin_geiger_native.dylib"),
+        );
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            candidates.push(dir.join("plugin_geiger_native.dylib"));
+            candidates.push(dir.join("libplugin_geiger_native.dylib"));
+            if let Some(contents_dir) = dir.parent() {
+                candidates.push(contents_dir.join("Resources").join("plugin_geiger_native.dylib"));
+                candidates.push(contents_dir.join("Plugins").join("plugin_geiger_native.dylib"));
+            }
+        }
+    }
+    for src in candidates {
+        if src.is_file() {
+            if let Ok(bytes) = fs::read(&src) {
+                for dir in [plugins_dir, runtime_dir] {
+                    let _ = fs::create_dir_all(dir);
+                    for name in ["plugin_geiger_native.dylib", "plugin.geiger_native.dylib"] {
+                        let dst = dir.join(name);
+                        if fs::write(&dst, &bytes).is_ok() {
+                            crate::runtime::ensure_executable_permission(&dst);
+                        }
+                    }
+                }
+                break;
+            }
+        }
+    }
+}
+
+#[cfg(target_os = "macos")]
+pub fn ensure_macos_plugins<F>(runtime_dir: &Path, mut progress: F) -> Result<()>
+where
+    F: FnMut(f32, &str),
+{
+    let Some(sim_plugins) = macos_simulator_plugins_dir() else {
+        return Ok(());
+    };
+    fs::create_dir_all(&sim_plugins)?;
+    let dest_dirs = vec![sim_plugins.clone(), runtime_dir.to_path_buf()];
+
+    let missing: Vec<(&str, &str)> = MACOS_PLUGINS
+        .iter()
+        .copied()
+        .filter(|(dylib, _)| !sim_plugins.join(dylib).is_file())
+        .collect();
+
+    if !missing.is_empty() {
+        let total = missing.len() as f32;
+        for (idx, (dylib, url)) in missing.into_iter().enumerate() {
+            progress(
+                0.88 + (idx as f32 / total) * 0.10,
+                &format!("Downloading Universal macOS plugin `{dylib}`..."),
+            );
+            download_plugin_tgz_dylibs(url, &dest_dirs)?;
+            if !sim_plugins.join(dylib).is_file() {
+                bail!("downloaded archive from {url} did not contain `{dylib}`");
+            }
+        }
+    }
+    bundle_optional_native_plugin_macos(runtime_dir, &sim_plugins);
+    let _ = std::process::Command::new("/usr/bin/xattr")
+        .args(["-cr"])
+        .arg(&sim_plugins)
+        .status();
+    Ok(())
 }
 
 #[cfg(target_os = "macos")]
@@ -309,16 +478,288 @@ pub fn install_portable_solar2d<F>(target_dir: &Path, mut progress: F) -> Result
 where
     F: FnMut(f32, &str),
 {
-    fs::create_dir_all(target_dir)?;
-    let dmg_path = target_dir.join(format!("Solar2D-macOS-{SOLAR2D_VERSION}.dmg"));
-    if !dmg_path.exists() {
-        download_file(SOLAR2D_MAC_DMG_URL, &dmg_path, &mut progress)?;
+    if let Some(existing) = crate::runtime::find_binary_recursive(target_dir, 6) {
+        let _ = ensure_macos_plugins(target_dir, &mut progress);
+        progress(1.0, &format!("Solar2D already present at {}", existing.display()));
+        return Ok(existing);
     }
-    bail!(
-        "Downloaded {} — open the DMG and drag Solar2D into /Applications/Solar2D/ (or inside {}).",
-        dmg_path.display(),
-        target_dir.display()
-    );
+
+    fs::create_dir_all(target_dir)
+        .with_context(|| format!("failed to create {}", target_dir.display()))?;
+
+    let tmp_dmg = std::env::temp_dir().join(format!("Solar2D-macOS-{SOLAR2D_VERSION}.dmg"));
+    let reuse_cached = fs::metadata(&tmp_dmg)
+        .map(|m| m.len() >= 250 * 1024 * 1024)
+        .unwrap_or(false);
+
+    if reuse_cached {
+        progress(0.75, "Using cached Solar2D macOS DMG...");
+    } else if let Err(e) = download_file(SOLAR2D_MAC_DMG_URL, &tmp_dmg, &mut progress) {
+        let _ = fs::remove_file(&tmp_dmg);
+        return Err(e);
+    }
+
+    progress(0.78, "Mounting Solar2D macOS disk image...");
+    let mnt_dir = std::env::temp_dir().join(format!("geiger_solar2d_mnt_{}", std::process::id()));
+    let _ = fs::remove_dir_all(&mnt_dir);
+    fs::create_dir_all(&mnt_dir)?;
+
+    let attach_status = std::process::Command::new("/usr/bin/hdiutil")
+        .args(["attach", "-nobrowse", "-readonly", "-mountpoint"])
+        .arg(&mnt_dir)
+        .arg(&tmp_dmg)
+        .status()
+        .context("failed to invoke hdiutil to mount Solar2D DMG")?;
+    if !attach_status.success() {
+        let _ = fs::remove_dir_all(&mnt_dir);
+        bail!("hdiutil attach failed with status {attach_status}");
+    }
+
+    let copy_res: Result<()> = (|| {
+        progress(0.84, "Copying Solar2D Simulator.app bundle...");
+        let mut copied_any = false;
+        let mut scan_dirs = vec![mnt_dir.clone()];
+        if let Ok(rd) = fs::read_dir(&mnt_dir) {
+            for e in rd.flatten() {
+                let p = e.path();
+                if p.is_dir() {
+                    let name = p
+                        .file_name()
+                        .and_then(|s| s.to_str())
+                        .unwrap_or("")
+                        .to_ascii_lowercase();
+                    if !name.ends_with(".app") && (name.starts_with("corona") || name.starts_with("solar2d")) {
+                        scan_dirs.push(p);
+                    }
+                }
+            }
+        }
+        for dir in scan_dirs {
+            let Ok(rd) = fs::read_dir(&dir) else {
+                continue;
+            };
+            for e in rd.flatten() {
+                let src = e.path();
+                let Some(fname) = src.file_name().and_then(|s| s.to_str()) else {
+                    continue;
+                };
+                let lower = fname.to_ascii_lowercase();
+                let keep = (lower.ends_with(".app")
+                    && (lower.contains("simulator") || lower.contains("solar2d") || lower.contains("corona")))
+                    || lower == "native";
+                if keep {
+                    let dst = target_dir.join(fname);
+                    let st = std::process::Command::new("/usr/bin/ditto")
+                        .arg(&src)
+                        .arg(&dst)
+                        .status()
+                        .context("failed to run /usr/bin/ditto")?;
+                    if !st.success() {
+                        bail!("ditto failed copying {} (status {st})", src.display());
+                    }
+                    copied_any = true;
+                }
+            }
+        }
+        if !copied_any {
+            bail!("no Solar2D/Corona Simulator.app bundle found inside mounted DMG");
+        }
+        Ok(())
+    })();
+
+    let _ = std::process::Command::new("/usr/bin/hdiutil")
+        .args(["detach"])
+        .arg(&mnt_dir)
+        .arg("-force")
+        .status();
+    let _ = fs::remove_dir_all(&mnt_dir);
+    copy_res?;
+    let _ = fs::remove_file(&tmp_dmg);
+
+    progress(0.92, "Clearing macOS Gatekeeper quarantine & syncing plugins...");
+    let _ = std::process::Command::new("/usr/bin/xattr")
+        .args(["-cr"])
+        .arg(target_dir)
+        .status();
+    ensure_macos_plugins(target_dir, &mut progress)?;
+
+    let bin = crate::runtime::find_binary_recursive(target_dir, 6).with_context(|| {
+        format!(
+            "Solar2D DMG unpacked, but Simulator binary was not found inside {}",
+            target_dir.display()
+        )
+    })?;
+    progress(1.0, &format!("Solar2D macOS ready: {}", bin.display()));
+    Ok(bin)
+}
+
+#[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
+pub fn linux_simulator_plugins_dirs() -> Vec<PathBuf> {
+    let mut dirs = Vec::new();
+    if let Ok(home) = std::env::var("HOME") {
+        let h = PathBuf::from(&home);
+        dirs.push(h.join(".Solar2D").join("Plugins"));
+        let snap_current = h.join("snap").join("solar2d").join("current");
+        if snap_current.is_dir() {
+            dirs.push(snap_current.join(".Solar2D").join("Plugins"));
+        }
+    }
+    dirs
+}
+
+#[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
+fn download_plugin_tgz_linux_so(
+    url: &str,
+    dest_dirs: &[PathBuf],
+    dot_name: &str,
+    underscore_name: &str,
+) -> Result<()> {
+    let resp = ureq::get(url)
+        .set("User-Agent", "geiger-launcher/1.7")
+        .call()
+        .with_context(|| format!("failed to download Linux plugin from {url}"))?;
+    let mut reader = resp.into_reader();
+    let gz = flate2::read::GzDecoder::new(&mut reader);
+    let mut archive = tar::Archive::new(gz);
+    let want_arch_prefix = if cfg!(target_arch = "arm") || cfg!(target_arch = "aarch64") {
+        "arm/"
+    } else {
+        "x86-64/"
+    };
+    let mut found_bytes: Option<Vec<u8>> = None;
+    let mut fallback_bytes: Option<Vec<u8>> = None;
+
+    for entry in archive.entries()? {
+        let mut entry = entry?;
+        if !entry.header().entry_type().is_file() {
+            continue;
+        }
+        let rel = entry.path()?.to_string_lossy().replace('\\', "/");
+        if !rel.to_ascii_lowercase().ends_with(".so") {
+            continue;
+        }
+        let mut buf = Vec::new();
+        entry.read_to_end(&mut buf)?;
+        if rel.starts_with(want_arch_prefix) || !rel.contains('/') {
+            found_bytes = Some(buf);
+            break;
+        } else if fallback_bytes.is_none() {
+            fallback_bytes = Some(buf);
+        }
+    }
+
+    let bytes = found_bytes
+        .or(fallback_bytes)
+        .with_context(|| format!("no .so plugin binary found inside {url}"))?;
+
+    for dir in dest_dirs {
+        fs::create_dir_all(dir)?;
+        for fname in [dot_name, underscore_name] {
+            let dst = dir.join(fname);
+            fs::write(&dst, &bytes)
+                .with_context(|| format!("failed to write {}", dst.display()))?;
+            crate::runtime::ensure_executable_permission(&dst);
+        }
+    }
+    Ok(())
+}
+
+#[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
+fn bundle_optional_native_plugins_linux(runtime_dir: &Path, dest_dirs: &[PathBuf]) {
+    let mut search_dirs = Vec::new();
+    if let Some(parent) = runtime_dir.parent() {
+        search_dirs.push(parent.to_path_buf());
+        search_dirs.push(parent.join("linux_plugins"));
+        search_dirs.push(
+            parent
+                .join("plugin-geiger-native")
+                .join("target")
+                .join("release"),
+        );
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            search_dirs.push(dir.to_path_buf());
+            search_dirs.push(dir.join("linux_plugins"));
+        }
+    }
+
+    let optional_specs: &[(&[&str], &[&str])] = &[
+        (
+            &[
+                "plugin.geiger_native.so",
+                "plugin_geiger_native.so",
+                "libplugin_geiger_native.so",
+            ],
+            &["plugin.geiger_native.so", "plugin_geiger_native.so"],
+        ),
+        (
+            &[
+                "plugin.memoryBitmap.so",
+                "plugin_memoryBitmap.so",
+                "libplugin_memoryBitmap.so",
+            ],
+            &["plugin.memoryBitmap.so", "plugin_memoryBitmap.so"],
+        ),
+    ];
+
+    for (src_names, dst_names) in optional_specs {
+        let mut found: Option<Vec<u8>> = None;
+        'outer: for dir in &search_dirs {
+            for sname in *src_names {
+                let cand = dir.join(sname);
+                if cand.is_file() {
+                    if let Ok(b) = fs::read(&cand) {
+                        found = Some(b);
+                        break 'outer;
+                    }
+                }
+            }
+        }
+        if let Some(bytes) = found {
+            for dir in dest_dirs {
+                let _ = fs::create_dir_all(dir);
+                for dname in *dst_names {
+                    let dst = dir.join(dname);
+                    if fs::write(&dst, &bytes).is_ok() {
+                        crate::runtime::ensure_executable_permission(&dst);
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
+pub fn ensure_linux_plugins<F>(runtime_dir: &Path, mut progress: F) -> Result<()>
+where
+    F: FnMut(f32, &str),
+{
+    let mut dest_dirs = linux_simulator_plugins_dirs();
+    dest_dirs.push(runtime_dir.to_path_buf());
+    let Some(primary) = dest_dirs.first().cloned() else {
+        return Ok(());
+    };
+    fs::create_dir_all(&primary)?;
+
+    let missing: Vec<(&str, &str, &str)> = LINUX_PLUGINS
+        .iter()
+        .copied()
+        .filter(|(dot_so, _, _)| !primary.join(dot_so).is_file())
+        .collect();
+
+    if !missing.is_empty() {
+        let total = missing.len() as f32;
+        for (idx, (dot_so, under_so, url)) in missing.into_iter().enumerate() {
+            progress(
+                0.88 + (idx as f32 / total) * 0.10,
+                &format!("Downloading Linux plugin `{dot_so}`..."),
+            );
+            download_plugin_tgz_linux_so(url, &dest_dirs, dot_so, under_so)?;
+        }
+    }
+    bundle_optional_native_plugins_linux(runtime_dir, &dest_dirs);
+    Ok(())
 }
 
 #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
@@ -326,11 +767,43 @@ pub fn install_portable_solar2d<F>(target_dir: &Path, mut progress: F) -> Result
 where
     F: FnMut(f32, &str),
 {
-    progress(0.0, "Linux requires a local Solar2D desktop binary.");
+    if let Some(existing) = crate::runtime::find_solar2d(Some(target_dir), None) {
+        let _ = ensure_linux_plugins(target_dir, &mut progress);
+        progress(1.0, &format!("Native Linux Solar2D ready at {}", existing.display()));
+        return Ok(existing);
+    }
+
+    if crate::runtime::find_wine_binary().is_some() {
+        progress(
+            0.03,
+            "Wine detected — downloading portable runtime for 1-click Linux play...",
+        );
+        let unpacked = install_portable_win32_msi(target_dir, &mut progress)?;
+        let _ = ensure_linux_plugins(target_dir, |_, _| {});
+        return Ok(unpacked);
+    }
+
     bail!(
-        "Prebuilt Linux binaries are not bundled in GitHub release {SOLAR2D_VERSION}. Build Solar2D for Linux from https://github.com/coronalabs/corona and place `Solar2D` in {} or PATH.",
-        target_dir.display()
+        "Linux needs either Solar2D or Wine installed once:\n\
+         • Option A (Native Solar2D): sudo snap install solar2d --classic\n\
+         • Option B (1-Click Wine Portable): install `wine` via apt / dnf / pacman, then click INSTALL & PLAY again."
     );
+}
+
+pub fn ensure_platform_plugins_installed(runtime_dir: &Path) -> Result<()> {
+    #[cfg(target_os = "macos")]
+    {
+        return ensure_macos_plugins(runtime_dir, |_, _| {});
+    }
+    #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
+    {
+        return ensure_linux_plugins(runtime_dir, |_, _| {});
+    }
+    #[cfg(target_os = "windows")]
+    {
+        let _ = bundle_optional_native_plugin_win32(runtime_dir);
+        Ok(())
+    }
 }
 
 pub fn find_win32_template_zip(root: &Path) -> Option<PathBuf> {
@@ -380,7 +853,7 @@ fn find_template_recursive(dir: &Path, depth: usize) -> Option<PathBuf> {
     None
 }
 
-#[cfg(target_os = "windows")]
+#[cfg(not(target_os = "macos"))]
 pub fn locate_win32_template(runtime_dir: &Path, solar2d_dir: Option<&Path>) -> Option<PathBuf> {
     let mut candidates = Vec::new();
     if let Some(sd) = solar2d_dir {
@@ -411,7 +884,7 @@ pub fn locate_win32_template(runtime_dir: &Path, solar2d_dir: Option<&Path>) -> 
     None
 }
 
-#[cfg(target_os = "windows")]
+#[cfg(not(target_os = "macos"))]
 fn download_plugin_tgz_dlls(url: &str, dest_dir: &Path) -> Result<()> {
     let resp = ureq::get(url)
         .set("User-Agent", "geiger-launcher/1.7")
@@ -440,7 +913,7 @@ fn download_plugin_tgz_dlls(url: &str, dest_dir: &Path) -> Result<()> {
     Ok(())
 }
 
-#[cfg(target_os = "windows")]
+#[cfg(not(target_os = "macos"))]
 pub fn assemble_native_win32_app<F>(
     runtime_dir: &Path,
     solar2d_dir: Option<&Path>,
@@ -540,15 +1013,16 @@ where
     Ok(exe_path)
 }
 
-#[cfg(not(target_os = "windows"))]
+#[cfg(target_os = "macos")]
 pub fn assemble_native_win32_app<F>(
     runtime_dir: &Path,
     _solar2d_dir: Option<&Path>,
-    _progress: F,
+    mut progress: F,
 ) -> Result<PathBuf>
 where
     F: FnMut(f32, &str),
 {
+    ensure_macos_plugins(runtime_dir, &mut progress)?;
     Ok(crate::runtime::resource_dir_for(runtime_dir))
 }
 

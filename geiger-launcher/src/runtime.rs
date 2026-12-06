@@ -122,7 +122,7 @@ pub fn platform_binary_names() -> &'static [&'static str] {
 
 #[cfg(target_os = "macos")]
 pub fn platform_binary_names() -> &'static [&'static str] {
-    &["Solar2D Simulator", "Corona Simulator"]
+    &["Corona Simulator", "Solar2D Simulator"]
 }
 
 #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
@@ -147,16 +147,58 @@ fn platform_standard_paths() -> Vec<PathBuf> {
 }
 
 #[cfg(target_os = "macos")]
+fn collect_macos_app_candidates(apps_root: &Path, out: &mut Vec<PathBuf>) {
+    let Ok(rd) = fs::read_dir(apps_root) else {
+        return;
+    };
+    let mut entries: Vec<PathBuf> = rd.flatten().map(|e| e.path()).collect();
+    entries.sort();
+    // Reverse sort so newer Corona-37xx folders win over older builds
+    entries.reverse();
+    for entry in entries {
+        let Some(name) = entry.file_name().and_then(|s| s.to_str()) else {
+            continue;
+        };
+        let lower = name.to_ascii_lowercase();
+        if lower.ends_with(".app") && (lower.contains("corona") || lower.contains("solar2d")) {
+            for bin in platform_binary_names() {
+                out.push(entry.join("Contents/MacOS").join(bin));
+            }
+        } else if entry.is_dir() && (lower.starts_with("corona") || lower.starts_with("solar2d")) {
+            if let Ok(sub_rd) = fs::read_dir(&entry) {
+                let mut subs: Vec<PathBuf> = sub_rd.flatten().map(|e| e.path()).collect();
+                subs.sort();
+                for sub in subs {
+                    if sub
+                        .extension()
+                        .and_then(|s| s.to_str())
+                        .map(|e| e.eq_ignore_ascii_case("app"))
+                        .unwrap_or(false)
+                    {
+                        for bin in platform_binary_names() {
+                            out.push(sub.join("Contents/MacOS").join(bin));
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[cfg(target_os = "macos")]
 fn platform_standard_paths() -> Vec<PathBuf> {
-    let mut paths = vec![
+    let mut paths = Vec::new();
+    collect_macos_app_candidates(Path::new("/Applications"), &mut paths);
+    paths.extend([
         PathBuf::from("/Applications/Solar2D/Simulator/Solar2D Simulator.app/Contents/MacOS/Solar2D Simulator"),
         PathBuf::from("/Applications/Solar2D Simulator.app/Contents/MacOS/Solar2D Simulator"),
         PathBuf::from("/Applications/Corona/Corona Simulator.app/Contents/MacOS/Corona Simulator"),
-    ];
+    ]);
     if let Ok(home) = env::var("HOME") {
+        let user_apps = PathBuf::from(&home).join("Applications");
+        collect_macos_app_candidates(&user_apps, &mut paths);
         paths.push(
-            PathBuf::from(home)
-                .join("Applications/Solar2D/Simulator/Solar2D Simulator.app/Contents/MacOS/Solar2D Simulator"),
+            user_apps.join("Solar2D/Simulator/Solar2D Simulator.app/Contents/MacOS/Solar2D Simulator"),
         );
     }
     paths
@@ -168,12 +210,39 @@ fn platform_standard_paths() -> Vec<PathBuf> {
         PathBuf::from("/opt/solar2d/Solar2D"),
         PathBuf::from("/usr/local/bin/Solar2D"),
         PathBuf::from("/usr/bin/Solar2D"),
+        PathBuf::from("/snap/bin/solar2d"),
+        PathBuf::from("/var/lib/snapd/snap/bin/solar2d"),
     ];
     if let Ok(home) = env::var("HOME") {
         paths.push(PathBuf::from(&home).join(".local/bin/Solar2D"));
         paths.push(PathBuf::from(&home).join("Solar2D/Solar2D"));
     }
     paths
+}
+
+pub fn find_wine_binary() -> Option<PathBuf> {
+    #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
+    {
+        for cand in ["wine", "wine64"] {
+            if let Some(p) = find_in_path(cand) {
+                return Some(p);
+            }
+        }
+    }
+    None
+}
+
+#[cfg(unix)]
+pub fn ensure_executable_permission(path: &Path) {
+    use std::os::unix::fs::PermissionsExt;
+    if let Ok(meta) = fs::metadata(path) {
+        let mut perms = meta.permissions();
+        let mode = perms.mode();
+        if mode & 0o111 == 0 {
+            perms.set_mode(mode | 0o755);
+            let _ = fs::set_permissions(path, perms);
+        }
+    }
 }
 
 pub fn strip_verbatim_prefix(path: PathBuf) -> PathBuf {
@@ -221,6 +290,20 @@ pub fn find_native_game_exe(runtime_dir: &Path) -> Option<PathBuf> {
             return Some(exe);
         }
     }
+    #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
+    {
+        let native_elf = runtime_dir.join("DayR");
+        if native_elf.is_file() {
+            return Some(native_elf);
+        }
+        // On Linux, if no native Solar2D binary is installed, allow 1-click launch of portable DayR.exe via Wine
+        if find_solar2d(None, Some(runtime_dir)).is_none() && find_wine_binary().is_some() {
+            let win_exe = runtime_dir.join("DayR.exe");
+            if win_exe.is_file() {
+                return Some(win_exe);
+            }
+        }
+    }
     let _ = runtime_dir;
     None
 }
@@ -229,11 +312,41 @@ pub fn spawn_native_game(exe: &Path, runtime_dir: &Path) -> Result<Child> {
     if !exe.is_file() {
         bail!("native game executable `{}` not found", exe.display());
     }
-    let _ = crate::installer::enable_pe_large_address_aware(exe);
-    let _ = crate::installer::bundle_optional_native_plugin_win32(runtime_dir);
+    let is_pe_exe = exe
+        .extension()
+        .and_then(|s| s.to_str())
+        .map(|s| s.eq_ignore_ascii_case("exe"))
+        .unwrap_or(false);
+
+    if is_pe_exe {
+        let _ = crate::installer::enable_pe_large_address_aware(exe);
+        let _ = crate::installer::bundle_optional_native_plugin_win32(runtime_dir);
+    }
+    #[cfg(unix)]
+    if !is_pe_exe {
+        ensure_executable_permission(exe);
+    }
+
     let abs_exe = strip_verbatim_prefix(fs::canonicalize(exe).unwrap_or_else(|_| exe.to_path_buf()));
     let abs_dir =
         strip_verbatim_prefix(fs::canonicalize(runtime_dir).unwrap_or_else(|_| runtime_dir.to_path_buf()));
+
+    #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
+    if is_pe_exe {
+        let wine = find_wine_binary()
+            .context("Wine (`wine` / `wine64`) is required to launch portable DayR.exe on Linux")?;
+        let mut cmd = Command::new(&wine);
+        cmd.arg(&abs_exe);
+        cmd.current_dir(&abs_dir);
+        // Suppress Wine Mono / Gecko installer dialogs on first run
+        cmd.env("WINEDLLOVERRIDES", "mscoree,mshtml=");
+        if env::var_os("WINEDEBUG").is_none() {
+            cmd.env("WINEDEBUG", "-all");
+        }
+        return cmd
+            .spawn()
+            .with_context(|| format!("failed to launch {} via {}", abs_exe.display(), wine.display()));
+    }
 
     let mut cmd = Command::new(&abs_exe);
     cmd.current_dir(&abs_dir);
@@ -250,6 +363,10 @@ pub fn spawn_solar2d(solar2d_bin: &Path, runtime_dir: &Path, no_console: bool) -
             runtime_dir.display()
         );
     }
+    #[cfg(unix)]
+    ensure_executable_permission(solar2d_bin);
+    let _ = crate::installer::ensure_platform_plugins_installed(runtime_dir);
+
     let abs_main = strip_verbatim_prefix(fs::canonicalize(&main_lua).unwrap_or(main_lua));
     let abs_dir = strip_verbatim_prefix(fs::canonicalize(&res_dir).unwrap_or(res_dir));
 
@@ -277,11 +394,11 @@ pub fn install_instructions() -> &'static str {
     }
     #[cfg(target_os = "macos")]
     {
-        "macOS setup:\n  1. Download Solar2D-macOS-*.dmg (build 2026.3731 or newer) from:\n     https://github.com/coronalabs/corona/releases\n  2. Drag Solar2D into /Applications/Solar2D/ (or set SOLAR2D_BIN).\n  3. Run: ./Geiger-Launcher or ./geiger-cli launch --dir <pc-runtime>"
+        "macOS setup:\n  1. Click INSTALL & PLAY (or `geiger-cli install-runtime --out solar2d-runtime`) to download and unpack Solar2D + macOS plugins automatically.\n  2. Or install Solar2D-macOS-*.dmg into /Applications and run ./Geiger-Launcher."
     }
     #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
     {
-        "Linux setup:\n  1. Build or install the Solar2D Linux desktop runtime (build 2026.3731 or newer) from:\n     https://github.com/coronalabs/corona/releases\n  2. Place the `Solar2D` binary in solar2d-runtime/ or PATH (or set SOLAR2D_BIN).\n  3. Run: ./Geiger-Launcher or ./geiger-cli launch --dir <pc-runtime>"
+        "Linux setup:\n  1. Install either native Solar2D (`sudo snap install solar2d --classic`) OR Wine (`sudo apt install wine` / `sudo pacman -S wine` / `sudo dnf install wine`).\n  2. Click INSTALL & PLAY in ./Geiger-Launcher (or run `./geiger-cli install-runtime --out solar2d-runtime`)."
     }
 }
 

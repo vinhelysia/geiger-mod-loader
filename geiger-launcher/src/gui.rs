@@ -33,8 +33,8 @@ use geiger_launcher::updater::{
     export_pc_saves_zip_with_mods, find_newer_local_packages, find_pc_save_dir,
     import_pc_saves_zip, is_allowed_save_file, is_version_newer, launch_windows_self_replace,
     list_pc_save_backups, prepare_pc_runtime, read_installed_version, read_save_zip_meta,
-    AppReleaseInfo, AppUpdateCheck, PcSaveBackupEntry, RemoteVersionCheck, SavedModRef,
-    APP_VERSION, GITHUB_RELEASES_URL,
+    resolve_or_default_pc_save_dir, AppReleaseInfo, AppUpdateCheck, PcSaveBackupEntry,
+    RemoteVersionCheck, SavedModRef, APP_VERSION, GITHUB_RELEASES_URL,
 };
 use geiger_launcher::{android, installer, runtime};
 
@@ -1940,11 +1940,8 @@ impl LauncherApp {
                 }
             }
         }
-        let Some(save_dir) = find_pc_save_dir().or_else(|| {
-            std::env::var("APPDATA")
-                .ok()
-                .map(|a| PathBuf::from(a).join("DayR").join("Documents"))
-        }) else {
+        let rt_dir = PathBuf::from(self.cfg.runtime_dir.trim());
+        let Some(save_dir) = resolve_or_default_pc_save_dir(Some(&rt_dir)) else {
             self.log("Unable to locate local Documents save folder.");
             return;
         };
@@ -1963,11 +1960,8 @@ impl LauncherApp {
     }
 
     fn restore_folder_backup(&mut self, backup_dir: &Path) {
-        let Some(save_dir) = find_pc_save_dir().or_else(|| {
-            std::env::var("APPDATA")
-                .ok()
-                .map(|a| PathBuf::from(a).join("DayR").join("Documents"))
-        }) else {
+        let rt_dir = PathBuf::from(self.cfg.runtime_dir.trim());
+        let Some(save_dir) = resolve_or_default_pc_save_dir(Some(&rt_dir)) else {
             self.log("Unable to locate local Documents save folder.");
             return;
         };

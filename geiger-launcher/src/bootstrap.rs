@@ -5349,6 +5349,50 @@ package.preload["plugin.openssl"] = function()
     return chunk()
 end
 
+-- Fallback shim for plugin.memoryBitmap on Linux Solar2D builds where native plugin.memoryBitmap.so is absent
+do
+    local okMb = pcall(require, "plugin.memoryBitmap")
+    if not okMb and not package.preload["plugin.memoryBitmap"] then
+        package.preload["plugin.memoryBitmap"] = function()
+            local fallbackPngName = "__geiger_mb_1x1.png"
+            local pngWritten = false
+            local function ensureFallbackPng()
+                if pngWritten then return end
+                local p = system.pathForFile(fallbackPngName, system.TemporaryDirectory)
+                if p then
+                    local f = io.open(p, "wb")
+                    if f then
+                        -- Valid 68-byte 1x1 transparent RGBA PNG
+                        f:write(
+                            "\137PNG\r\n\26\n\0\0\0\rIHDR\0\0\0\1\0\0\0\1\8\6\0\0\0\31\21\196\137"
+                            .. "\0\0\0\11IDATx\156c`\0\2\0\0\5\0\1\122\94\171\63\0\0\0\0IEND\174B`\130"
+                        )
+                        f:close()
+                        pngWritten = true
+                    end
+                end
+            end
+            return {
+                newTexture = function(opts)
+                    ensureFallbackPng()
+                    opts = type(opts) == "table" and opts or {}
+                    return {
+                        type = "image",
+                        filename = fallbackPngName,
+                        baseDir = system.TemporaryDirectory,
+                        width = tonumber(opts.width) or 1,
+                        height = tonumber(opts.height) or 1,
+                        setPixel = function() end,
+                        getPixel = function() return 1, 1, 1, 1 end,
+                        invalidate = function() end,
+                        releaseSelf = function() end,
+                    }
+                end,
+            }
+        end
+    end
+end
+
 local ModAPI = nil
 local modLoaderLuPath = system.pathForFile("modloader.lu", system.ResourceDirectory)
 if modLoaderLuPath then

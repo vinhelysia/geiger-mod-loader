@@ -19,7 +19,18 @@
 2. Open **Geiger Launcher**. On **PLAY**, click **Choose .xapk / .apk** or drag your game package into the launcher window.
 3. Click **INSTALL & PLAY**. The launcher downloads Solar2D if needed, prepares `pc-runtime`, and starts the game. For later sessions, open **Geiger Launcher** and click **PLAY**.
 
-Click **EN | VI** in the top bar to switch languages. The one-click setup is for Windows. On macOS and Linux, the desktop launcher requires a Solar2D installation you set up separately.
+Click **EN | VI** in the top bar to switch languages.
+
+## Install on macOS & Linux (Geiger Launcher)
+
+### macOS (Apple Silicon M1–M4 & Intel, macOS 11+)
+1. Download `Geiger-Launcher-macOS-universal.dmg` (or `.tar.gz`) from [Releases](https://github.com/vinhelysia/geiger-mod-loader/releases) and extract/copy **Geiger Launcher** into a writable folder (e.g. `~/Geiger/`). If macOS Gatekeeper blocks the unsigned binary on first run, run `xattr -cr ~/Geiger` in Terminal (or Control-click -> **Open**).
+2. Open **Geiger Launcher**, pick or drag your `.xapk` / `.apk` game package onto the window, and click **INSTALL & PLAY**. The launcher automatically downloads Solar2D for macOS, syncs Universal native plugins, prepares `pc-runtime`, and launches the game.
+
+### Linux (`x86_64` — Ubuntu 22.04+, Mint, Debian 12+, Fedora, Arch, SteamOS)
+1. Install either **Solar2D** (`sudo snap install solar2d --classic`) or **Wine** (`sudo apt install wine` / `sudo dnf install wine` / `sudo pacman -S wine`) once.
+2. Download and extract `Geiger-Launcher-Linux-x86_64.tar.gz` from [Releases](https://github.com/vinhelysia/geiger-mod-loader/releases) into a writable folder (e.g. `~/Geiger/`), optionally run `./install-desktop-shortcut.sh`, and launch `./Geiger-Launcher`.
+3. Select or drop your `.xapk` / `.apk` game package and click **INSTALL & PLAY**. Save ZIPs and mod packages are 100% interchangeable across Windows, macOS, Linux, and Android.
 
 ## Install on Android (Geiger Mod Loader)
 

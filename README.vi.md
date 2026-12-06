@@ -15,7 +15,7 @@ Dự án hỗ trợ gói cài đặt game gốc phiên bản `1.920.1.2+` do b�
 - **APKPure (`.xapk` bản miễn phí):** [Tải `.xapk` miễn phí (APKPure)](https://apkpure.com/day-r-survival-last-survivor/com.gm_shaber.dayr)
 - **Google Play Store (Vùng US / Quốc tế):** [Bản miễn phí chính thức (Google Play)](https://play.google.com/store/apps/details?id=com.gm_shaber.dayr&gl=US)
 
-> Cần bản hướng dẫn chia sẵn cho Discord? Xem [Windows](HUONG-DAN-WINDOWS.vi.md) và [Android](HUONG-DAN-ANDROID.vi.md).
+> Cần bản hướng dẫn chia sẵn cho Discord? Xem [Windows](HUONG-DAN-WINDOWS.vi.md), [macOS & Linux](HUONG-DAN-MACOS-LINUX.vi.md) và [Android](HUONG-DAN-ANDROID.vi.md).
 
 ## Cài đặt trên Windows (Geiger Launcher)
 
@@ -23,7 +23,18 @@ Dự án hỗ trợ gói cài đặt game gốc phiên bản `1.920.1.2+` do b�
 2. Mở **Geiger Launcher**. Trong tab **CHƠI NGAY**, bấm **Chọn file .xapk / .apk** hoặc kéo thả gói game vào cửa sổ launcher.
 3. Bấm **CÀI & CHƠI**. Launcher tự tải Solar2D nếu cần, chuẩn bị `pc-runtime` và mở game. Những lần sau chỉ cần mở **Geiger Launcher** và bấm **CHƠI NGAY**.
 
-Bấm **EN | VI** trên thanh tiêu đề để đổi ngôn ngữ. Trên macOS và Linux cần cài riêng Solar2D.
+Bấm **EN | VI** trên thanh tiêu đề để đổi ngôn ngữ.
+
+## Cài đặt trên macOS & Linux (Geiger Launcher)
+
+### macOS (Apple Silicon M1–M4 & Intel, macOS 11+)
+1. Tải `Geiger-Launcher-macOS-universal.dmg` (hoặc `.tar.gz`) từ [Releases](https://github.com/vinhelysia/geiger-mod-loader/releases) và chép vào thư mục có quyền ghi (ví dụ `~/Geiger/`). Nếu Gatekeeper chặn lần đầu vì app chưa ký Apple Developer trả phí, mở Terminal chạy `xattr -cr ~/Geiger` (hoặc chuột phải -> **Open**).
+2. Mở **Geiger Launcher**, kéo thả gói `.xapk` / `.apk` vào cửa sổ rồi bấm **CÀI & CHƠI**. Launcher tự tải Solar2D cho macOS, đồng bộ plugin Universal, tạo `pc-runtime` và mở game.
+
+### Linux (`x86_64` — Ubuntu 22.04+, Mint, Debian 12+, Fedora, Arch, SteamOS)
+1. Cài một lần **Solar2D** (`sudo snap install solar2d --classic`) hoặc **Wine** (`sudo apt install wine` / `sudo dnf install wine` / `sudo pacman -S wine`).
+2. Tải và giải nén `Geiger-Launcher-Linux-x86_64.tar.gz` từ [Releases](https://github.com/vinhelysia/geiger-mod-loader/releases) vào `~/Geiger/` (có thể chạy `./install-desktop-shortcut.sh` để tạo biểu tượng menu), rồi mở `./Geiger-Launcher`.
+3. Kéo thả gói `.xapk` / `.apk` và bấm **CÀI & CHƠI**. Gói mod `.zip` và bản lưu `.zip` dùng chung trực tiếp giữa Windows, macOS, Linux và Android.
 
 ## Cài đặt trên Android (Geiger Mod Loader)
 

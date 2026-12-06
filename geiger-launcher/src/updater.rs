@@ -270,6 +270,157 @@ pub fn check_google_play_version(installed_version: &str) -> RemoteVersionCheck 
     }
 }
 
+/// Pure-Rust RFC 1321 MD5 uppercase hex digest used by macOS Corona Simulator
+/// (`GetUniqueName` in `Rtt_MacPlatform.mm`: `<lastPathComponent>-<UPPERCASE_MD5>`).
+pub fn md5_hex_uppercase(input: &[u8]) -> String {
+    const S: [u32; 64] = [
+        7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22,
+        5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20,
+        4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23,
+        6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21,
+    ];
+    const K: [u32; 64] = [
+        0xd76aa478, 0xe8c7b756, 0x242070db, 0xc1bdceee,
+        0xf57c0faf, 0x4787c62a, 0xa8304613, 0xfd469501,
+        0x698098d8, 0x8b44f7af, 0xffff5bb1, 0x895cd7be,
+        0x6b901122, 0xfd987193, 0xa679438e, 0x49b40821,
+        0xf61e2562, 0xc040b340, 0x265e5a51, 0xe9b6c7aa,
+        0xd62f105d, 0x02441453, 0xd8a1e681, 0xe7d3fbc8,
+        0x21e1cde6, 0xc33707d6, 0xf4d50d87, 0x455a14ed,
+        0xa9e3e905, 0xfcefa3f8, 0x676f02d9, 0x8d2a4c8a,
+        0xfffa3942, 0x8771f681, 0x6d9d6122, 0xfde5380c,
+        0xa4beea44, 0x4bdecfa9, 0xf6bb4b60, 0xbebfbc70,
+        0x289b7ec6, 0xeaa127fa, 0xd4ef3085, 0x04881d05,
+        0xd9d4d039, 0xe6db99e5, 0x1fa27cf8, 0xc4ac5665,
+        0xf4292244, 0x432aff97, 0xab9423a7, 0xfc93a039,
+        0x655b59c3, 0x8f0ccc92, 0xffeff47d, 0x85845dd1,
+        0x6fa87e4f, 0xfe2ce6e0, 0xa3014314, 0x4e0811a1,
+        0xf7537e82, 0xbd3af235, 0x2ad7d2bb, 0xeb86d391,
+    ];
+
+    let mut msg = input.to_vec();
+    let bit_len = (input.len() as u64).wrapping_mul(8);
+    msg.push(0x80);
+    while msg.len() % 64 != 56 {
+        msg.push(0);
+    }
+    msg.extend_from_slice(&bit_len.to_le_bytes());
+
+    let mut a0: u32 = 0x67452301;
+    let mut b0: u32 = 0xefcdab89;
+    let mut c0: u32 = 0x98badcfe;
+    let mut d0: u32 = 0x10325476;
+
+    for chunk in msg.chunks_exact(64) {
+        let mut m = [0u32; 16];
+        for (i, w) in chunk.chunks_exact(4).enumerate() {
+            m[i] = u32::from_le_bytes([w[0], w[1], w[2], w[3]]);
+        }
+        let (mut a, mut b, mut c, mut d) = (a0, b0, c0, d0);
+        for i in 0..64 {
+            let (f, g) = match i {
+                0..=15 => ((b & c) | ((!b) & d), i),
+                16..=31 => ((d & b) | ((!d) & c), (5 * i + 1) % 16),
+                32..=47 => (b ^ c ^ d, (3 * i + 5) % 16),
+                _ => (c ^ (b | (!d)), (7 * i) % 16),
+            };
+            let temp = d;
+            d = c;
+            c = b;
+            b = b.wrapping_add(
+                a.wrapping_add(f)
+                    .wrapping_add(K[i])
+                    .wrapping_add(m[g])
+                    .rotate_left(S[i]),
+            );
+            a = temp;
+        }
+        a0 = a0.wrapping_add(a);
+        b0 = b0.wrapping_add(b);
+        c0 = c0.wrapping_add(c);
+        d0 = d0.wrapping_add(d);
+    }
+
+    let mut digest = [0u8; 16];
+    digest[0..4].copy_from_slice(&a0.to_le_bytes());
+    digest[4..8].copy_from_slice(&b0.to_le_bytes());
+    digest[8..12].copy_from_slice(&c0.to_le_bytes());
+    digest[12..16].copy_from_slice(&d0.to_le_bytes());
+    digest.iter().map(|b| format!("{b:02X}")).collect()
+}
+
+pub fn macos_simulator_sandbox_folder_name(resource_dir: &Path) -> Option<String> {
+    let clean_str = resource_dir
+        .to_str()?
+        .trim_end_matches(['/', '\\']);
+    if clean_str.is_empty() {
+        return None;
+    }
+    let prefix = Path::new(clean_str).file_name()?.to_str()?;
+    let hash = md5_hex_uppercase(clean_str.as_bytes());
+    Some(format!("{prefix}-{hash}"))
+}
+
+#[cfg(any(not(target_os = "windows"), test))]
+fn dir_has_save_files(dir: &Path) -> bool {
+    if !dir.is_dir() {
+        return false;
+    }
+    dir.join("profile.txt").is_file()
+        || dir.join("data_1.txt").is_file()
+        || fs::read_dir(dir)
+            .ok()
+            .map(|rd| {
+                rd.flatten().any(|e| {
+                    e.file_name()
+                        .to_str()
+                        .map(is_allowed_save_file)
+                        .unwrap_or(false)
+                })
+            })
+            .unwrap_or(false)
+}
+
+#[cfg(any(not(target_os = "windows"), test))]
+fn pick_best_save_documents_dir(candidates: Vec<PathBuf>) -> Option<PathBuf> {
+    let mut best_with_saves: Option<(u64, PathBuf)> = None;
+    let mut first_existing: Option<PathBuf> = None;
+
+    for doc_dir in candidates {
+        if !doc_dir.is_dir() {
+            continue;
+        }
+        if first_existing.is_none() {
+            first_existing = Some(doc_dir.clone());
+        }
+        if dir_has_save_files(&doc_dir) {
+            let stamp = fs::metadata(doc_dir.join("data_1.txt"))
+                .or_else(|_| fs::metadata(doc_dir.join("profile.txt")))
+                .or_else(|_| fs::metadata(&doc_dir))
+                .map(|m| modified_unix_secs(&m))
+                .unwrap_or(0);
+            if best_with_saves.as_ref().map(|(s, _)| stamp >= *s).unwrap_or(true) {
+                best_with_saves = Some((stamp, doc_dir));
+            }
+        }
+    }
+    best_with_saves.map(|(_, p)| p).or(first_existing)
+}
+
+#[cfg(not(target_os = "windows"))]
+fn default_runtime_resource_candidates() -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    if let Ok(cwd) = std::env::current_dir() {
+        out.push(cwd.join("pc-runtime").join("Resources"));
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(p) = exe.parent() {
+            out.push(p.join("pc-runtime").join("Resources"));
+        }
+    }
+    out
+}
+
 pub fn find_pc_save_dir() -> Option<PathBuf> {
     #[cfg(target_os = "windows")]
     {
@@ -283,22 +434,134 @@ pub fn find_pc_save_dir() -> Option<PathBuf> {
     #[cfg(target_os = "macos")]
     {
         if let Ok(home) = std::env::var("HOME") {
-            let p = PathBuf::from(home).join("Library/Application Support/DayR/Documents");
-            if p.is_dir() {
-                return Some(p);
+            let app_sup = PathBuf::from(home).join("Library/Application Support");
+            let sim_root = app_sup.join("Corona Simulator");
+            let mut candidates = Vec::new();
+
+            for res_cand in default_runtime_resource_candidates() {
+                let canon = fs::canonicalize(&res_cand).unwrap_or(res_cand);
+                if let Some(folder) = macos_simulator_sandbox_folder_name(&canon) {
+                    candidates.push(sim_root.join(folder).join("Documents"));
+                }
             }
+            candidates.push(app_sup.join("DayR").join("Documents"));
+
+            if let Ok(rd) = fs::read_dir(&sim_root) {
+                let mut subs: Vec<PathBuf> = rd.flatten().map(|e| e.path()).collect();
+                subs.sort();
+                for sub in subs {
+                    let name = sub
+                        .file_name()
+                        .and_then(|s| s.to_str())
+                        .unwrap_or("")
+                        .to_ascii_lowercase();
+                    if name.starts_with("resources-")
+                        || name.starts_with("day r")
+                        || name.starts_with("dayr")
+                        || name.starts_with("geiger")
+                    {
+                        candidates.push(sub.join("Documents"));
+                    }
+                }
+            }
+            return pick_best_save_documents_dir(candidates);
         }
     }
     #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
     {
         if let Ok(home) = std::env::var("HOME") {
-            let p = PathBuf::from(home).join(".local/share/DayR/Documents");
-            if p.is_dir() {
-                return Some(p);
+            let h = PathBuf::from(&home);
+            let mut candidates = Vec::new();
+
+            for sandbox_root in [
+                h.join(".Solar2D/Sandbox"),
+                h.join("snap/solar2d/current/.Solar2D/Sandbox"),
+            ] {
+                if let Ok(rd) = fs::read_dir(&sandbox_root) {
+                    let mut subs: Vec<PathBuf> = rd.flatten().map(|e| e.path()).collect();
+                    subs.sort();
+                    for sub in subs {
+                        let name = sub
+                            .file_name()
+                            .and_then(|s| s.to_str())
+                            .unwrap_or("")
+                            .to_ascii_lowercase();
+                        if name.starts_with("resources")
+                            || name.starts_with("day r")
+                            || name.starts_with("dayr")
+                            || name.starts_with("geiger")
+                        {
+                            candidates.push(sub.join("Documents"));
+                        }
+                    }
+                }
             }
+
+            let mut wine_prefixes = vec![h.join(".wine")];
+            if let Ok(wp) = std::env::var("WINEPREFIX") {
+                wine_prefixes.insert(0, PathBuf::from(wp));
+            }
+            for wp in wine_prefixes {
+                let users_dir = wp.join("drive_c/users");
+                if let Ok(rd) = fs::read_dir(&users_dir) {
+                    for u in rd.flatten() {
+                        candidates.push(u.path().join("AppData/Roaming/DayR/Documents"));
+                    }
+                }
+            }
+
+            candidates.push(h.join(".local/share/DayR/Documents"));
+            return pick_best_save_documents_dir(candidates);
         }
     }
     None
+}
+
+pub fn resolve_or_default_pc_save_dir(runtime_dir: Option<&Path>) -> Option<PathBuf> {
+    if let Some(existing) = find_pc_save_dir() {
+        return Some(existing);
+    }
+    #[cfg(target_os = "windows")]
+    {
+        let _ = runtime_dir;
+        return std::env::var("APPDATA")
+            .ok()
+            .map(|a| PathBuf::from(a).join("DayR").join("Documents"));
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let home = PathBuf::from(std::env::var("HOME").ok()?);
+        let res_dir = runtime_dir
+            .map(crate::runtime::resource_dir_for)
+            .unwrap_or_else(|| PathBuf::from("pc-runtime/Resources"));
+        let canon = fs::canonicalize(&res_dir).unwrap_or(res_dir);
+        if let Some(folder) = macos_simulator_sandbox_folder_name(&canon) {
+            return Some(
+                home.join("Library/Application Support/Corona Simulator")
+                    .join(folder)
+                    .join("Documents"),
+            );
+        }
+        return Some(home.join("Library/Application Support/DayR/Documents"));
+    }
+    #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
+    {
+        let home = PathBuf::from(std::env::var("HOME").ok()?);
+        if let Some(rt) = runtime_dir {
+            if rt.join("DayR.exe").is_file() && crate::runtime::find_solar2d(None, Some(rt)).is_none() {
+                let wp = std::env::var("WINEPREFIX")
+                    .map(PathBuf::from)
+                    .unwrap_or_else(|_| home.join(".wine"));
+                let user = std::env::var("USER").unwrap_or_else(|_| "steamuser".to_string());
+                return Some(
+                    wp.join("drive_c/users")
+                        .join(user)
+                        .join("AppData/Roaming/DayR/Documents"),
+                );
+            }
+        }
+        return Some(home.join(".Solar2D/Sandbox/Resources/Documents"));
+    }
 }
 
 fn copy_dir_recursive(src: &Path, dst: &Path) -> Result<usize> {
@@ -614,9 +877,58 @@ pub fn clear_pc_asset_cache() -> Result<usize> {
         }
         return Ok(removed);
     }
-    #[cfg(not(target_os = "windows"))]
+    #[cfg(target_os = "macos")]
     {
-        Ok(0)
+        let Ok(home) = std::env::var("HOME") else {
+            return Ok(0);
+        };
+        let sim_root = PathBuf::from(home).join("Library/Application Support/Corona Simulator");
+        let mut removed = 0usize;
+        for res_cand in default_runtime_resource_candidates() {
+            let canon = fs::canonicalize(&res_cand).unwrap_or(res_cand);
+            if let Some(folder) = macos_simulator_sandbox_folder_name(&canon) {
+                for cache_sub in ["Caches", "CachedFiles"] {
+                    let cdir = sim_root.join(&folder).join(cache_sub);
+                    if cdir.is_dir() {
+                        for entry in fs::read_dir(&cdir)? {
+                            let p = entry?.path();
+                            if p.is_dir() {
+                                fs::remove_dir_all(&p)?;
+                            } else if p.is_file() {
+                                fs::remove_file(&p)?;
+                            }
+                            removed += 1;
+                        }
+                    }
+                }
+            }
+        }
+        return Ok(removed);
+    }
+    #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
+    {
+        let Ok(home) = std::env::var("HOME") else {
+            return Ok(0);
+        };
+        let h = PathBuf::from(home);
+        let mut removed = 0usize;
+        for cdir in [
+            h.join(".Solar2D/Sandbox/Resources/CachedFiles"),
+            h.join("snap/solar2d/current/.Solar2D/Sandbox/Resources/CachedFiles"),
+        ] {
+            if cdir.is_dir() {
+                for entry in fs::read_dir(&cdir)? {
+                    let p = entry?.path();
+                    if p.is_dir() {
+                        fs::remove_dir_all(&p)?;
+                    } else if p.is_file() {
+                        fs::remove_file(&p)?;
+                    }
+                    removed += 1;
+                }
+            }
+        }
+        Ok(removed)
     }
 }
 
@@ -832,10 +1144,26 @@ where
         solar2d_dir,
         |pct, msg| progress(pct, msg),
     )?);
-    #[cfg(not(target_os = "windows"))]
+    #[cfg(target_os = "macos")]
     let native_exe: Option<PathBuf> = {
         let _ = solar2d_dir;
+        installer::ensure_macos_plugins(out_dir, |pct, msg| progress(pct, msg))?;
         None
+    };
+    #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
+    let native_exe: Option<PathBuf> = {
+        let _ = installer::ensure_linux_plugins(out_dir, |pct, msg| progress(pct, msg));
+        if crate::runtime::find_solar2d(solar2d_dir, Some(out_dir)).is_none()
+            && installer::locate_win32_template(out_dir, solar2d_dir).is_some()
+        {
+            Some(installer::assemble_native_win32_app(
+                out_dir,
+                solar2d_dir,
+                |pct, msg| progress(pct, msg),
+            )?)
+        } else {
+            None
+        }
     };
 
     let manifest = serde_json::json!({
@@ -875,6 +1203,23 @@ pub const GITHUB_LATEST_RELEASE_API: &str =
     "https://api.github.com/repos/vinhelysia/geiger-mod-loader/releases/latest";
 pub const GITHUB_RELEASES_URL: &str = "https://github.com/vinhelysia/geiger-mod-loader/releases";
 pub const WINDOWS_RELEASE_ASSET: &str = "Geiger-Launcher.exe";
+pub const MACOS_RELEASE_ASSET: &str = "Geiger-Launcher-macOS-universal.tar.gz";
+pub const LINUX_RELEASE_ASSET: &str = "Geiger-Launcher-Linux-x86_64.tar.gz";
+
+pub fn current_platform_release_asset() -> &'static str {
+    #[cfg(target_os = "windows")]
+    {
+        WINDOWS_RELEASE_ASSET
+    }
+    #[cfg(target_os = "macos")]
+    {
+        MACOS_RELEASE_ASSET
+    }
+    #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
+    {
+        LINUX_RELEASE_ASSET
+    }
+}
 const MIN_LAUNCHER_DOWNLOAD_BYTES: u64 = 65_536;
 const MAX_LAUNCHER_DOWNLOAD_BYTES: u64 = 256 * 1024 * 1024;
 
@@ -972,13 +1317,38 @@ pub fn parse_github_release_json(raw_json: &str, expected_asset_name: &str) -> R
                 .unwrap_or(false)
         });
         let matched = exact.or_else(|| {
-            if expected_asset_name.to_ascii_lowercase().ends_with(".exe") {
+            let exp_lower = expected_asset_name.to_ascii_lowercase();
+            if exp_lower.ends_with(".exe") {
                 assets.iter().find(|a| {
                     a.get("name")
                         .and_then(|v| v.as_str())
                         .map(|n| {
                             let lower = n.to_ascii_lowercase();
                             lower.ends_with(".exe") && lower.contains("launcher")
+                        })
+                        .unwrap_or(false)
+                })
+            } else if exp_lower.contains("macos") || exp_lower.contains("darwin") {
+                assets.iter().find(|a| {
+                    a.get("name")
+                        .and_then(|v| v.as_str())
+                        .map(|n| {
+                            let lower = n.to_ascii_lowercase();
+                            lower.contains("launcher")
+                                && (lower.contains("macos") || lower.contains("darwin"))
+                                && (lower.ends_with(".tar.gz") || lower.ends_with(".tgz"))
+                        })
+                        .unwrap_or(false)
+                })
+            } else if exp_lower.contains("linux") {
+                assets.iter().find(|a| {
+                    a.get("name")
+                        .and_then(|v| v.as_str())
+                        .map(|n| {
+                            let lower = n.to_ascii_lowercase();
+                            lower.contains("launcher")
+                                && lower.contains("linux")
+                                && (lower.ends_with(".tar.gz") || lower.ends_with(".tgz"))
                         })
                         .unwrap_or(false)
                 })
@@ -1068,7 +1438,7 @@ pub fn check_github_app_update(current_version: &str) -> AppUpdateCheck {
         }
     };
 
-    match parse_github_release_json(&body, WINDOWS_RELEASE_ASSET) {
+    match parse_github_release_json(&body, current_platform_release_asset()) {
         Ok(release) => evaluate_app_update(current_version, release),
         Err(e) => AppUpdateCheck::Unavailable(format!("Invalid release metadata: {e}")),
     }
@@ -1102,7 +1472,12 @@ where
     let url = release
         .download_url
         .as_deref()
-        .context("GitHub release has no Geiger-Launcher.exe asset")?;
+        .with_context(|| {
+            format!(
+                "GitHub release has no {} asset",
+                current_platform_release_asset()
+            )
+        })?;
     if !url.starts_with("https://") {
         bail!("refusing non-HTTPS update URL");
     }
@@ -1139,18 +1514,11 @@ where
         let mut hasher = Sha256::new();
         let mut buf = [0u8; 65_536];
         let mut total: u64 = 0;
-        let mut magic = [0u8; 2];
-        let mut magic_len = 0usize;
 
         loop {
             let n = reader.read(&mut buf)?;
             if n == 0 {
                 break;
-            }
-            if magic_len < 2 {
-                let take = (2 - magic_len).min(n);
-                magic[magic_len..magic_len + take].copy_from_slice(&buf[..take]);
-                magic_len += take;
             }
             total += n as u64;
             if total > MAX_LAUNCHER_DOWNLOAD_BYTES {
@@ -1180,10 +1548,6 @@ where
         if total < MIN_LAUNCHER_DOWNLOAD_BYTES {
             bail!("downloaded file too small ({total} bytes)");
         }
-        #[cfg(target_os = "windows")]
-        if magic_len < 2 || &magic != b"MZ" {
-            bail!("downloaded file is not a valid Windows executable (missing MZ header)");
-        }
 
         if let Some(expected) = release.expected_sha256.as_deref() {
             let actual = format!("{:x}", hasher.finalize());
@@ -1202,10 +1566,87 @@ where
     if staged_path.exists() {
         let _ = fs::remove_file(&staged_path);
     }
-    fs::rename(&tmp_path, &staged_path)
-        .with_context(|| format!("failed to stage update at {}", staged_path.display()))?;
+
+    let is_tar_gz = release
+        .asset_name
+        .as_deref()
+        .unwrap_or(url)
+        .to_ascii_lowercase();
+    if is_tar_gz.ends_with(".tar.gz") || is_tar_gz.ends_with(".tgz") {
+        let f = fs::File::open(&tmp_path)?;
+        let gz = flate2::read::GzDecoder::new(f);
+        let mut archive = tar::Archive::new(gz);
+        let mut extracted_bin = false;
+        for entry in archive.entries()? {
+            let mut entry = entry?;
+            if !entry.header().entry_type().is_file() {
+                continue;
+            }
+            let p = entry.path()?;
+            let Some(fname) = p.file_name().and_then(|s| s.to_str()) else {
+                continue;
+            };
+            if fname == "Geiger-Launcher" || fname == "Geiger-Launcher.exe" {
+                let mut bin_bytes = Vec::new();
+                entry.read_to_end(&mut bin_bytes)?;
+                validate_native_launcher_magic(&bin_bytes)?;
+                fs::write(&staged_path, &bin_bytes)
+                    .with_context(|| format!("failed to write {}", staged_path.display()))?;
+                extracted_bin = true;
+                break;
+            }
+        }
+        let _ = fs::remove_file(&tmp_path);
+        if !extracted_bin {
+            bail!("update archive did not contain a `Geiger-Launcher` executable");
+        }
+    } else {
+        let head = {
+            let mut f = fs::File::open(&tmp_path)?;
+            let mut h = [0u8; 4];
+            let n = f.read(&mut h)?;
+            h[..n].to_vec()
+        };
+        validate_native_launcher_magic(&head)?;
+        fs::rename(&tmp_path, &staged_path)
+            .with_context(|| format!("failed to stage update at {}", staged_path.display()))?;
+    }
+
+    #[cfg(unix)]
+    crate::runtime::ensure_executable_permission(&staged_path);
+
     on_progress(0.98, format!("Verified v{}, preparing restart...", release.version));
     Ok(staged_path)
+}
+
+fn validate_native_launcher_magic(bytes: &[u8]) -> Result<()> {
+    #[cfg(target_os = "windows")]
+    {
+        if bytes.len() < 2 || &bytes[..2] != b"MZ" {
+            bail!("downloaded file is not a valid Windows executable (missing MZ header)");
+        }
+    }
+    #[cfg(target_os = "macos")]
+    {
+        if bytes.len() < 4 {
+            bail!("downloaded macOS binary is truncated");
+        }
+        let magic = u32::from_be_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
+        let valid = matches!(
+            magic,
+            0xCAFE_BABE | 0xFEED_FACF | 0xCFFA_EDFE | 0xFEED_FACE | 0xCEFA_EDFE
+        );
+        if !valid {
+            bail!("downloaded file is not a valid macOS Mach-O binary (magic 0x{magic:08x})");
+        }
+    }
+    #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
+    {
+        if bytes.len() < 4 || &bytes[..4] != b"\x7FELF" {
+            bail!("downloaded file is not a valid Linux ELF executable");
+        }
+    }
+    Ok(())
 }
 
 fn validate_cmd_path(path: &Path) -> Result<String> {
@@ -1275,12 +1716,52 @@ pub fn launch_windows_self_replace(current_exe: &Path, staged_exe: &Path) -> Res
     Ok(())
 }
 
+pub fn build_unix_self_replace_script(
+    pid: u32,
+    current_exe: &Path,
+    staged_exe: &Path,
+) -> Result<String> {
+    let target = validate_cmd_path(current_exe)?;
+    let staged = validate_cmd_path(staged_exe)?;
+    let esc_t = target.replace('\'', "'\\''");
+    let esc_s = staged.replace('\'', "'\\''");
+    Ok(format!(
+        "#!/bin/sh\n\
+         TARGET='{esc_t}'\n\
+         STAGED='{esc_s}'\n\
+         BACKUP=\"$TARGET.old\"\n\
+         i=0\n\
+         while kill -0 {pid} 2>/dev/null; do\n\
+           i=$((i + 1))\n\
+           [ \"$i\" -ge 60 ] && break\n\
+           sleep 1\n\
+         done\n\
+         chmod 755 \"$STAGED\" || exit 1\n\
+         rm -f \"$BACKUP\"\n\
+         [ -f \"$TARGET\" ] && mv -f \"$TARGET\" \"$BACKUP\"\n\
+         if mv -f \"$STAGED\" \"$TARGET\"; then\n\
+           rm -f \"$BACKUP\"\n\
+           nohup \"$TARGET\" >/dev/null 2>&1 &\n\
+         else\n\
+           [ -f \"$BACKUP\" ] && mv -f \"$BACKUP\" \"$TARGET\"\n\
+         fi\n\
+         rm -f \"$0\"\n"
+    ))
+}
+
 #[cfg(not(target_os = "windows"))]
-pub fn launch_windows_self_replace(_current_exe: &Path, staged_exe: &Path) -> Result<()> {
-    bail!(
-        "Automatic binary replacement is only supported on Windows. Staged file saved at {} (or download from {GITHUB_RELEASES_URL}).",
-        staged_exe.display()
-    )
+pub fn launch_windows_self_replace(current_exe: &Path, staged_exe: &Path) -> Result<()> {
+    let pid = std::process::id();
+    let script = build_unix_self_replace_script(pid, current_exe, staged_exe)?;
+    let script_path = std::env::temp_dir().join(format!("geiger_launcher_update_{pid}.sh"));
+    fs::write(&script_path, script)
+        .with_context(|| format!("failed to write updater script {}", script_path.display()))?;
+    crate::runtime::ensure_executable_permission(&script_path);
+    std::process::Command::new("/bin/sh")
+        .arg(&script_path)
+        .spawn()
+        .context("failed to spawn detached Unix updater script")?;
+    Ok(())
 }
 
 #[cfg(test)]
@@ -1517,5 +1998,74 @@ mod tests {
             Path::new("C:\\Bad\\Game.exe.new"),
         )
         .is_err());
+    }
+
+    #[test]
+    fn md5_and_macos_simulator_sandbox_name_match_corona_spec() {
+        // RFC 1321 standard test vectors
+        assert_eq!(md5_hex_uppercase(b""), "D41D8CD98F00B204E9800998ECF8427E");
+        assert_eq!(md5_hex_uppercase(b"abc"), "900150983CD24FB0D6963F7D28E17F72");
+        assert_eq!(
+            md5_hex_uppercase(b"message digest"),
+            "F96B697D7CB7938D525A2F31AAF161D0"
+        );
+
+        let folder =
+            macos_simulator_sandbox_folder_name(Path::new("/Users/vinh/Geiger/pc-runtime/Resources/"))
+                .unwrap();
+        let expected_md5 = md5_hex_uppercase(b"/Users/vinh/Geiger/pc-runtime/Resources");
+        assert_eq!(folder, format!("Resources-{expected_md5}"));
+
+        let tmp = std::env::temp_dir().join(format!("dayr_pick_save_test_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        let empty_doc = tmp.join("empty_sandbox/Documents");
+        let active_doc = tmp.join("active_sandbox/Documents");
+        fs::create_dir_all(&empty_doc).unwrap();
+        fs::create_dir_all(&active_doc).unwrap();
+        fs::write(active_doc.join("profile.txt"), b"save").unwrap();
+        let chosen = pick_best_save_documents_dir(vec![empty_doc, active_doc.clone()]).unwrap();
+        assert_eq!(chosen, active_doc);
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn github_release_parser_matches_macos_and_linux_archives_and_unix_updater_script() {
+        let json = r#"{
+            "tag_name": "v1.8.0",
+            "html_url": "https://github.com/vinhelysia/geiger-mod-loader/releases/tag/v1.8.0",
+            "assets": [
+                {
+                    "name": "Geiger-Launcher-macOS-universal.tar.gz",
+                    "size": 12345678,
+                    "browser_download_url": "https://github.com/vinhelysia/geiger-mod-loader/releases/download/v1.8.0/Geiger-Launcher-macOS-universal.tar.gz"
+                },
+                {
+                    "name": "Geiger-Launcher-Linux-x86_64.tar.gz",
+                    "size": 11223344,
+                    "browser_download_url": "https://github.com/vinhelysia/geiger-mod-loader/releases/download/v1.8.0/Geiger-Launcher-Linux-x86_64.tar.gz"
+                }
+            ]
+        }"#;
+
+        let mac_info = parse_github_release_json(json, MACOS_RELEASE_ASSET).unwrap();
+        assert_eq!(
+            mac_info.asset_name.as_deref(),
+            Some("Geiger-Launcher-macOS-universal.tar.gz")
+        );
+        let lin_info = parse_github_release_json(json, LINUX_RELEASE_ASSET).unwrap();
+        assert_eq!(
+            lin_info.asset_name.as_deref(),
+            Some("Geiger-Launcher-Linux-x86_64.tar.gz")
+        );
+
+        let sh = build_unix_self_replace_script(
+            999,
+            Path::new("/Users/vinh/Geiger Launcher/Geiger-Launcher"),
+            Path::new("/Users/vinh/Geiger Launcher/Geiger-Launcher.new"),
+        )
+        .unwrap();
+        assert!(sh.contains("while kill -0 999"));
+        assert!(sh.contains("chmod 755 \"$STAGED\""));
+        assert!(sh.contains("mv -f \"$STAGED\" \"$TARGET\""));
     }
 }

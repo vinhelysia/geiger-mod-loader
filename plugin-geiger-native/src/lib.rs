@@ -1,6 +1,8 @@
 //! Native Solar2D Lua 5.1 C-API accelerator plugin (`plugin.geiger_native`).
 //!
 //! - Windows (`i686-pc-windows-msvc`): resolves Lua 5.1 symbols from `lua.dll`.
+//! - macOS (`aarch64-apple-darwin` & `x86_64-apple-darwin`): resolves Lua 5.1 symbols via Darwin `RTLD_DEFAULT` (`-2`).
+//! - Linux (`x86_64-unknown-linux-gnu` & `aarch64-unknown-linux-gnu`): resolves Lua 5.1 symbols via POSIX `RTLD_DEFAULT` (`0`).
 //! - Android (`arm64-v8a` & `armeabi-v7a`): compiles `#![no_std]` + `alloc` directly against
 //!   Bionic `libc.so` (`malloc`/`free`) and `libdl.so` (`dlopen`/`dlsym`) with zero `libunwind` bloat.
 
@@ -151,27 +153,39 @@ mod dyn_sym {
 #[cfg(not(target_os = "windows"))]
 mod dyn_sym {
     use core::ffi::{c_char, c_int, c_void};
+    #[cfg(not(target_os = "macos"))]
     use core::ptr;
 
     const RTLD_LAZY: c_int = 1;
+    // Darwin `<dlfcn.h>` defines `RTLD_DEFAULT` as `(void *)-2`, whereas glibc/Bionic define `(void *)0`.
+    #[cfg(target_os = "macos")]
+    const RTLD_DEFAULT: *mut c_void = (-2isize) as *mut c_void;
+    #[cfg(not(target_os = "macos"))]
     const RTLD_DEFAULT: *mut c_void = ptr::null_mut();
 
-    #[link(name = "dl")]
+    #[cfg_attr(not(target_os = "macos"), link(name = "dl"))]
     extern "C" {
         fn dlopen(filename: *const c_char, flag: c_int) -> *mut c_void;
         fn dlsym(handle: *mut c_void, symbol: *const c_char) -> *mut c_void;
     }
+
+    #[cfg(target_os = "macos")]
+    const FALLBACK_LUA_LIBS: &[&[u8]] = &[b"liblua.dylib\0", b"liblua.5.1.dylib\0"];
+    #[cfg(not(target_os = "macos"))]
+    const FALLBACK_LUA_LIBS: &[&[u8]] = &[b"liblua.so\0", b"liblua5.1.so.0\0", b"liblua5.1.so\0"];
 
     pub unsafe fn resolve_lua_symbol(name_nul: &[u8]) -> Option<*mut c_void> {
         let p = dlsym(RTLD_DEFAULT, name_nul.as_ptr() as *const c_char);
         if !p.is_null() {
             return Some(p);
         }
-        let h = dlopen(b"liblua.so\0".as_ptr() as *const c_char, RTLD_LAZY);
-        if !h.is_null() {
-            let p2 = dlsym(h, name_nul.as_ptr() as *const c_char);
-            if !p2.is_null() {
-                return Some(p2);
+        for lib_name in FALLBACK_LUA_LIBS {
+            let h = dlopen(lib_name.as_ptr() as *const c_char, RTLD_LAZY);
+            if !h.is_null() {
+                let p2 = dlsym(h, name_nul.as_ptr() as *const c_char);
+                if !p2.is_null() {
+                    return Some(p2);
+                }
             }
         }
         None

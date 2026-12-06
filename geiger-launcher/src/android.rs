@@ -59,6 +59,23 @@ pub fn find_luac(solar2d_dir: Option<&Path>) -> Option<PathBuf> {
             return Some(found);
         }
     }
+    #[cfg(target_os = "macos")]
+    {
+        if let Some(found) = find_file_recursive(Path::new("/Applications"), "luac", 5) {
+            return Some(found);
+        }
+    }
+    #[cfg(not(target_os = "windows"))]
+    if let Ok(path_var) = env::var_os("PATH") {
+        for cand in ["luac5.1", "luac"] {
+            for dir in env::split_paths(&path_var) {
+                let p = dir.join(cand);
+                if p.is_file() {
+                    return Some(p);
+                }
+            }
+        }
+    }
     None
 }
 
