@@ -66,7 +66,7 @@ pub fn find_luac(solar2d_dir: Option<&Path>) -> Option<PathBuf> {
         }
     }
     #[cfg(not(target_os = "windows"))]
-    if let Ok(path_var) = env::var_os("PATH") {
+    if let Some(path_var) = env::var_os("PATH") {
         for cand in ["luac5.1", "luac"] {
             for dir in env::split_paths(&path_var) {
                 let p = dir.join(cand);
