@@ -1,0 +1,11 @@
+{
+  "id": "factory_tagilla_raid",
+  "name": "Factory Boss: Tagilla & Scav Raiders",
+  "version": "1.2.0",
+  "author": "VinhElysia",
+  "description": "Adds Escape from Tarkov's Factory Boss Tagilla and armed Scav raiders to Factory and Zavod locations with 22 authentic EFT Tagilla & Russian Scav voice lines and battle callouts. Bots fire AKs, Saiga-12, and MP/pump shotguns at range, then pull out Tagilla's Sledgehammer to smash in close quarters.",
+  "game_version": "1.920.1.2+",
+  "entry": "init.lua",
+  "icon": "assets/tagilla_sledgehammer.png",
+  "min_loader_version": "3.0"
+}
