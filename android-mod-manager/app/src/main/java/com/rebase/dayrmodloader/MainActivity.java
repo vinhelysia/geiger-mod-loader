@@ -501,6 +501,8 @@ public final class MainActivity extends Activity {
 
         Button bigPlayBtn = makeActionButton(Strings.btnPlayDayR(lang), COL_SAND, Color.parseColor("#14130F"));
         bigPlayBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
+        bigPlayBtn.setMinHeight(dp(54));
+        bigPlayBtn.setMinimumHeight(dp(54));
         setButtonIcon(bigPlayBtn, R.drawable.ic_play, 18, Color.parseColor("#14130F"));
         bigPlayBtn.setOnClickListener(v -> onLaunchModsClicked());
         readyHeroCard.addView(bigPlayBtn, makeButtonLp(56, 0));
@@ -764,7 +766,7 @@ public final class MainActivity extends Activity {
         Button getFreePkgBtn = makeActionButton(Strings.btnGetFreePackage(lang), Color.parseColor("#21201B"), COL_SAND);
         setButtonIcon(getFreePkgBtn, R.drawable.ic_globe, 14, COL_SAND);
         getFreePkgBtn.setOnClickListener(v -> showGetFreePackageDialog());
-        step2Box.addView(getFreePkgBtn, makeButtonLp(42, 0));
+        step2Box.addView(getFreePkgBtn, makeButtonLp(44, 0));
         setupWizardContainer.addView(step2Box, lpWithBottomMargin(8));
 
         // Step 2: Install App
@@ -1098,9 +1100,9 @@ public final class MainActivity extends Activity {
         }
     }
 
-    private LinearLayout.LayoutParams makeButtonLp(int heightDp, int bottomMarginDp) {
+    private LinearLayout.LayoutParams makeButtonLp(int minHeightDp, int bottomMarginDp) {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(heightDp));
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.bottomMargin = dp(bottomMarginDp);
         return lp;
     }
@@ -2364,15 +2366,15 @@ public final class MainActivity extends Activity {
         if (isBuildingApk) return;
         TargetAppInspector.InspectionResult insp = TargetAppInspector.inspect(this);
         if (insp.cloneHasPairip && !insp.officialInstalled) {
-            showErrorDialog(Strings.installIntroTitle(lang), Strings.installPairipBlockedError(lang));
+            showMissingSourceGuidedDialog(Strings.installIntroTitle(lang), Strings.installPairipBlockedError(lang));
             return;
         }
         if (insp.premiumOnlyInstalled) {
-            showErrorDialog(Strings.installIntroTitle(lang), Strings.installPremiumOnlyError(lang));
+            showMissingSourceGuidedDialog(Strings.installIntroTitle(lang), Strings.installPremiumOnlyError(lang));
             return;
         }
         if (insp.sourceDir.isEmpty() || !new File(insp.sourceDir).canRead()) {
-            showErrorDialog(Strings.installIntroTitle(lang), Strings.installNeedSourceError(lang));
+            showMissingSourceGuidedDialog(Strings.installIntroTitle(lang), Strings.installNeedSourceError(lang));
             return;
         }
         final boolean infiniteCaps = Strings.getInfiniteCapsOption(this);
@@ -2401,20 +2403,136 @@ public final class MainActivity extends Activity {
         });
     }
 
-    private void showGetFreePackageDialog() {
+    private void showMissingSourceGuidedDialog(String title, String message) {
         new AlertDialog.Builder(this)
-                .setTitle(Strings.dlgGetPackageTitle(lang))
-                .setItems(Strings.dlgGetPackageOptions(lang), (d, which) -> {
-                    if (which == 0) {
-                        openUrl("https://day-r.en.uptodown.com/android");
-                    } else if (which == 1) {
-                        openUrl("https://apkpure.com/day-r-survival-last-survivor/com.gm_shaber.dayr");
-                    } else if (which == 2) {
-                        openUrl("https://play.google.com/store/apps/details?id=com.gm_shaber.dayr&gl=US");
-                    }
-                })
-                .setNegativeButton(Strings.dlgCancel(lang), null)
+                .setTitle(title)
+                .setMessage(message)
+                .setPositiveButton(Strings.btnChooseDownloadSource(lang), (d, w) -> showGetFreePackageDialog())
+                .setNeutralButton(Strings.btnPickFileShort(lang), (d, w) -> openSourceApkPicker())
+                .setNegativeButton(Strings.dlgClose(lang), null)
                 .show();
+    }
+
+    private LinearLayout makeMirrorOptionCard(
+            String title,
+            String subtitle,
+            boolean recommended,
+            Runnable onTap) {
+        LinearLayout card = makeBox(
+                recommended ? Color.parseColor("#262015") : Color.parseColor("#1D1C18"),
+                recommended ? COL_SAND : COL_BORDER);
+        card.setClickable(true);
+        card.setFocusable(true);
+        card.setPadding(dp(12), dp(10), dp(12), dp(10));
+
+        LinearLayout hdr = new LinearLayout(this);
+        hdr.setOrientation(LinearLayout.HORIZONTAL);
+        hdr.setGravity(Gravity.CENTER_VERTICAL);
+
+        ImageView icon = new ImageView(this);
+        icon.setImageDrawable(makeTintedIcon(R.drawable.ic_globe, 15, recommended ? COL_SAND : COL_BONE));
+        LinearLayout.LayoutParams icLp = new LinearLayout.LayoutParams(dp(15), dp(15));
+        icLp.rightMargin = dp(8);
+        hdr.addView(icon, icLp);
+
+        TextView tvTitle = new TextView(this);
+        tvTitle.setText(title);
+        tvTitle.setTextColor(recommended ? COL_SAND : COL_BONE);
+        tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+        tvTitle.setTypeface(Typeface.DEFAULT_BOLD);
+        hdr.addView(tvTitle, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        card.addView(hdr);
+
+        TextView tvSub = new TextView(this);
+        tvSub.setText(subtitle);
+        tvSub.setTextColor(COL_MUTED);
+        tvSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+        tvSub.setPadding(dp(23), dp(3), 0, 0);
+        card.addView(tvSub);
+
+        card.setOnClickListener(v -> onTap.run());
+        return card;
+    }
+
+    private void showGetFreePackageDialog() {
+        ScrollView sv = new ScrollView(this);
+        LinearLayout wrap = new LinearLayout(this);
+        wrap.setOrientation(LinearLayout.VERTICAL);
+        wrap.setPadding(dp(16), dp(10), dp(16), dp(6));
+
+        TextView sub = new TextView(this);
+        sub.setText(Strings.dlgGetPackageSubtitle(lang));
+        sub.setTextColor(COL_BONE);
+        sub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+        sub.setPadding(0, 0, 0, dp(10));
+        wrap.addView(sub);
+
+        final AlertDialog[] holder = new AlertDialog[1];
+        boolean vi = Strings.isVi(lang);
+
+        wrap.addView(makeMirrorOptionCard(
+                vi ? "1. Uptodown (.xapk) — Khuyên dùng" : "1. Uptodown (.xapk) — Recommended",
+                vi ? "Tải trực tiếp gói .xapk miễn phí tốc độ cao, không cần VPN"
+                        : "Direct free .xapk download, fast & no VPN needed",
+                true,
+                () -> {
+                    if (holder[0] != null) holder[0].dismiss();
+                    openUrl("https://day-r.en.uptodown.com/android");
+                }), lpWithBottomMargin(8));
+
+        wrap.addView(makeMirrorOptionCard(
+                vi ? "2. Uptodown — Kho phiên bản cũ (1.920.1.2+)" : "2. Uptodown — Version Archive (1.920.1.2+)",
+                vi ? "Chọn tải chính xác phiên bản 1.920.1.2 hoặc các bản trước"
+                        : "Pick exact version 1.920.1.2 or earlier builds",
+                false,
+                () -> {
+                    if (holder[0] != null) holder[0].dismiss();
+                    openUrl("https://day-r.en.uptodown.com/android/versions");
+                }), lpWithBottomMargin(8));
+
+        wrap.addView(makeMirrorOptionCard(
+                vi ? "3. APKPure (.xapk)" : "3. APKPure (.xapk)",
+                vi ? "Nguồn dự phòng tải gói .xapk bản miễn phí"
+                        : "Alternative mirror for the free .xapk package",
+                false,
+                () -> {
+                    if (holder[0] != null) holder[0].dismiss();
+                    openUrl("https://apkpure.com/day-r-survival-last-survivor/com.gm_shaber.dayr");
+                }), lpWithBottomMargin(8));
+
+        wrap.addView(makeMirrorOptionCard(
+                vi ? "4. Google Play Store" : "4. Google Play Store",
+                vi ? "Cài bản miễn phí chính thức rồi dùng 'Tạo nhanh từ game đang cài'"
+                        : "Install official free app, then use 'Create from Installed Game'",
+                false,
+                () -> {
+                    if (holder[0] != null) holder[0].dismiss();
+                    openUrl("https://play.google.com/store/apps/details?id=com.gm_shaber.dayr&gl=US");
+                }), lpWithBottomMargin(10));
+
+        TextView afterNote = new TextView(this);
+        afterNote.setText(Strings.dlgGetPackageAfterNote(lang));
+        afterNote.setTextColor(COL_MUTED);
+        afterNote.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+        afterNote.setPadding(0, dp(2), 0, dp(6));
+        wrap.addView(afterNote);
+
+        Button pickNowBtn = makeActionButton(Strings.btnBuildFromFile(lang), Color.parseColor("#2A2822"), COL_SAND);
+        setButtonIcon(pickNowBtn, R.drawable.ic_folder, 14, COL_SAND);
+        pickNowBtn.setOnClickListener(v -> {
+            if (holder[0] != null) holder[0].dismiss();
+            openSourceApkPicker();
+        });
+        wrap.addView(pickNowBtn, makeButtonLp(44, 0));
+
+        sv.addView(wrap);
+        AlertDialog dlg = new AlertDialog.Builder(this)
+                .setTitle(Strings.dlgGetPackageTitle(lang))
+                .setView(sv)
+                .setNegativeButton(Strings.dlgClose(lang), null)
+                .create();
+        holder[0] = dlg;
+        dlg.show();
     }
 
     private void openSourceApkPicker() {
@@ -3057,7 +3175,14 @@ public final class MainActivity extends Activity {
         b.setTextColor(textColor);
         b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         b.setTypeface(Typeface.DEFAULT_BOLD);
-        styleActionButton(b, bgColor, bgColor == Color.parseColor("#2A2822") ? COL_BORDER : bgColor, textColor);
+        b.setAllCaps(false);
+        b.setIncludeFontPadding(false);
+        b.setGravity(Gravity.CENTER);
+        b.setMinHeight(dp(44));
+        b.setMinimumHeight(dp(44));
+        b.setPadding(dp(12), dp(9), dp(12), dp(9));
+        int stroke = (bgColor == COL_SAND || bgColor == COL_OK) ? bgColor : COL_BORDER;
+        styleActionButton(b, bgColor, stroke, textColor);
         return b;
     }
 

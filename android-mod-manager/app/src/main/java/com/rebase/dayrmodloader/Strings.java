@@ -392,23 +392,43 @@ public final class Strings {
     }
 
     public static String btnPatchInstalled(String l) {
-        return isVi(l) ? "Tạo nhanh từ game đang cài" : "Create from Installed Game";
+        return isVi(l) ? "TẠO NHANH TỪ GAME ĐANG CÀI" : "CREATE FROM INSTALLED GAME";
     }
 
     public static String btnBuildFromFile(String l) {
-        return isVi(l) ? "Hoặc chọn file .xapk / .apk..." : "Or pick .xapk / .apk file...";
+        return isVi(l) ? "HOẶC CHỌN FILE .XAPK / .APK..." : "OR PICK .XAPK / .APK FILE...";
     }
 
     public static String btnGetFreePackage(String l) {
         return isVi(l)
-                ? "Tải gói game miễn phí (Uptodown / APKPure / Play)"
-                : "Get Free Game Package (Uptodown / APKPure / Play)";
+                ? "TẢI GÓI GAME MIỄN PHÍ (.XAPK / PLAY)"
+                : "GET FREE GAME PACKAGE (.XAPK / PLAY)";
+    }
+
+    public static String btnChooseDownloadSource(String l) {
+        return isVi(l) ? "Tải gói miễn phí..." : "Get Free Package...";
+    }
+
+    public static String btnPickFileShort(String l) {
+        return isVi(l) ? "Chọn .xapk/.apk" : "Pick .xapk/.apk";
     }
 
     public static String dlgGetPackageTitle(String l) {
         return isVi(l)
-                ? "Tải gói game miễn phí chính thức"
-                : "Download Official Free Game Package";
+                ? "Chọn nguồn tải gói game miễn phí"
+                : "Choose Official Free Package Source";
+    }
+
+    public static String dlgGetPackageSubtitle(String l) {
+        return isVi(l)
+                ? "Chạm vào một nguồn bên dưới để tải gói game gốc miễn phí (hỗ trợ 1.920.1.2+) trực tiếp trên điện thoại:"
+                : "Tap any mirror below to download the official free game package (1.920.1.2+ supported) directly on Android:";
+    }
+
+    public static String dlgGetPackageAfterNote(String l) {
+        return isVi(l)
+                ? "Tải xong file .xapk / .apk về máy? Chạm nút dưới để chọn file và tạo Geiger Offline ngay:"
+                : "Already downloaded the .xapk / .apk file? Tap below to pick it and build Geiger Offline:";
     }
 
     public static String[] dlgGetPackageOptions(String l) {
