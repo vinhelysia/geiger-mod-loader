@@ -1,7 +1,10 @@
+#[cfg(not(target_os = "macos"))]
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io::{Read, Write};
-use std::path::{Component, Path, PathBuf};
+#[cfg(not(target_os = "macos"))]
+use std::path::Component;
+use std::path::{Path, PathBuf};
 
 use anyhow::{bail, Context, Result};
 
@@ -374,8 +377,12 @@ fn download_plugin_tgz_dylibs(url: &str, dest_dirs: &[PathBuf]) -> Result<()> {
         if !entry.header().entry_type().is_file() {
             continue;
         }
-        let entry_path = entry.path()?;
-        let Some(fname) = entry_path.file_name().and_then(|s| s.to_str()) else {
+        let Some(fname) = entry
+            .path()?
+            .file_name()
+            .and_then(|s| s.to_str())
+            .map(str::to_string)
+        else {
             continue;
         };
         if !fname.to_ascii_lowercase().ends_with(".dylib") {
@@ -385,7 +392,7 @@ fn download_plugin_tgz_dylibs(url: &str, dest_dirs: &[PathBuf]) -> Result<()> {
         entry.read_to_end(&mut bytes)?;
         for dir in dest_dirs {
             fs::create_dir_all(dir)?;
-            let dst = dir.join(fname);
+            let dst = dir.join(&fname);
             fs::write(&dst, &bytes)
                 .with_context(|| format!("failed to write {}", dst.display()))?;
             crate::runtime::ensure_executable_permission(&dst);
@@ -655,7 +662,7 @@ fn download_plugin_tgz_linux_so(
     for dir in dest_dirs {
         fs::create_dir_all(dir)?;
         for fname in [dot_name, underscore_name] {
-            let dst = dir.join(fname);
+            let dst = dir.join(&fname);
             fs::write(&dst, &bytes)
                 .with_context(|| format!("failed to write {}", dst.display()))?;
             crate::runtime::ensure_executable_permission(&dst);
@@ -898,8 +905,12 @@ fn download_plugin_tgz_dlls(url: &str, dest_dir: &Path) -> Result<()> {
         if !entry.header().entry_type().is_file() {
             continue;
         }
-        let entry_path = entry.path()?;
-        let Some(fname) = entry_path.file_name().and_then(|s| s.to_str()) else {
+        let Some(fname) = entry
+            .path()?
+            .file_name()
+            .and_then(|s| s.to_str())
+            .map(str::to_string)
+        else {
             continue;
         };
         if !fname.to_ascii_lowercase().ends_with(".dll") {
