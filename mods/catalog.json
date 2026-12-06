@@ -2050,6 +2050,304 @@
       "icon": "icon.png"
     },
     {
+      "id": "realistic_calibers",
+      "name": "Realistic Caliber Overhaul",
+      "version": "1.0.0",
+      "author": "VinhElysia",
+      "description": "Re-chambers all vanilla and real-world event firearms to their authentic real-world calibers (9x18mm Makarov, 7.62x25mm Tokarev, 7.62x38mmR Nagant, 7.63x25mm Mauser, .32 ACP, 9x19mm, .50 AE, 12.7x55mm, 23x75mmR KS-23, 5.45x39mm, 7.62x39mm, 9x39mm, 7.62x54mmR, 10.75x58mmR Berdan, and more). Unifies 31 real-world calibers across all weapon mods with automatic dynamic visibility: calibers without any active firearm are temporarily hidden from UI, Workbench, Loot, Traders, and Shop, and shown normally whenever a matching gun or mod is active.",
+      "kind": "folder",
+      "entry": "init.lua",
+      "dependencies": [],
+      "total_bytes": 1202068,
+      "zip_path": "mod_packages/realistic_calibers.zip",
+      "zip_size": 1106035,
+      "zip_sha256": "86390da4592a8b7221d03b9e10f4d8ca0b57e9fc705b550aaee048c70e28eb53",
+      "files": [
+        {
+          "path": "README.md",
+          "repo_path": "mods/realistic_calibers/README.md",
+          "size": 3693
+        },
+        {
+          "path": "assets/ammo_1075x58r.png",
+          "repo_path": "mods/realistic_calibers/assets/ammo_1075x58r.png",
+          "size": 16792
+        },
+        {
+          "path": "assets/ammo_127x108.png",
+          "repo_path": "mods/realistic_calibers/assets/ammo_127x108.png",
+          "size": 15078
+        },
+        {
+          "path": "assets/ammo_127x55_ps12b.png",
+          "repo_path": "mods/realistic_calibers/assets/ammo_127x55_ps12b.png",
+          "size": 20207
+        },
+        {
+          "path": "assets/ammo_12g_nato.png",
+          "repo_path": "mods/realistic_calibers/assets/ammo_12g_nato.png",
+          "size": 23692
+        },
+        {
+          "path": "assets/ammo_22_lr.png",
+          "repo_path": "mods/realistic_calibers/assets/ammo_22_lr.png",
+          "size": 17785
+        },
+        {
+          "path": "assets/ammo_23x75r.png",
+          "repo_path": "mods/realistic_calibers/assets/ammo_23x75r.png",
+          "size": 19265
+        },
+        {
+          "path": "assets/ammo_32_acp.png",
+          "repo_path": "mods/realistic_calibers/assets/ammo_32_acp.png",
+          "size": 22352
+        },
+        {
+          "path": "assets/ammo_338_lapua.png",
+          "repo_path": "mods/realistic_calibers/assets/ammo_338_lapua.png",
+          "size": 15833
+        },
+        {
+          "path": "assets/ammo_357_magnum.png",
+          "repo_path": "mods/realistic_calibers/assets/ammo_357_magnum.png",
+          "size": 19609
+        },
+        {
+          "path": "assets/ammo_366_tkm_ap.png",
+          "repo_path": "mods/realistic_calibers/assets/ammo_366_tkm_ap.png",
+          "size": 20018
+        },
+        {
+          "path": "assets/ammo_40x46_he.png",
+          "repo_path": "mods/realistic_calibers/assets/ammo_40x46_he.png",
+          "size": 29840
+        },
+        {
+          "path": "assets/ammo_45_acp.png",
+          "repo_path": "mods/realistic_calibers/assets/ammo_45_acp.png",
+          "size": 27396
+        },
+        {
+          "path": "assets/ammo_473x33_caseless.png",
+          "repo_path": "mods/realistic_calibers/assets/ammo_473x33_caseless.png",
+          "size": 16900
+        },
+        {
+          "path": "assets/ammo_50_ae.png",
+          "repo_path": "mods/realistic_calibers/assets/ammo_50_ae.png",
+          "size": 22939
+        },
+        {
+          "path": "assets/ammo_50_bmg_m21.png",
+          "repo_path": "mods/realistic_calibers/assets/ammo_50_bmg_m21.png",
+          "size": 15352
+        },
+        {
+          "path": "assets/ammo_545x39_7n40.png",
+          "repo_path": "mods/realistic_calibers/assets/ammo_545x39_7n40.png",
+          "size": 16257
+        },
+        {
+          "path": "assets/ammo_556x45_nato.png",
+          "repo_path": "mods/realistic_calibers/assets/ammo_556x45_nato.png",
+          "size": 17113
+        },
+        {
+          "path": "assets/ammo_57x28_nato.png",
+          "repo_path": "mods/realistic_calibers/assets/ammo_57x28_nato.png",
+          "size": 18727
+        },
+        {
+          "path": "assets/ammo_58x42.png",
+          "repo_path": "mods/realistic_calibers/assets/ammo_58x42.png",
+          "size": 15815
+        },
+        {
+          "path": "assets/ammo_762x39.png",
+          "repo_path": "mods/realistic_calibers/assets/ammo_762x39.png",
+          "size": 17138
+        },
+        {
+          "path": "assets/ammo_762x39_bp.png",
+          "repo_path": "mods/realistic_calibers/assets/ammo_762x39_bp.png",
+          "size": 18933
+        },
+        {
+          "path": "assets/ammo_762x51_nato.png",
+          "repo_path": "mods/realistic_calibers/assets/ammo_762x51_nato.png",
+          "size": 17297
+        },
+        {
+          "path": "assets/ammo_763x25_mauser.png",
+          "repo_path": "mods/realistic_calibers/assets/ammo_763x25_mauser.png",
+          "size": 20372
+        },
+        {
+          "path": "assets/ammo_9x19_nato.png",
+          "repo_path": "mods/realistic_calibers/assets/ammo_9x19_nato.png",
+          "size": 26110
+        },
+        {
+          "path": "assets/ammo_9x39.png",
+          "repo_path": "mods/realistic_calibers/assets/ammo_9x39.png",
+          "size": 19191
+        },
+        {
+          "path": "assets/nagant_ammo.png",
+          "repo_path": "mods/realistic_calibers/assets/nagant_ammo.png",
+          "size": 18009
+        },
+        {
+          "path": "assets/nagant_shell.png",
+          "repo_path": "mods/realistic_calibers/assets/nagant_shell.png",
+          "size": 17708
+        },
+        {
+          "path": "assets/pm_ammo.png",
+          "repo_path": "mods/realistic_calibers/assets/pm_ammo.png",
+          "size": 23539
+        },
+        {
+          "path": "assets/pm_shell.png",
+          "repo_path": "mods/realistic_calibers/assets/pm_shell.png",
+          "size": 22144
+        },
+        {
+          "path": "assets/shell_1075x58r.png",
+          "repo_path": "mods/realistic_calibers/assets/shell_1075x58r.png",
+          "size": 16822
+        },
+        {
+          "path": "assets/shell_127x108.png",
+          "repo_path": "mods/realistic_calibers/assets/shell_127x108.png",
+          "size": 16665
+        },
+        {
+          "path": "assets/shell_127x55.png",
+          "repo_path": "mods/realistic_calibers/assets/shell_127x55.png",
+          "size": 20259
+        },
+        {
+          "path": "assets/shell_12g_nato.png",
+          "repo_path": "mods/realistic_calibers/assets/shell_12g_nato.png",
+          "size": 22434
+        },
+        {
+          "path": "assets/shell_22_lr.png",
+          "repo_path": "mods/realistic_calibers/assets/shell_22_lr.png",
+          "size": 19614
+        },
+        {
+          "path": "assets/shell_23x75r.png",
+          "repo_path": "mods/realistic_calibers/assets/shell_23x75r.png",
+          "size": 18867
+        },
+        {
+          "path": "assets/shell_32_acp.png",
+          "repo_path": "mods/realistic_calibers/assets/shell_32_acp.png",
+          "size": 21680
+        },
+        {
+          "path": "assets/shell_338_lapua.png",
+          "repo_path": "mods/realistic_calibers/assets/shell_338_lapua.png",
+          "size": 17196
+        },
+        {
+          "path": "assets/shell_357_magnum.png",
+          "repo_path": "mods/realistic_calibers/assets/shell_357_magnum.png",
+          "size": 18921
+        },
+        {
+          "path": "assets/shell_366_tkm_ap.png",
+          "repo_path": "mods/realistic_calibers/assets/shell_366_tkm_ap.png",
+          "size": 20437
+        },
+        {
+          "path": "assets/shell_40x46_he.png",
+          "repo_path": "mods/realistic_calibers/assets/shell_40x46_he.png",
+          "size": 29972
+        },
+        {
+          "path": "assets/shell_45_acp.png",
+          "repo_path": "mods/realistic_calibers/assets/shell_45_acp.png",
+          "size": 27324
+        },
+        {
+          "path": "assets/shell_50_ae.png",
+          "repo_path": "mods/realistic_calibers/assets/shell_50_ae.png",
+          "size": 22335
+        },
+        {
+          "path": "assets/shell_50_bmg_m21.png",
+          "repo_path": "mods/realistic_calibers/assets/shell_50_bmg_m21.png",
+          "size": 17816
+        },
+        {
+          "path": "assets/shell_545x39_7n40.png",
+          "repo_path": "mods/realistic_calibers/assets/shell_545x39_7n40.png",
+          "size": 19042
+        },
+        {
+          "path": "assets/shell_556x45_nato.png",
+          "repo_path": "mods/realistic_calibers/assets/shell_556x45_nato.png",
+          "size": 18770
+        },
+        {
+          "path": "assets/shell_57x28_nato.png",
+          "repo_path": "mods/realistic_calibers/assets/shell_57x28_nato.png",
+          "size": 21629
+        },
+        {
+          "path": "assets/shell_58x42.png",
+          "repo_path": "mods/realistic_calibers/assets/shell_58x42.png",
+          "size": 17013
+        },
+        {
+          "path": "assets/shell_762x39.png",
+          "repo_path": "mods/realistic_calibers/assets/shell_762x39.png",
+          "size": 18264
+        },
+        {
+          "path": "assets/shell_762x39_bp.png",
+          "repo_path": "mods/realistic_calibers/assets/shell_762x39_bp.png",
+          "size": 22382
+        },
+        {
+          "path": "assets/shell_762x51_nato.png",
+          "repo_path": "mods/realistic_calibers/assets/shell_762x51_nato.png",
+          "size": 20030
+        },
+        {
+          "path": "assets/shell_763x25_mauser.png",
+          "repo_path": "mods/realistic_calibers/assets/shell_763x25_mauser.png",
+          "size": 20960
+        },
+        {
+          "path": "assets/shell_9x19_nato.png",
+          "repo_path": "mods/realistic_calibers/assets/shell_9x19_nato.png",
+          "size": 27336
+        },
+        {
+          "path": "assets/shell_9x39.png",
+          "repo_path": "mods/realistic_calibers/assets/shell_9x39.png",
+          "size": 21437
+        },
+        {
+          "path": "init.lua",
+          "repo_path": "mods/realistic_calibers/init.lua",
+          "size": 128963
+        },
+        {
+          "path": "mod.json",
+          "repo_path": "mods/realistic_calibers/mod.json",
+          "size": 796
+        }
+      ],
+      "game_version": "1.920.1.2+",
+      "icon": "assets/ammo_762x39.png"
+    },
+    {
       "id": "relics_of_the_road",
       "name": "Relics of the Road",
       "version": "0.2.2",
@@ -2110,21 +2408,21 @@
     {
       "id": "ru_civilian_arsenal",
       "name": "Russian Civilian & Custom Arsenal",
-      "version": "1.0.2",
+      "version": "1.1.0",
       "author": "VinhElysia",
-      "description": "Adds 14 Russian civilian, IPSC competition, hunting, and custom boutique AR/AK firearms (CGNL NL545 DI & GP, CMMG Mk47 Mutant, CGNL NL47, SAG AK-545, RD-704 Custom, ADAR 2-15, STM-9 Gen.2, Saiga-9, Molot VPO-209 & VPO-215, Baikal MP-155, ORSIS T-5000M, Lobaev DVL-10) across 7 realistic mil-sim calibers with authentic recorded gunshot audio and 1-tap dual-ammo switching.",
+      "description": "Adds 14 Russian civilian, IPSC competition, hunting, and custom boutique AR/AK firearms (CGNL NL545 DI & GP, CMMG Mk47 Mutant, CGNL NL47, SAG AK-545, RD-704 Custom, ADAR 2-15, STM-9 Gen.2, Saiga-9, Molot VPO-209 & VPO-215, Baikal MP-155, ORSIS T-5000M, Lobaev DVL-10) across 7 realistic mil-sim calibers with authentic recorded gunshot audio, 1-tap dual-ammo switching, and native Realistic Caliber Overhaul 7.62x39mm / 9x18mm surplus integration.",
       "kind": "folder",
       "entry": "init.lua",
       "dependencies": [],
-      "total_bytes": 1452677,
+      "total_bytes": 1454376,
       "zip_path": "mod_packages/ru_civilian_arsenal.zip",
-      "zip_size": 1387879,
-      "zip_sha256": "0c8172f9bdfaa7bb15978c492db9b6058b3d3eaf7e7e841085f6008f4bd99b34",
+      "zip_size": 1388273,
+      "zip_sha256": "08334d162f38f8bc06287ead2925c0abad532a147aecfcdb88d1694d2e405a6d",
       "files": [
         {
           "path": "README.md",
           "repo_path": "mods/ru_civilian_arsenal/README.md",
-          "size": 3150
+          "size": 3373
         },
         {
           "path": "assets/adar_2_15.png",
@@ -2339,12 +2637,12 @@
         {
           "path": "init.lua",
           "repo_path": "mods/ru_civilian_arsenal/init.lua",
-          "size": 89360
+          "size": 90761
         },
         {
           "path": "mod.json",
           "repo_path": "mods/ru_civilian_arsenal/mod.json",
-          "size": 615
+          "size": 690
         },
         {
           "path": "sounds/adar_2_15_shot.ogg",
@@ -2466,21 +2764,21 @@
     {
       "id": "vietnamese_translation",
       "name": "Vietnamese Translation (Tiếng Việt 100%)",
-      "version": "2.0.2",
+      "version": "2.0.5",
       "author": "VinhElysia",
-      "description": "100% complete clean-room Vietnamese translation for the base survival game (all 19,830 vanilla keys: menus, UI, tips, items, perks, effects, diseases, weather, cities, quests, NPCs, story, and random events) plus 100% Vietnamese translations for all 7 published content mods (ak50_m21, arsenal_9x39, ash12_127x55, combat_stims, nato_us_arsenal, relics_of_the_road, ru_civilian_arsenal) with full Vietnamese diacritic font support.",
+      "description": "100% complete clean-room Vietnamese translation for the base survival game (all 19,830 vanilla keys: menus, UI, tips, items, perks, effects, diseases, weather, cities, quests, NPCs, story, and random events) plus 100% Vietnamese translations for all published companion mods (realistic_calibers, ak50_m21, arsenal_9x39, ash12_127x55, combat_stims, factory_tagilla_raid, nato_us_arsenal, relics_of_the_road, ru_civilian_arsenal) with full Vietnamese diacritic font support.",
       "kind": "folder",
       "entry": "init.lua",
       "dependencies": [],
-      "total_bytes": 2896146,
+      "total_bytes": 2914022,
       "zip_path": "mod_packages/vietnamese_translation.zip",
-      "zip_size": 806856,
-      "zip_sha256": "2943aab72bd61fda3a5e27f8e59d5b82bec6dad85540659a7610a1b9019297f1",
+      "zip_size": 811575,
+      "zip_sha256": "334d3767bc681c0a516c74558028bf556e4612a5d54b6bdc2bb928f697e83d3e",
       "files": [
         {
           "path": "README.md",
           "repo_path": "mods/vietnamese_translation/README.md",
-          "size": 2223
+          "size": 2275
         },
         {
           "path": "init.lua",
@@ -2490,7 +2788,7 @@
         {
           "path": "mod.json",
           "repo_path": "mods/vietnamese_translation/mod.json",
-          "size": 668
+          "size": 710
         },
         {
           "path": "translations/01_menus_ui_core.json",
@@ -2510,7 +2808,7 @@
         {
           "path": "translations/04_other_mods.json",
           "repo_path": "mods/vietnamese_translation/translations/04_other_mods.json",
-          "size": 25440
+          "size": 43222
         },
         {
           "path": "translations/05_survival_perks_extra.json",

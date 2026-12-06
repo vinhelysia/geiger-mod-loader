@@ -1,4 +1,4 @@
--- Russian Civilian & Custom Arsenal v1.0.0
+-- Russian Civilian & Custom Arsenal v1.1.0
 -- 14 Russian Civilian, IPSC Competition, Hunting & Boutique Custom AR/AK Firearms
 -- 7 Tarkov-Referenced Calibers + Escape from Tarkov Audio + 1-Tap Dual-Ammo Switching
 -- Compatible with 1.920.1.2+ on Windows PC & Geiger Offline (ModLoader v2/v3/v4, Lua 5.1)
@@ -39,7 +39,7 @@ local RELOAD_12G = "ammo_12g_nato_reload"
 local RELOAD_556 = "ammo_556x45_nato_reload"
 local RELOAD_762_51 = "ammo_762x51_nato_reload"
 
--- Vanilla Soviet Fallback Ammo & Shells (verified in dayr_patched.car)
+-- Vanilla Soviet Fallback Ammo & Shells (verified in CAR archive)
 local VAN_AK_AMMO = "ak74_ammo"
 local VAN_AK_SHELL = "ak74_shell"
 local VAN_TT_AMMO = "tt_ammo"
@@ -805,6 +805,41 @@ local function makeToggleAction(wId)
     end
 end
 
+local function isRealisticCalibersLoaded()
+    if type(_G.RealisticCalibers) == "table" then
+        return true
+    end
+    if type(ModAPI.modMeta) == "table" and ModAPI.modMeta["realistic_calibers"] ~= nil then
+        return true
+    end
+    if type(ModAPI.loadedMods) == "table" then
+        for i = 1, #ModAPI.loadedMods do
+            local info = ModAPI.loadedMods[i]
+            if type(info) == "table" and info.id == "realistic_calibers" then
+                return true
+            end
+        end
+    end
+    if type(_G.main) == "table" and type(_G.main.itemlist) == "table" and type(_G.main.itemlist.get) == "function" then
+        local ok, obj = pcall(_G.main.itemlist.get, _G.main.itemlist, "ammo_762x39")
+        if ok and type(obj) == "table" then
+            return true
+        end
+    end
+    return false
+end
+
+local function resolveProfileAmmoPair(wId, mode, prof)
+    if mode == "surplus" and isRealisticCalibersLoaded() then
+        if wId == W_MK47 or wId == W_NL47 or wId == W_RD704 then
+            return "ammo_762x39", "shell_762x39"
+        elseif wId == W_STM9 or wId == W_SAIGA9 then
+            return "pm_ammo", "pm_shell"
+        end
+    end
+    return prof.ammoId, prof.shellId
+end
+
 applyWeaponMode = function(wId, mode)
     local spec = DUAL_AMMO_PROFILES[wId]
     if not spec then return end
@@ -813,18 +848,19 @@ applyWeaponMode = function(wId, mode)
     end
     WEAPON_MODES[wId] = mode
     local prof = spec[mode]
+    local resolvedAmmoId, resolvedShellId = resolveProfileAmmoPair(wId, mode, prof)
     local ru = isRussianActive()
     local displayName = (ru and spec.ru_base or spec.en_base) .. (ru and prof.ru_suffix or prof.en_suffix)
     local btnLabel = ru and prof.ru_btn or prof.en_btn
 
     local function patchItemTable(t)
         if type(t) ~= "table" then return end
-        t.ammo = { prof.ammoId, spec.shots }
+        t.ammo = { resolvedAmmoId, spec.shots }
         t.name = displayName
         t.events = t.events or {}
         t.events.usedInBattle = {
             depreciation = 1,
-            give = { { prof.shellId, { 0, spec.shots } } },
+            give = { { resolvedShellId, { 0, spec.shots } } },
         }
         t.events.use = {
             name = btnLabel,
@@ -1169,6 +1205,9 @@ ModAPI.onModule("lib.items.obj_list.component", function(list)
 end)
 
 ModAPI.onModule("lib.items.obj_list.weapon", function(list)
+    for _, wId in ipairs(ALL_WEAPONS) do
+        applyWeaponMode(wId, WEAPON_MODES[wId])
+    end
     local out, n = appendUniqueById(list, WEAPON_ENTRIES)
     ModAPI.log(MOD_ID .. ": injected " .. n .. " weapon entry(s)")
     return out
