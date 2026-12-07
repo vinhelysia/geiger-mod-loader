@@ -1,4 +1,4 @@
--- Offline Item Spawner (Android) v1.1.0
+-- Offline Item Spawner (Android) v1.1.1
 -- Authentic vanilla leather-parchment Quartermaster Supply menu for 1.920.1.2+ on Android (offline saves only).
 local ModAPI = (...) or _G.ModAPI
 local MOD_ID = "item_spawner_android"
@@ -7,7 +7,7 @@ local platform = (ModAPI and ModAPI.platform)
     or (type(system) == "table" and type(system.getInfo) == "function" and system.getInfo("platform"))
     or "unknown"
 
-if platform == "win32" or platform == "macos" or platform == "linux" then
+if (platform == "win32" or platform == "macos" or platform == "linux") and not _G.__DAYR_FORCE_ANDROID_SPAWNER_TEST then
     if ModAPI and ModAPI.log then
         ModAPI.log(MOD_ID .. ": skipped on desktop platform (" .. tostring(platform) .. ")")
     end
@@ -684,7 +684,13 @@ local function toggleEquipItem(itemObj)
     return false, "Cannot equip " .. itemName
 end
 
+local simViewport = nil
+
 local function readSafeInsets()
+    if simViewport then
+        local n = max(0, tonumber(simViewport.notch) or 0)
+        return 0, n, 0, n
+    end
     local top, left, bottom, right = 0, 0, 0, 0
     if type(display) == "table" and type(display.getSafeAreaInsets) == "function" then
         local ok, t, l, b, r = pcall(display.getSafeAreaInsets)
@@ -698,60 +704,106 @@ local function readSafeInsets()
     return top, left, bottom, right
 end
 
-local function computeLayout(sw, sh, swk, shk, topIn, leftIn, bottomIn, rightIn)
+local function getLiveScreenMetrics()
+    if simViewport then
+        local sw = simViewport.w
+        local sh = simViewport.h
+        local n = max(0, tonumber(simViewport.notch) or 0)
+        return 0, 0, sw, sh, min(sw, sh * 16 / 9), min(sh, sw * 9 / 16), 0, n, 0, n
+    end
+    local ox = tonumber(type(display) == "table" and display.screenOriginX) or 0
+    local oy = tonumber(type(display) == "table" and display.screenOriginY) or 0
+    local sw = tonumber(type(display) == "table" and display.actualContentWidth)
+        or (tonumber(_G.SW) and _G.SW > 0 and _G.SW)
+        or tonumber(type(display) == "table" and display.contentWidth)
+        or 1920
+    local sh = tonumber(type(display) == "table" and display.actualContentHeight)
+        or (tonumber(_G.SH) and _G.SH > 0 and _G.SH)
+        or tonumber(type(display) == "table" and display.contentHeight)
+        or 1080
+    local swk = min(sw, sh * 16 / 9)
+    local shk = min(sh, sw * 9 / 16)
+    local tIn, lIn, bIn, rIn = readSafeInsets()
+    return ox, oy, sw, sh, swk, shk, tIn, lIn, bIn, rIn
+end
+
+local function computeLayout(sw, sh, swk, shk, topIn, leftIn, bottomIn, rightIn, ox, oy)
     sw = (type(sw) == "number" and sw > 0) and sw or 1920
     sh = (type(sh) == "number" and sh > 0) and sh or 1080
     swk = (type(swk) == "number" and swk > 0) and swk or min(sw, sh * 16 / 9)
     shk = (type(shk) == "number" and shk > 0) and shk or min(sh, sw * 9 / 16)
+    ox = type(ox) == "number" and ox or 0
+    oy = type(oy) == "number" and oy or 0
 
     local tIn = max(0, topIn or 0)
     local lIn = max(0, leftIn or 0)
     local bIn = max(0, bottomIn or 0)
     local rIn = max(0, rightIn or 0)
 
-    local margin = max(8, shk * 0.015)
-    local safeLeft = lIn + margin
-    local safeRight = sw - rIn - margin
-    local safeTop = tIn + margin
-    local safeBottom = sh - bIn - margin
+    local margin = clamp(shk * 0.015, 6, 16)
+    local safeLeft = ox + lIn + margin
+    local safeRight = ox + sw - rIn - margin
+    local safeTop = oy + tIn + margin
+    local safeBottom = oy + sh - bIn - margin
 
-    local panelW = max(320, safeRight - safeLeft)
-    local panelH = max(240, safeBottom - safeTop)
+    local panelW = max(280, safeRight - safeLeft)
+    local panelH = max(220, safeBottom - safeTop)
     local cx = (safeLeft + safeRight) * 0.5
     local cy = (safeTop + safeBottom) * 0.5
-    local innerPad = max(8, shk * 0.015)
-    local U = clamp(min(panelW, panelH) / 1080.0, 0.52, 1.25)
+    local innerPad = clamp(shk * 0.015, 6, 18)
+    local U = clamp(min(panelW, panelH) / 1080.0, 0.46, 1.25)
+    local isShort = (panelH < 430)
+    local aspect = panelW / max(1, panelH)
 
-    local topH = shk * 0.090
-    local catH = shk * 0.116
-    local pageH = shk * 0.068
-    local dockH = shk * 0.146
-    local gridTop = safeTop + topH + catH + innerPad * 2.5
-    local gridBottom = safeBottom - dockH - pageH - innerPad * 2.4
-    local gridH = max(shk * 0.25, gridBottom - gridTop)
+    local cols, rows = 4, 3
+    if isShort or aspect >= 1.95 then
+        cols, rows = 5, 2
+    elseif aspect < 1.45 and panelH >= 620 then
+        cols, rows = 4, 4
+    end
+
+    local topH = max(28, shk * 0.090)
+    local catH = max(46, shk * (isShort and 0.128 or 0.116))
+    local pageH = max(24, shk * 0.068)
+    local dockH = max(52, shk * 0.146)
+
+    local topY = safeTop + innerPad * 0.85 + topH * 0.5
+    local catTop = topY + topH * 0.5 + innerPad * 0.55
+    local gridTop = catTop + catH + innerPad * 0.65
+    local dockY = safeBottom - innerPad * 0.80 - dockH * 0.5
+    local pageY = dockY - dockH * 0.5 - innerPad * 0.50 - pageH * 0.5
+    local gridBottom = pageY - pageH * 0.5 - innerPad * 0.55
+    local gridH = max(72, gridBottom - gridTop)
 
     return {
         sw = sw, sh = sh, swk = swk, shk = shk, U = U,
+        ox = ox, oy = oy,
+        isShort = isShort,
         safeLeft = safeLeft, safeRight = safeRight,
         safeTop = safeTop, safeBottom = safeBottom,
         cx = cx, cy = cy,
         panelW = panelW, panelH = panelH,
         innerPad = innerPad,
         topH = topH,
-        topY = safeTop + innerPad + topH * 0.5,
+        topY = topY,
         catH = catH,
-        catTop = safeTop + innerPad * 1.55 + topH,
+        catTop = catTop,
         gridTop = gridTop,
         gridBottom = gridBottom,
-        gridW = panelW - innerPad * 2.4,
+        gridW = panelW - innerPad * 2.2,
         gridH = gridH,
         pageH = pageH,
-        pageY = gridBottom + innerPad * 0.55 + pageH * 0.5,
+        pageY = pageY,
         dockH = dockH,
-        dockY = safeBottom - innerPad * 0.65 - dockH * 0.5,
-        cols = 4,
-        rows = 3,
+        dockY = dockY,
+        cols = cols,
+        rows = rows,
     }
+end
+
+local function getActiveAndroidLayout()
+    local ox, oy, sw, sh, swk, shk, tIn, lIn, bIn, rIn = getLiveScreenMetrics()
+    return computeLayout(sw, sh, swk, shk, tIn, lIn, bIn, rIn, ox, oy)
 end
 
 -- ============================================================================
@@ -1102,6 +1154,20 @@ destroyMenu = function()
         ui.bodyGroup = nil
         pcall(function() if g.removeSelf then g:removeSelf() end end)
     end
+    if type(Runtime) == "table" and type(Runtime.addEventListener) == "function" and not Runtime.__dayrSpawnerAndroidResize then
+        Runtime.__dayrSpawnerAndroidResize = true
+        Runtime:addEventListener("resize", function()
+            if ui.floatBtn then
+                local oldBtn = ui.floatBtn
+                ui.floatBtn = nil
+                pcall(function() if oldBtn.removeSelf then oldBtn:removeSelf() end end)
+            end
+            updateFloatingButton()
+            if ui.isOpen then
+                openMenu()
+            end
+        end)
+    end
     updateFloatingButton()
 end
 
@@ -1129,7 +1195,7 @@ local function buildCategoryChips(body, lay)
             icon = cat.icon,
             iconTint = active and { 0.10, 0.14, 0.04, 0.98 } or { 0.24, 0.16, 0.08, 0.92 },
             label = cat.label,
-            fontSize = max(11, floor(lay.shk * 0.0195)),
+            fontSize = clamp(floor(chipH * 0.45), 9.5, 16),
             onTap = function()
                 ui.category = cat.id
                 refreshFiltered(true)
@@ -1181,7 +1247,7 @@ local function buildSingleSlotCard(body, lay, itemEntry, cx, cy, cellW, cellH, t
     local equipped = isItemEquipped(itemEntry.obj)
     local owned = getOwnedCount(itemEntry.obj)
     local isGroundItem = itemEntry.obj and itemEntry.obj.alwaysOnDrop and not itemEntry.obj.notDrop
-    local plateH = max(17, floor(cellH * 0.175))
+    local plateH = clamp(floor(cellH * 0.185), 14, 28)
     local plateW = cellW * 0.92
     local plateY = -cellH * 0.5 + plateH * 0.56
     local topPlate = newVanillaImage(card, "image/interface/price_plate.png", 0, plateY, plateW, plateH)
@@ -1207,27 +1273,29 @@ local function buildSingleSlotCard(body, lay, itemEntry, cx, cy, cellW, cellH, t
         width = plateW - 8,
         align = "center",
         font = fontMono(),
-        fontSize = clamp(floor(plateH * 0.58), 9, 13),
+        fontSize = clamp(floor(plateH * 0.58), 8.5, 13),
     })
     tagLbl:setFillColor(0.10, 0.13, 0.05, 0.98)
 
     -- Dark bottom contrast band so item name never collides with artwork
-    local stripH = max(22, floor(cellH * 0.235))
+    local stripH = clamp(floor(cellH * 0.235), 18, 36)
     local stripY = cellH * 0.5 - stripH * 0.52
     local footBand = display.newRect(card, 0, stripY, cellW * 0.93, stripH)
     footBand:setFillColor(0.09, 0.06, 0.03, isSel and 0.92 or 0.84)
 
+    local lblFontSz = clamp(floor(stripH * 0.50), 9, 15)
+    local maxChars = (cellW < 108) and 13 or ((cellW < 145) and 17 or 22)
     local labelStr = itemEntry.name
-    if #labelStr > 22 then labelStr = string.sub(labelStr, 1, 20) .. ".." end
+    if #labelStr > maxChars then labelStr = string.sub(labelStr, 1, maxChars - 2) .. ".." end
     local lbl = display.newText({
         parent = card,
         text = labelStr,
         x = 0,
         y = stripY,
-        width = cellW * 0.88,
+        width = cellW * 0.90,
         align = "center",
         font = fontTitle(),
-        fontSize = clamp(floor(cellH * 0.105), 10, 15),
+        fontSize = lblFontSz,
     })
     if isSel then
         lbl:setFillColor(0.86, 1.0, 0.58, 1)
@@ -1346,7 +1414,7 @@ local function buildPaginationAndDock(body, lay, curPage, totalPages, totalMatch
         icon = "image/interface/arrow/back.png",
         iconRotation = 180,
         label = "PREV",
-        fontSize = max(12, floor(lay.shk * 0.021)),
+        fontSize = clamp(floor(navH * 0.48), 10, 16),
         onTap = function()
             if ui.page > 1 then
                 ui.page = ui.page - 1
@@ -1355,7 +1423,7 @@ local function buildPaginationAndDock(body, lay, curPage, totalPages, totalMatch
         end,
     })
 
-    local pagePlateW = max(180, lay.gridW * 0.38)
+    local pagePlateW = min(lay.gridW - navW * 2 - lay.innerPad * 1.4, max(130, lay.gridW * 0.42))
     local pagePlate = newVanillaImage(body, "image/interface/bg/currency_bg3.png", lay.cx, lay.pageY, pagePlateW, navH * 0.90)
     if not pagePlate then
         pagePlate = display.newRect(body, lay.cx, lay.pageY, pagePlateW, navH * 0.86)
@@ -1367,7 +1435,7 @@ local function buildPaginationAndDock(body, lay, curPage, totalPages, totalMatch
         x = lay.cx,
         y = lay.pageY,
         font = fontMono(),
-        fontSize = max(11, floor(lay.shk * 0.020)),
+        fontSize = clamp(floor(navH * 0.44), 9.5, 16),
     })
     pageTxt:setFillColor(0.96, 0.90, 0.74)
 
@@ -1378,7 +1446,7 @@ local function buildPaginationAndDock(body, lay, curPage, totalPages, totalMatch
         icon = "image/interface/arrow/back.png",
         iconRotation = 0,
         label = "NEXT",
-        fontSize = max(12, floor(lay.shk * 0.021)),
+        fontSize = clamp(floor(navH * 0.48), 10, 16),
         onTap = function()
             if ui.page < totalPages then
                 ui.page = ui.page + 1
@@ -1424,7 +1492,7 @@ local function buildPaginationAndDock(body, lay, curPage, totalPages, totalMatch
             height = lay.dockH * 0.42,
             align = "left",
             font = fontTitle(),
-            fontSize = max(11, floor(lay.shk * 0.020)),
+            fontSize = clamp(floor(lay.dockH * 0.21), 10, 16),
         })
         nTxt:setFillColor(0.98, 0.92, 0.76)
 
@@ -1443,7 +1511,7 @@ local function buildPaginationAndDock(body, lay, curPage, totalPages, totalMatch
             height = lay.dockH * 0.34,
             align = "left",
             font = fontMono(),
-            fontSize = max(10, floor(lay.shk * 0.0165)),
+            fontSize = clamp(floor(lay.dockH * 0.18), 9, 14),
         })
         if ui.statusText ~= "" then
             sTxt:setFillColor(ui.statusColor[1], ui.statusColor[2], ui.statusColor[3])
@@ -1459,7 +1527,7 @@ local function buildPaginationAndDock(body, lay, curPage, totalPages, totalMatch
         tint = { 1, 1, 1, 1 },
         ink = { 0.09, 0.11, 0.04, 1 },
         label = "SPAWN\nx" .. tostring(ui.qty),
-        fontSize = max(12, floor(lay.shk * 0.0215)),
+        fontSize = clamp(floor(lay.dockH * 0.22), 10.5, 17),
         onTap = function()
             local ok, msg = spawnItem(ui.selectedItem and ui.selectedItem.obj, ui.qty)
             setStatus(msg, not ok)
@@ -1477,7 +1545,7 @@ local function buildPaginationAndDock(body, lay, curPage, totalPages, totalMatch
             tint = isEq and { 0.745, 0.749, 0.341, 1 } or { 1.0, 0.820, 0.557, 1 },
             ink = { 0.11, 0.08, 0.04, 1 },
             label = isEq and "UNEQUIP" or "EQUIP",
-            fontSize = max(11.5, floor(lay.shk * 0.020)),
+            fontSize = clamp(floor(lay.dockH * 0.20), 10, 16),
             onTap = function()
                 local okE, msgE = toggleEquipItem(ui.selectedItem and ui.selectedItem.obj)
                 setStatus(msgE, not okE)
@@ -1495,6 +1563,7 @@ local function buildPaginationAndDock(body, lay, curPage, totalPages, totalMatch
     local pW = (pillsW - pGap * (pCols - 1)) / pCols
     local pH = (lay.dockH * 0.80 - pGap) * 0.5
     local pRow1Y = lay.dockY - pH * 0.5 - pGap * 0.5
+    local pillFontSz = clamp(floor(pH * 0.54), 9.5, 15)
 
     for i, preset in ipairs(QTY_PRESETS) do
         local col = (i - 1) % pCols
@@ -1507,7 +1576,7 @@ local function buildPaginationAndDock(body, lay, curPage, totalPages, totalMatch
             tint = active and { 0.745, 0.749, 0.341, 1 } or { 1.0, 0.820, 0.557, 0.96 },
             ink = { 0.11, 0.08, 0.04, 1 },
             label = preset.label,
-            fontSize = max(11, floor(lay.shk * 0.0195)),
+            fontSize = pillFontSz,
             onTap = function()
                 ui.qty = preset.value
                 rebuildBody()
@@ -1523,7 +1592,7 @@ local function buildPaginationAndDock(body, lay, curPage, totalPages, totalMatch
         tint = { 0.94, 0.76, 0.50, 0.96 },
         ink = { 0.11, 0.08, 0.04, 1 },
         label = "-1",
-        fontSize = max(12, floor(lay.shk * 0.020)),
+        fontSize = pillFontSz,
         onTap = function()
             ui.qty = max(1, ui.qty - 1)
             rebuildBody()
@@ -1534,7 +1603,7 @@ local function buildPaginationAndDock(body, lay, curPage, totalPages, totalMatch
         tint = { 0.94, 0.76, 0.50, 0.96 },
         ink = { 0.11, 0.08, 0.04, 1 },
         label = "+1",
-        fontSize = max(12, floor(lay.shk * 0.020)),
+        fontSize = pillFontSz,
         onTap = function()
             ui.qty = min(99999999, ui.qty + 1)
             rebuildBody()
@@ -1550,10 +1619,7 @@ rebuildBody = function()
         pcall(function() if old.removeSelf then old:removeSelf() end end)
     end
 
-    local sw = (_G.SW and _G.SW > 0 and _G.SW) or display.actualContentWidth or 1920
-    local sh = (_G.SH and _G.SH > 0 and _G.SH) or display.actualContentHeight or 1080
-    local tIn, lIn, bIn, rIn = readSafeInsets()
-    local lay = computeLayout(sw, sh, _G.SWK, _G.SHK, tIn, lIn, bIn, rIn)
+    local lay = getActiveAndroidLayout()
 
     local body = display.newGroup()
     ui.rootGroup:insert(body)
@@ -1582,20 +1648,18 @@ openMenu = function()
     ui.catalog = buildCatalog(ui.showHidden)
     refreshFiltered(false)
 
-    local sw = (_G.SW and _G.SW > 0 and _G.SW) or display.actualContentWidth or 1920
-    local sh = (_G.SH and _G.SH > 0 and _G.SH) or display.actualContentHeight or 1080
-    local tIn, lIn, bIn, rIn = readSafeInsets()
-    local lay = computeLayout(sw, sh, _G.SWK, _G.SHK, tIn, lIn, bIn, rIn)
+    local lay = getActiveAndroidLayout()
+    local sw, sh = lay.sw, lay.sh
 
     local root = display.newGroup()
     parent:insert(root)
     ui.rootGroup = root
 
-    local netScrim = newVanillaImage(root, "image/texture/bg_net.jpg", sw * 0.5, sh * 0.5, sw * 1.4, sh * 1.4)
+    local netScrim = newVanillaImage(root, "image/texture/bg_net.jpg", lay.cx, lay.cy, sw * 1.6, sh * 1.6)
     if netScrim then
         netScrim:setFillColor(0.8, 0.8, 0.8, 0.90)
     else
-        netScrim = display.newRect(root, sw * 0.5, sh * 0.5, sw * 2, sh * 2)
+        netScrim = display.newRect(root, lay.cx, lay.cy, sw * 2.2, sh * 2.2)
         netScrim:setFillColor(0, 0, 0, 0.68)
     end
     netScrim:addEventListener("touch", function() return true end)
@@ -1617,13 +1681,15 @@ openMenu = function()
     local starIc = newVanillaImage(root, "image/interface/icon/icon_star.png", hdrLeft + starSz * 0.5, lay.topY, starSz, starSz)
     if starIc then starIc:setFillColor(0.98, 0.88, 0.56, 0.96) end
 
+    local titleStr = (lay.gridW < 540) and "SUPPLY" or "SUPPLY DEPOT"
+    local titleX = hdrLeft + starSz + lay.innerPad * 0.45
     local titleTxt = display.newText({
         parent = root,
-        text = "SUPPLY DEPOT",
-        x = hdrLeft + starSz + lay.innerPad * 0.45,
+        text = titleStr,
+        x = titleX,
         y = lay.topY,
         font = fontTitle(),
-        fontSize = max(13, floor(lay.shk * 0.024)),
+        fontSize = clamp(floor(lay.topH * 0.36), 11, 22),
     })
     pcall(function() titleTxt.anchorX = 0 end)
     titleTxt:setFillColor(1.0, 0.92, 0.74)
@@ -1638,11 +1704,11 @@ openMenu = function()
     })
     local xGlyph = newVanillaImage(closeGrp, "image/interface/buttons/shop_button2.png", 0, 0, closeSize * 0.58, closeSize * 0.58)
     if not xGlyph then
-        local xTxt = display.newText(closeGrp, "X", 0, 0, fontTitle(), max(14, floor(closeSize * 0.46)))
+        local xTxt = display.newText(closeGrp, "X", 0, 0, fontTitle(), max(12, floor(closeSize * 0.46)))
         xTxt:setFillColor(0.98, 0.90, 0.78)
     end
 
-    local hidW = max(lay.shk * 0.14, lay.gridW * 0.13)
+    local hidW = max(68, lay.shk * 0.14, lay.gridW * 0.125)
     local hidX = closeX - closeSize * 0.5 - lay.innerPad * 0.5 - hidW * 0.5
     makeVanillaButton(root, hidX, lay.topY, hidW, closeSize * 0.94, {
         sprite = "image/interface/buttons/button_gray2_short.png",
@@ -1650,7 +1716,7 @@ openMenu = function()
         ink = { 0.11, 0.08, 0.04, 1 },
         icon = ui.showHidden and "image/interface/icon/icon_eye_show.png" or "image/interface/icon/icon_eye_hide.png",
         label = ui.showHidden and "HID: ON" or "HID: OFF",
-        fontSize = max(10, floor(lay.shk * 0.0175)),
+        fontSize = clamp(floor(closeSize * 0.34), 9.5, 16),
         onTap = function()
             ui.showHidden = not ui.showHidden
             ui.catalog = buildCatalog(ui.showHidden)
@@ -1674,9 +1740,10 @@ openMenu = function()
         end,
     })
 
+    local titleRight = titleX + (tonumber(titleTxt.width) or (lay.shk * 0.24))
     local searchRight = clrX - clrW * 0.5 - lay.innerPad * 0.55
-    local searchLeft = hdrLeft + starSz + lay.shk * 0.25
-    local searchW = max(120, searchRight - searchLeft)
+    local searchLeft = max(hdrLeft + starSz + lay.shk * 0.22, titleRight + lay.innerPad * 0.65)
+    local searchW = max(84, searchRight - searchLeft)
     local searchCX = (searchLeft + searchRight) * 0.5
     local searchH = lay.topH * 0.76
     local searchPlate = newVanillaImage(root, "image/interface/bg/currency_bg3.png", searchCX, lay.topY, searchW, searchH)
@@ -1692,6 +1759,20 @@ openMenu = function()
     local fieldW = max(80, searchRight - fieldLeft - 10)
     ui.searchField = buildSearchField(root, fieldLeft + fieldW * 0.5, lay.topY, fieldW, searchH * 0.82)
     rebuildBody()
+    if type(Runtime) == "table" and type(Runtime.addEventListener) == "function" and not Runtime.__dayrSpawnerAndroidResize then
+        Runtime.__dayrSpawnerAndroidResize = true
+        Runtime:addEventListener("resize", function()
+            if ui.floatBtn then
+                local oldBtn = ui.floatBtn
+                ui.floatBtn = nil
+                pcall(function() if oldBtn.removeSelf then oldBtn:removeSelf() end end)
+            end
+            updateFloatingButton()
+            if ui.isOpen then
+                openMenu()
+            end
+        end)
+    end
     updateFloatingButton()
     return true
 end
@@ -1714,17 +1795,16 @@ updateFloatingButton = function()
     local parent = getOverlayParent()
     if not parent then return end
 
-    local sw = (_G.SW and _G.SW > 0 and _G.SW) or display.actualContentWidth or 1920
-    local sh = (_G.SH and _G.SH > 0 and _G.SH) or display.actualContentHeight or 1080
-    local shk = (_G.SHK and _G.SHK > 0 and _G.SHK) or min(sh, sw * 9 / 16)
-    local tIn, lIn, bIn, rIn = readSafeInsets()
-    local r = clamp(shk * 0.046, 26, 54)
-    local minX, maxX = lIn + r + 10, sw - rIn - r - 10
-    local minY, maxY = tIn + r + 10, sh - bIn - r - 14
+    local ox, oy, sw, sh, _, shk, tIn, lIn, bIn, rIn = getLiveScreenMetrics()
+    local r = clamp(shk * 0.046, 22, 54)
+    local minX, maxX = ox + lIn + r + 10, ox + sw - rIn - r - 10
+    local minY, maxY = oy + tIn + r + 10, oy + sh - bIn - r - 14
+    if maxX < minX then maxX = minX end
+    if maxY < minY then maxY = minY end
 
     if not ui.floatBtn or ui.floatBtn.removeSelf == nil then
         ui.floatX = clamp(ui.floatX or (minX + shk * 0.02), minX, maxX)
-        ui.floatY = clamp(ui.floatY or (sh * 0.24), minY, maxY)
+        ui.floatY = clamp(ui.floatY or (oy + sh * 0.24), minY, maxY)
 
         local g = display.newGroup()
         parent:insert(g)
@@ -1745,7 +1825,7 @@ updateFloatingButton = function()
             if plusIc then plusIc:setFillColor(0.98, 0.90, 0.64, 0.98) end
         end
 
-        local tagH = max(13, floor(r * 0.42))
+        local tagH = max(12, floor(r * 0.42))
         local tagW = diam * 0.94
         local tagY = r * 0.66
         local tagBg = newVanillaImage(g, "image/interface/bg/name_bg.png", 0, tagY, tagW, tagH)
@@ -1756,7 +1836,7 @@ updateFloatingButton = function()
             x = 0,
             y = tagY,
             font = fontTitle(),
-            fontSize = max(9, floor(tagH * 0.68)),
+            fontSize = max(8.5, floor(tagH * 0.68)),
         })
         lbl:setFillColor(0.98, 0.90, 0.68)
 
@@ -1764,7 +1844,13 @@ updateFloatingButton = function()
         local thresh = max(10, shk * 0.015)
         g:addEventListener("touch", function(e)
             if e.phase == "began" then
-                dragState = { sx = e.x, sy = e.y, ox = g.x, oy = g.y, dragged = false }
+                local boxOx, boxOy, boxSw, boxSh, _, boxShk, btIn, blIn, bbIn, brIn = getLiveScreenMetrics()
+                local br = clamp(boxShk * 0.046, 22, 54)
+                local bMinX, bMaxX = boxOx + blIn + br + 10, boxOx + boxSw - brIn - br - 10
+                local bMinY, bMaxY = boxOy + btIn + br + 10, boxOy + boxSh - bbIn - br - 14
+                if bMaxX < bMinX then bMaxX = bMinX end
+                if bMaxY < bMinY then bMaxY = bMinY end
+                dragState = { sx = e.x, sy = e.y, ox = g.x, oy = g.y, minX = bMinX, maxX = bMaxX, minY = bMinY, maxY = bMaxY, dragged = false }
                 local stage = display.getCurrentStage and display.getCurrentStage()
                 if stage and stage.setFocus then pcall(function() stage:setFocus(g, e.id) end) end
                 if discOver then discOver.isVisible = true; discOver.alpha = 0.60 end
@@ -1775,8 +1861,8 @@ updateFloatingButton = function()
                     local dx, dy = e.x - dragState.sx, e.y - dragState.sy
                     if abs(dx) > thresh or abs(dy) > thresh then dragState.dragged = true end
                     if dragState.dragged then
-                        g.x = clamp(dragState.ox + dx, minX, maxX)
-                        g.y = clamp(dragState.oy + dy, minY, maxY)
+                        g.x = clamp(dragState.ox + dx, dragState.minX, dragState.maxX)
+                        g.y = clamp(dragState.oy + dy, dragState.minY, dragState.maxY)
                         ui.floatX, ui.floatY = g.x, g.y
                     end
                     return true
@@ -1795,6 +1881,10 @@ updateFloatingButton = function()
         end)
         g:addEventListener("tap", function() return true end)
         ui.floatBtn = g
+    else
+        ui.floatX = clamp(ui.floatX or ui.floatBtn.x or minX, minX, maxX)
+        ui.floatY = clamp(ui.floatY or ui.floatBtn.y or minY, minY, maxY)
+        ui.floatBtn.x, ui.floatBtn.y = ui.floatX, ui.floatY
     end
     ui.floatBtn.isVisible = not ui.isOpen
 end
@@ -1823,16 +1913,34 @@ _G.__dayr_spawner_android_api = {
     end,
     selectItemById = function(itemId)
         if type(ui.filtered) == "table" then
+            local lay = getActiveAndroidLayout()
+            local pageSize = max(1, (lay.cols or 4) * (lay.rows or 3))
             for idx, entry in ipairs(ui.filtered) do
                 if entry.id == itemId then
                     ui.selectedItem = entry
-                    ui.page = floor((idx - 1) / 12) + 1
+                    ui.page = floor((idx - 1) / pageSize) + 1
                     rebuildBody()
                     return true
                 end
             end
         end
         return false
+    end,
+    setSimulatedViewport = function(w, h, notch)
+        if type(w) == "number" and type(h) == "number" and w > 0 and h > 0 then
+            simViewport = { w = w, h = h, notch = tonumber(notch) or 0 }
+        else
+            simViewport = nil
+        end
+        if ui.floatBtn then
+            local oldBtn = ui.floatBtn
+            ui.floatBtn = nil
+            pcall(function() if oldBtn.removeSelf then oldBtn:removeSelf() end end)
+        end
+        updateFloatingButton()
+        if ui.isOpen then
+            openMenu()
+        end
     end,
     getUiState = function() return ui end,
 }
@@ -1880,6 +1988,20 @@ ModAPI.onGameBoot(function()
                 end
             end
             return false
+        end)
+    end
+    if type(Runtime) == "table" and type(Runtime.addEventListener) == "function" and not Runtime.__dayrSpawnerAndroidResize then
+        Runtime.__dayrSpawnerAndroidResize = true
+        Runtime:addEventListener("resize", function()
+            if ui.floatBtn then
+                local oldBtn = ui.floatBtn
+                ui.floatBtn = nil
+                pcall(function() if oldBtn.removeSelf then oldBtn:removeSelf() end end)
+            end
+            updateFloatingButton()
+            if ui.isOpen then
+                openMenu()
+            end
         end)
     end
     updateFloatingButton()

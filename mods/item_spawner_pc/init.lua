@@ -1,4 +1,4 @@
--- Offline Item Spawner (PC) v1.1.0
+-- Offline Item Spawner (PC) v1.1.1
 -- Authentic vanilla leather-parchment Quartermaster Supply menu for 1.920.1.2+ on PC (offline saves only).
 local ModAPI = (...) or _G.ModAPI
 local MOD_ID = "item_spawner_pc"
@@ -701,30 +701,109 @@ local function toggleEquipItem(itemObj)
     return false, "Cannot equip " .. itemName
 end
 
-local function computeLayout(sw, sh, swk, shk)
+local simViewport = nil
+
+local function readSafeInsets()
+    if simViewport then
+        local n = max(0, tonumber(simViewport.notch) or 0)
+        return 0, n, 0, n
+    end
+    local top, left, bottom, right = 0, 0, 0, 0
+    if type(display) == "table" and type(display.getSafeAreaInsets) == "function" then
+        local ok, t, l, b, r = pcall(display.getSafeAreaInsets)
+        if ok then
+            top = type(t) == "number" and max(0, t) or 0
+            left = type(l) == "number" and max(0, l) or 0
+            bottom = type(b) == "number" and max(0, b) or 0
+            right = type(r) == "number" and max(0, r) or 0
+        end
+    end
+    return top, left, bottom, right
+end
+
+local function getLivePcMetrics()
+    if simViewport then
+        local sw = simViewport.w
+        local sh = simViewport.h
+        local n = max(0, tonumber(simViewport.notch) or 0)
+        return 0, 0, sw, sh, min(sw, sh * 16 / 9), min(sh, sw * 9 / 16), 0, n, 0, n
+    end
+    local ox = tonumber(type(display) == "table" and display.screenOriginX) or 0
+    local oy = tonumber(type(display) == "table" and display.screenOriginY) or 0
+    local sw = tonumber(type(display) == "table" and display.actualContentWidth)
+        or (tonumber(_G.SW) and _G.SW > 0 and _G.SW)
+        or tonumber(type(display) == "table" and display.contentWidth)
+        or 1920
+    local sh = tonumber(type(display) == "table" and display.actualContentHeight)
+        or (tonumber(_G.SH) and _G.SH > 0 and _G.SH)
+        or tonumber(type(display) == "table" and display.contentHeight)
+        or 1080
+    local swk = min(sw, sh * 16 / 9)
+    local shk = min(sh, sw * 9 / 16)
+    local tIn, lIn, bIn, rIn = readSafeInsets()
+    return ox, oy, sw, sh, swk, shk, tIn, lIn, bIn, rIn
+end
+
+local function computeLayout(sw, sh, swk, shk, topIn, leftIn, bottomIn, rightIn, ox, oy)
     sw = (type(sw) == "number" and sw > 0) and sw or 1920
     sh = (type(sh) == "number" and sh > 0) and sh or 1080
     swk = (type(swk) == "number" and swk > 0) and swk or min(sw, sh * 16 / 9)
     shk = (type(shk) == "number" and shk > 0) and shk or min(sh, sw * 9 / 16)
+    ox = type(ox) == "number" and ox or 0
+    oy = type(oy) == "number" and oy or 0
 
-    local pad = max(8, shk * 0.020)
-    local panelW = clamp(min(sw - pad * 2, swk * 0.95), 680, sw - pad * 2)
-    local panelH = clamp(min(sh - pad * 2, shk * 0.94), 460, sh - pad * 2)
-    local cx, cy = sw * 0.5, sh * 0.5
-    local U = clamp(min(panelW, panelH) / 1080.0, 0.52, 1.25)
-    local innerPad = panelH * 0.020
-    local topH = panelH * 0.092
-    local leftW = panelW * 0.148
-    local rightW = panelW * 0.258
-    local gridW = panelW - innerPad * 4 - leftW - rightW
-    local bodyTop = cy - panelH * 0.5 + topH + innerPad * 1.45
-    local bodyBottom = cy + panelH * 0.5 - innerPad * 1.15
-    local bodyH = bodyBottom - bodyTop
-    local pageBarH = panelH * 0.072
-    local gridH = bodyH - pageBarH - innerPad * 0.65
+    local tIn = max(0, topIn or 0)
+    local lIn = max(0, leftIn or 0)
+    local bIn = max(0, bottomIn or 0)
+    local rIn = max(0, rightIn or 0)
+
+    local safeLeft = ox + lIn
+    local safeRight = ox + sw - rIn
+    local safeTop = oy + tIn
+    local safeBottom = oy + sh - bIn
+    local safeW = max(320, safeRight - safeLeft)
+    local safeH = max(220, safeBottom - safeTop)
+
+    local pad = clamp(min(safeW, safeH) * 0.020, 6, 22)
+    local maxW = max(280, safeW - pad * 2)
+    local maxH = max(200, safeH - pad * 2)
+    local panelW = min(maxW, max(min(680, maxW), floor(safeW * 0.95)))
+    local panelH = min(maxH, max(min(460, maxH), floor(safeH * 0.94)))
+    local cx = (safeLeft + safeRight) * 0.5
+    local cy = (safeTop + safeBottom) * 0.5
+    local U = clamp(min(panelW, panelH) / 1080.0, 0.46, 1.25)
+    local isShort = (panelH < 460)
+    local isCompact = (panelW < 860)
+    local innerPad = clamp(panelH * 0.020, 6, 20)
+    local topH = clamp(panelH * 0.092, 28, 96)
+    local leftW = clamp(panelW * (isCompact and 0.165 or 0.148), 104, 280)
+    local rightW = clamp(panelW * (isCompact and 0.275 or 0.258), 184, 480)
+    local gridW = max(160, panelW - innerPad * 4 - leftW - rightW)
+    local bodyTop = cy - panelH * 0.5 + topH + innerPad * 1.35
+    local bodyBottom = cy + panelH * 0.5 - innerPad * 1.05
+    local bodyH = max(140, bodyBottom - bodyTop)
+    local pageBarH = clamp(panelH * 0.072, 24, 74)
+    local gridH = max(96, bodyH - pageBarH - innerPad * 0.60)
+    local gridAspect = gridW / max(1, gridH)
+
+    local cols, rows
+    if isShort then
+        rows = 2
+        cols = (gridAspect >= 1.95) and 5 or ((gridAspect >= 1.35) and 4 or 3)
+    elseif panelH < 600 then
+        rows = 3
+        cols = (gridAspect >= 1.95) and 6 or ((gridAspect >= 1.45) and 5 or 4)
+    else
+        rows = 4
+        cols = (gridAspect >= 1.65) and 6 or ((gridAspect >= 1.12) and 5 or 4)
+    end
 
     return {
         sw = sw, sh = sh, swk = swk, shk = shk, U = U,
+        ox = ox, oy = oy,
+        safeLeft = safeLeft, safeRight = safeRight,
+        safeTop = safeTop, safeBottom = safeBottom,
+        isShort = isShort, isCompact = isCompact,
         cx = cx, cy = cy,
         panelW = panelW, panelH = panelH,
         left = cx - panelW * 0.5, right = cx + panelW * 0.5,
@@ -744,9 +823,19 @@ local function computeLayout(sw, sh, swk, shk)
         bodyTop = bodyTop,
         bodyBottom = bodyBottom,
         bodyH = bodyH,
-        cols = 5,
-        rows = 4,
+        cols = cols,
+        rows = rows,
     }
+end
+
+local function getActivePcLayout()
+    local ox, oy, sw, sh, swk, shk, tIn, lIn, bIn, rIn = getLivePcMetrics()
+    return computeLayout(sw, sh, swk, shk, tIn, lIn, bIn, rIn, ox, oy)
+end
+
+local function getCurrentPageSize()
+    local lay = getActivePcLayout()
+    return max(1, (lay.cols or 5) * (lay.rows or 4))
 end
 
 -- ============================================================================
@@ -1020,6 +1109,10 @@ local ui = {
     mouseHooked = false,
     rightDown = false,
     backWrapped = false,
+    catScrollY = 0,
+    catScrollMax = 0,
+    applyCatScroll = nil,
+    sidebarBounds = nil,
 }
 
 local destroyMenu
@@ -1120,6 +1213,9 @@ end
 destroyMenu = function()
     destroySearchField()
     ui.isOpen = false
+    ui.catScrollMax = 0
+    ui.applyCatScroll = nil
+    ui.sidebarBounds = nil
     if ui.rootGroup then
         local g = ui.rootGroup
         ui.rootGroup = nil
@@ -1132,17 +1228,93 @@ end
 -- Modular Vanilla 3-Column Sub-Views (Keeps Lua 5.1 Function Locals Compact)
 -- ============================================================================
 local function buildPcSidebar(body, lay)
-    buildVanillaLeatherSheet(body, lay.leftX, (lay.bodyTop + lay.bodyBottom) * 0.5, lay.leftW, lay.bodyH, lay.U,
+    local sideCy = (lay.bodyTop + lay.bodyBottom) * 0.5
+    buildVanillaLeatherSheet(body, lay.leftX, sideCy, lay.leftW, lay.bodyH, lay.U,
         { 0.92, 0.80, 0.65, 0.96 }, false)
 
     local catCount = #CATEGORY_LIST
-    local catPad = lay.innerPad * 0.42
-    local catH = min(lay.shk * 0.052, (lay.bodyH - catPad * (catCount + 1)) / catCount)
+    local catPad = clamp(lay.innerPad * 0.42, 3, 9)
+    local naturalCatH = (lay.bodyH - catPad * (catCount + 1)) / catCount
+    ui.sidebarBounds = {
+        x1 = lay.leftX - lay.leftW * 0.5,
+        x2 = lay.leftX + lay.leftW * 0.5,
+        y1 = lay.bodyTop,
+        y2 = lay.bodyBottom,
+    }
 
+    if naturalCatH >= 28 or type(display.newContainer) ~= "function" then
+        ui.catScrollMax = 0
+        ui.applyCatScroll = nil
+        local catH = min(lay.shk * 0.052, naturalCatH)
+        local btnFontSz = clamp(floor(catH * 0.42), 9.5, 16)
+        for i, cat in ipairs(CATEGORY_LIST) do
+            local cy = lay.bodyTop + catPad + (i - 0.5) * catH + (i - 1) * catPad
+            local active = ui.category == cat.id
+            makeVanillaButton(body, lay.leftX, cy, lay.leftW - catPad * 2.2, catH, {
+                sprite = "image/interface/buttons/button_gray2_short.png",
+                tint = active and { 0.745, 0.749, 0.341, 1 } or { 1.0, 0.820, 0.557, 0.96 },
+                ink = { 0.11, 0.08, 0.04, 1 },
+                icon = cat.icon,
+                iconTint = active and { 0.10, 0.14, 0.04, 0.98 } or { 0.24, 0.16, 0.08, 0.92 },
+                label = cat.label,
+                align = "left",
+                fontSize = btnFontSz,
+                onTap = function()
+                    ui.category = cat.id
+                    refreshFiltered(true)
+                    rebuildBody()
+                end,
+            })
+        end
+        return
+    end
+
+    -- Short-viewport clipped & scrollable category rail (< 430p height)
+    local innerH = max(80, lay.bodyH - 8)
+    local innerW = max(80, lay.leftW - 8)
+    local cont = display.newContainer(innerW, innerH)
+    body:insert(cont)
+    cont.x, cont.y = lay.leftX, sideCy
+
+    local scrollGrp = display.newGroup()
+    cont:insert(scrollGrp)
+
+    local catH = 29
+    local totalH = catCount * catH + (catCount + 1) * catPad
+    local maxSc = max(0, totalH - innerH)
+    ui.catScrollMax = maxSc
+    ui.catScrollY = clamp(ui.catScrollY or 0, 0, maxSc)
+
+    local trackW = 4
+    local trackX = lay.leftX + innerW * 0.5 - trackW * 0.5 - 1
+    local trackBg = display.newRect(body, trackX, sideCy, trackW, innerH - 6)
+    trackBg:setFillColor(0.14, 0.09, 0.04, 0.45)
+    local thumbH = max(18, floor((innerH - 6) * (innerH / max(innerH, totalH))))
+    local thumbTravel = max(0, (innerH - 6) - thumbH)
+    local thumb = display.newRect(body, trackX, sideCy, trackW, thumbH)
+    thumb:setFillColor(0.88, 0.68, 0.28, 0.92)
+
+    local function applyScroll(ny)
+        ui.catScrollY = clamp(ny, 0, maxSc)
+        scrollGrp.y = -innerH * 0.5 - ui.catScrollY
+        if maxSc > 0 then
+            thumb.y = (sideCy - (innerH - 6) * 0.5 + thumbH * 0.5) + (ui.catScrollY / maxSc) * thumbTravel
+        else
+            thumb.y = sideCy
+        end
+    end
+    ui.applyCatScroll = applyScroll
+
+    local dragBg = display.newRect(scrollGrp, 0, totalH * 0.5, innerW, totalH)
+    dragBg:setFillColor(0, 0, 0, 0.001)
+    dragBg.isHitTestable = true
+
+    local btnW = innerW - trackW - catPad * 1.8
+    local btnX = -(trackW * 0.5 + 1)
     for i, cat in ipairs(CATEGORY_LIST) do
-        local cy = lay.bodyTop + catPad + (i - 0.5) * catH + (i - 1) * catPad
+        local cy = catPad + (i - 0.5) * catH + (i - 1) * catPad
         local active = ui.category == cat.id
-        makeVanillaButton(body, lay.leftX, cy, lay.leftW - catPad * 2.2, catH, {
+        local btn = makeVanillaButton(scrollGrp, btnX, cy, btnW, catH, {
             sprite = "image/interface/buttons/button_gray2_short.png",
             tint = active and { 0.745, 0.749, 0.341, 1 } or { 1.0, 0.820, 0.557, 0.96 },
             ink = { 0.11, 0.08, 0.04, 1 },
@@ -1150,14 +1322,40 @@ local function buildPcSidebar(body, lay)
             iconTint = active and { 0.10, 0.14, 0.04, 0.98 } or { 0.24, 0.16, 0.08, 0.92 },
             label = cat.label,
             align = "left",
-            fontSize = max(11, floor(lay.shk * 0.0185)),
-            onTap = function()
-                ui.category = cat.id
-                refreshFiltered(true)
-                rebuildBody()
-            end,
+            fontSize = 10,
         })
+        local dragStartY, startScroll, didDrag = nil, 0, false
+        btn:addEventListener("touch", function(e)
+            if e.phase == "began" then
+                dragStartY = e.y
+                startScroll = ui.catScrollY or 0
+                didDrag = false
+                local st = display.getCurrentStage and display.getCurrentStage()
+                if st and st.setFocus then pcall(function() st:setFocus(btn, e.id) end) end
+                return true
+            elseif dragStartY then
+                if e.phase == "moved" then
+                    local dy = e.y - dragStartY
+                    if abs(dy) > 7 then didDrag = true end
+                    if didDrag then applyScroll(startScroll - dy) end
+                    return true
+                elseif e.phase == "ended" or e.phase == "cancelled" then
+                    local st = display.getCurrentStage and display.getCurrentStage()
+                    if st and st.setFocus then pcall(function() st:setFocus(nil, e.id) end) end
+                    local wasTap = (e.phase == "ended" and not didDrag)
+                    dragStartY = nil
+                    if wasTap then
+                        ui.category = cat.id
+                        refreshFiltered(true)
+                        rebuildBody()
+                    end
+                    return true
+                end
+            end
+            return true
+        end)
     end
+    applyScroll(ui.catScrollY)
 end
 
 local function buildPcSlotCard(body, lay, itemEntry, cx, cy, cellW, cellH)
@@ -1200,7 +1398,7 @@ local function buildPcSlotCard(body, lay, itemEntry, cx, cy, cellW, cellH)
     local equipped = isItemEquipped(itemEntry.obj)
     local owned = getOwnedCount(itemEntry.obj)
     local isGroundItem = itemEntry.obj and itemEntry.obj.alwaysOnDrop and not itemEntry.obj.notDrop
-    local plateH = max(16, floor(cellH * 0.175))
+    local plateH = clamp(floor(cellH * 0.180), 14, 28)
     local plateW = cellW * 0.92
     local plateY = -cellH * 0.5 + plateH * 0.56
     local topPlate = newVanillaImage(card, "image/interface/price_plate.png", 0, plateY, plateW, plateH)
@@ -1226,26 +1424,28 @@ local function buildPcSlotCard(body, lay, itemEntry, cx, cy, cellW, cellH)
         width = plateW - 8,
         align = "center",
         font = fontMono(),
-        fontSize = clamp(floor(plateH * 0.58), 9, 13),
+        fontSize = clamp(floor(plateH * 0.58), 8.5, 13),
     })
     tagLbl:setFillColor(0.10, 0.13, 0.05, 0.98)
 
-    local stripH = max(21, floor(cellH * 0.230))
+    local stripH = clamp(floor(cellH * 0.230), 18, 36)
     local stripY = cellH * 0.5 - stripH * 0.52
     local footBand = display.newRect(card, 0, stripY, cellW * 0.93, stripH)
     footBand:setFillColor(0.09, 0.06, 0.03, isSel and 0.92 or 0.84)
 
+    local lblFontSz = clamp(floor(stripH * 0.48), 9, 14)
+    local maxChars = (cellW < 104) and 12 or ((cellW < 138) and 16 or 23)
     local labelStr = itemEntry.name
-    if #labelStr > 24 then labelStr = string.sub(labelStr, 1, 22) .. ".." end
+    if #labelStr > maxChars then labelStr = string.sub(labelStr, 1, maxChars - 2) .. ".." end
     local lbl = display.newText({
         parent = card,
         text = labelStr,
         x = 0,
         y = stripY,
-        width = cellW * 0.88,
+        width = cellW * 0.90,
         align = "center",
         font = fontTitle(),
-        fontSize = clamp(floor(cellH * 0.098), 9.5, 14),
+        fontSize = lblFontSz,
     })
     if isSel then
         lbl:setFillColor(0.86, 1.0, 0.58, 1)
@@ -1315,10 +1515,11 @@ local function buildPcCenterGrid(body, lay, pageItems, curPage, totalPages, tota
         end
     end
 
-    local navW = min(lay.gridW * 0.22, lay.swk * 0.12)
+    local navW = clamp(lay.gridW * 0.20, 58, 150)
     local navH = lay.pageBarH * 0.86
     local canPrev = curPage > 1
     local canNext = curPage < totalPages
+    local navFontSz = clamp(floor(navH * 0.46), 9.5, 16)
 
     makeVanillaButton(body, lay.gridX - lay.gridW * 0.5 + navW * 0.5, lay.pageBarY, navW, navH, {
         sprite = "image/interface/buttons/button_gray2_short.png",
@@ -1327,7 +1528,7 @@ local function buildPcCenterGrid(body, lay, pageItems, curPage, totalPages, tota
         icon = "image/interface/arrow/back.png",
         iconRotation = 180,
         label = "PREV",
-        fontSize = max(11, floor(lay.shk * 0.0195)),
+        fontSize = navFontSz,
         onTap = function()
             if ui.page > 1 then
                 ui.page = ui.page - 1
@@ -1336,19 +1537,22 @@ local function buildPcCenterGrid(body, lay, pageItems, curPage, totalPages, tota
         end,
     })
 
-    local pagePlateW = max(180, lay.gridW * 0.44)
+    local pagePlateW = min(lay.gridW - navW * 2 - lay.innerPad * 1.2, max(116, lay.gridW * 0.48))
     local pagePlate = newVanillaImage(body, "image/interface/bg/currency_bg3.png", lay.gridX, lay.pageBarY, pagePlateW, navH * 0.90)
     if not pagePlate then
         pagePlate = display.newRect(body, lay.gridX, lay.pageBarY, pagePlateW, navH * 0.86)
         pagePlate:setFillColor(0.14, 0.10, 0.05, 0.92)
     end
+    local pageTextStr = (pagePlateW < 168)
+        and string.format("%d/%d • %d", curPage, totalPages, totalMatched)
+        or string.format("PAGE %d / %d  •  %d ITEMS", curPage, totalPages, totalMatched)
     local pageTxt = display.newText({
         parent = body,
-        text = string.format("PAGE %d / %d  •  %d ITEMS", curPage, totalPages, totalMatched),
+        text = pageTextStr,
         x = lay.gridX,
         y = lay.pageBarY,
         font = fontMono(),
-        fontSize = max(11, floor(lay.shk * 0.019)),
+        fontSize = clamp(floor(navH * 0.42), 9, 15),
     })
     pageTxt:setFillColor(0.96, 0.90, 0.74)
 
@@ -1359,7 +1563,7 @@ local function buildPcCenterGrid(body, lay, pageItems, curPage, totalPages, tota
         icon = "image/interface/arrow/back.png",
         iconRotation = 0,
         label = "NEXT",
-        fontSize = max(11, floor(lay.shk * 0.0195)),
+        fontSize = navFontSz,
         onTap = function()
             if ui.page < totalPages then
                 ui.page = ui.page + 1
@@ -1370,121 +1574,200 @@ local function buildPcCenterGrid(body, lay, pageItems, curPage, totalPages, tota
 end
 
 local function buildPcInspector(body, lay)
-    buildVanillaLeatherSheet(body, lay.rightX, (lay.bodyTop + lay.bodyBottom) * 0.5, lay.rightW, lay.bodyH, lay.U,
+    local bh = lay.bodyH
+    buildVanillaLeatherSheet(body, lay.rightX, (lay.bodyTop + lay.bodyBottom) * 0.5, lay.rightW, bh, lay.U,
         { 0.94, 0.83, 0.69, 0.98 }, false)
 
-    local rPad = lay.rightW * 0.055
+    local rPad = clamp(lay.rightW * 0.050, 7, 22)
     local rInnerW = lay.rightW - rPad * 2
-    local curY = lay.bodyTop + rPad * 0.95
+    local curY = lay.bodyTop + rPad * 0.85
 
     local sel = ui.selectedItem
     if sel then
-        local bigSlot = min(lay.shk * 0.118, lay.rightW * 0.38)
-        local slotCy = curY + bigSlot * 0.5
         local rank = sel.rank or resolveItemRank(sel.obj)
-        local prevFrame = newVanillaImage(body, "image/interface/item_rarity/slot_bg_ragged_r" .. tostring(rank) .. ".png",
-            lay.rightX, slotCy, bigSlot, bigSlot)
-        if not prevFrame then
-            newVanillaImage(body, "image/interface/bg/slot_bg_ragged.png", lay.rightX, slotCy, bigSlot, bigSlot)
-        end
-        if rank >= 2 then
-            local rg = newVanillaImage(body, "image/interface/item_rarity/item_rar" .. tostring(rank) .. ".png",
-                lay.rightX, slotCy, bigSlot * 0.88, bigSlot * 0.88)
-            if rg then rg.alpha = 0.48 end
-        end
-        newVanillaImage(body, "image/interface/npc_border.png", lay.rightX, slotCy, bigSlot + 8 * lay.U, bigSlot + 8 * lay.U)
-        local ih = createSafeItemIcon(body, sel.obj, bigSlot * 0.86, sel.name)
-        ih.x, ih.y = lay.rightX, slotCy
-        curY = curY + bigSlot + rPad * 0.60
-
-        local nameBannerH = lay.shk * 0.056
-        local nameCy = curY + nameBannerH * 0.5
-        local nameRibbon = newVanillaImage(body, "image/interface/bg/name_bg.png", lay.rightX, nameCy, rInnerW, nameBannerH)
-        if nameRibbon then nameRibbon:setFillColor(0.22, 0.14, 0.07, 0.90) end
-        local nameTxt = display.newText({
-            parent = body,
-            text = sel.name,
-            x = lay.rightX,
-            y = nameCy,
-            width = rInnerW - 12,
-            align = "center",
-            font = fontTitle(),
-            fontSize = max(12, floor(lay.shk * 0.021)),
-        })
-        nameTxt:setFillColor(1.0, 0.92, 0.74)
-        curY = curY + nameBannerH + rPad * 0.35
-
         local owned = getOwnedCount(sel.obj)
-        local eqSuffix = isItemEquipped(sel.obj) and "  •  EQUIPPED" or ""
-        local idBarH = lay.shk * 0.032
-        local idCy = curY + idBarH * 0.5
-        local idPlate = newVanillaImage(body, "image/interface/bg/currency_bg3.png", lay.rightX, idCy, rInnerW, idBarH)
-        if not idPlate then
-            idPlate = display.newRect(body, lay.rightX, idCy, rInnerW, idBarH)
-            idPlate:setFillColor(0.14, 0.10, 0.05, 0.92)
-        end
-        local idLabel = "ID: " .. sel.id .. "  •  OWN: " .. tostring(owned) .. eqSuffix
-        local idTxt = display.newText({
-            parent = body,
-            text = idLabel,
-            x = lay.rightX,
-            y = idCy,
-            width = rInnerW - 10,
-            align = "center",
-            font = fontMono(),
-            fontSize = max(9.5, floor(lay.shk * 0.0155)),
-        })
-        idTxt:setFillColor(0.92, 0.86, 0.68)
-        curY = curY + idBarH + rPad * 0.35
+        local eqSuffix = isItemEquipped(sel.obj) and " • EQ" or ""
 
-        local descStr = sel.desc ~= "" and sel.desc or "Standard issue wasteland supply."
-        if #descStr > 150 then descStr = string.sub(descStr, 1, 147) .. "..." end
-        local descH = lay.shk * 0.105
-        local descTxt = display.newText({
-            parent = body,
-            text = descStr,
-            x = lay.rightX,
-            y = curY + descH * 0.5,
-            width = rInnerW,
-            height = descH,
-            align = "center",
-            font = fontBody(),
-            fontSize = max(10, floor(lay.shk * 0.016)),
-        })
-        descTxt:setFillColor(0.18, 0.12, 0.06)
-        curY = curY + descH + rPad * 0.30
+        if lay.isShort then
+            -- Compact side-by-side dossier header for short (<460p) viewports
+            local miniSlot = clamp(bh * 0.175, 40, 62)
+            local slotX = lay.rightX - rInnerW * 0.5 + miniSlot * 0.5
+            local slotCy = curY + miniSlot * 0.5
+            local prevFrame = newVanillaImage(body, "image/interface/item_rarity/slot_bg_ragged_r" .. tostring(rank) .. ".png",
+                slotX, slotCy, miniSlot, miniSlot)
+            if not prevFrame then
+                newVanillaImage(body, "image/interface/bg/slot_bg_ragged.png", slotX, slotCy, miniSlot, miniSlot)
+            end
+            newVanillaImage(body, "image/interface/npc_border.png", slotX, slotCy, miniSlot + 4, miniSlot + 4)
+            local ih = createSafeItemIcon(body, sel.obj, miniSlot * 0.84, sel.name)
+            ih.x, ih.y = slotX, slotCy
+
+            local infoLeft = slotX + miniSlot * 0.5 + 6
+            local infoW = max(70, (lay.rightX + rInnerW * 0.5) - infoLeft)
+            local infoCx = infoLeft + infoW * 0.5
+            local nBarH = miniSlot * 0.52
+            local nBarY = curY + nBarH * 0.5
+            local nameRibbon = newVanillaImage(body, "image/interface/bg/name_bg.png", infoCx, nBarY, infoW, nBarH)
+            if nameRibbon then nameRibbon:setFillColor(0.22, 0.14, 0.07, 0.90) end
+            local nameTxt = display.newText({
+                parent = body,
+                text = sel.name,
+                x = infoCx,
+                y = nBarY,
+                width = infoW - 6,
+                height = nBarH,
+                align = "center",
+                font = fontTitle(),
+                fontSize = clamp(floor(nBarH * 0.48), 9.5, 14),
+            })
+            nameTxt:setFillColor(1.0, 0.92, 0.74)
+
+            local idBarH = miniSlot * 0.40
+            local idCy = curY + miniSlot - idBarH * 0.5
+            local idPlate = newVanillaImage(body, "image/interface/bg/currency_bg3.png", infoCx, idCy, infoW, idBarH)
+            if not idPlate then
+                idPlate = display.newRect(body, infoCx, idCy, infoW, idBarH)
+                idPlate:setFillColor(0.14, 0.10, 0.05, 0.92)
+            end
+            local idTxt = display.newText({
+                parent = body,
+                text = sel.id .. " • x" .. tostring(owned) .. eqSuffix,
+                x = infoCx,
+                y = idCy,
+                width = infoW - 6,
+                height = idBarH,
+                align = "center",
+                font = fontMono(),
+                fontSize = clamp(floor(idBarH * 0.54), 8.5, 12),
+            })
+            idTxt:setFillColor(0.92, 0.86, 0.68)
+            curY = curY + miniSlot + 5
+
+            local descStr = sel.desc ~= "" and sel.desc or "Standard issue wasteland supply."
+            if #descStr > 96 then descStr = string.sub(descStr, 1, 93) .. "..." end
+            local descH = clamp(bh * 0.125, 28, 46)
+            local descTxt = display.newText({
+                parent = body,
+                text = descStr,
+                x = lay.rightX,
+                y = curY + descH * 0.5,
+                width = rInnerW,
+                height = descH,
+                align = "center",
+                font = fontBody(),
+                fontSize = clamp(floor(bh * 0.033), 9, 12),
+            })
+            descTxt:setFillColor(0.18, 0.12, 0.06)
+            curY = curY + descH + 4
+        else
+            local bigSlot = min(bh * 0.155, lay.rightW * 0.38)
+            local slotCy = curY + bigSlot * 0.5
+            local prevFrame = newVanillaImage(body, "image/interface/item_rarity/slot_bg_ragged_r" .. tostring(rank) .. ".png",
+                lay.rightX, slotCy, bigSlot, bigSlot)
+            if not prevFrame then
+                newVanillaImage(body, "image/interface/bg/slot_bg_ragged.png", lay.rightX, slotCy, bigSlot, bigSlot)
+            end
+            if rank >= 2 then
+                local rg = newVanillaImage(body, "image/interface/item_rarity/item_rar" .. tostring(rank) .. ".png",
+                    lay.rightX, slotCy, bigSlot * 0.88, bigSlot * 0.88)
+                if rg then rg.alpha = 0.48 end
+            end
+            newVanillaImage(body, "image/interface/npc_border.png", lay.rightX, slotCy, bigSlot + 8 * lay.U, bigSlot + 8 * lay.U)
+            local ih = createSafeItemIcon(body, sel.obj, bigSlot * 0.86, sel.name)
+            ih.x, ih.y = lay.rightX, slotCy
+            curY = curY + bigSlot + rPad * 0.50
+
+            local nameBannerH = clamp(bh * 0.068, 24, 58)
+            local nameCy = curY + nameBannerH * 0.5
+            local nameRibbon = newVanillaImage(body, "image/interface/bg/name_bg.png", lay.rightX, nameCy, rInnerW, nameBannerH)
+            if nameRibbon then nameRibbon:setFillColor(0.22, 0.14, 0.07, 0.90) end
+            local nameTxt = display.newText({
+                parent = body,
+                text = sel.name,
+                x = lay.rightX,
+                y = nameCy,
+                width = rInnerW - 12,
+                align = "center",
+                font = fontTitle(),
+                fontSize = clamp(floor(nameBannerH * 0.38), 10.5, 22),
+            })
+            nameTxt:setFillColor(1.0, 0.92, 0.74)
+            curY = curY + nameBannerH + rPad * 0.30
+
+            local fullEqSuffix = isItemEquipped(sel.obj) and "  •  EQUIPPED" or ""
+            local idBarH = clamp(bh * 0.042, 18, 36)
+            local idCy = curY + idBarH * 0.5
+            local idPlate = newVanillaImage(body, "image/interface/bg/currency_bg3.png", lay.rightX, idCy, rInnerW, idBarH)
+            if not idPlate then
+                idPlate = display.newRect(body, lay.rightX, idCy, rInnerW, idBarH)
+                idPlate:setFillColor(0.14, 0.10, 0.05, 0.92)
+            end
+            local idLabel = "ID: " .. sel.id .. "  •  OWN: " .. tostring(owned) .. fullEqSuffix
+            local idTxt = display.newText({
+                parent = body,
+                text = idLabel,
+                x = lay.rightX,
+                y = idCy,
+                width = rInnerW - 10,
+                align = "center",
+                font = fontMono(),
+                fontSize = clamp(floor(idBarH * 0.48), 9, 16),
+            })
+            idTxt:setFillColor(0.92, 0.86, 0.68)
+            curY = curY + idBarH + rPad * 0.30
+
+            local descStr = sel.desc ~= "" and sel.desc or "Standard issue wasteland supply."
+            if #descStr > 150 then descStr = string.sub(descStr, 1, 147) .. "..." end
+            local descH = clamp(bh * 0.125, 42, 118)
+            local descTxt = display.newText({
+                parent = body,
+                text = descStr,
+                x = lay.rightX,
+                y = curY + descH * 0.5,
+                width = rInnerW,
+                height = descH,
+                align = "center",
+                font = fontBody(),
+                fontSize = clamp(floor(bh * 0.021), 9.5, 17),
+            })
+            descTxt:setFillColor(0.18, 0.12, 0.06)
+            curY = curY + descH + rPad * 0.25
+        end
     else
         local hint = display.newText({
             parent = body,
             text = "Select an item",
             x = lay.rightX,
-            y = curY + lay.shk * 0.08,
+            y = curY + bh * 0.08,
             font = fontTitle(),
-            fontSize = max(12, floor(lay.shk * 0.022)),
+            fontSize = clamp(floor(bh * 0.032), 11, 22),
         })
         hint:setFillColor(0.24, 0.16, 0.08)
-        curY = curY + lay.shk * 0.22
+        curY = curY + bh * 0.20
     end
 
-    local sep = newVanillaImage(body, "image/texture/dotted_line.png", lay.rightX, max(curY, lay.bodyBottom - lay.shk * 0.315), rInnerW, max(3, 4 * lay.U))
+    local footerTopTarget = lay.isShort and (lay.bodyBottom - bh * 0.52) or (lay.bodyBottom - bh * 0.41)
+    local sepY = max(curY, footerTopTarget)
+    local sep = newVanillaImage(body, "image/texture/dotted_line.png", lay.rightX, sepY, rInnerW, max(3, 4 * lay.U))
     if sep then sep:setFillColor(0, 0, 0, 0.50) end
 
-    local qtyY = max(curY + lay.shk * 0.020, lay.bodyBottom - lay.shk * 0.292)
+    local qtyY = sepY + clamp(bh * 0.032, 9, 24)
     local qtyLbl = display.newText({
         parent = body,
         text = "DELIVERY QTY: x" .. tostring(ui.qty),
         x = lay.rightX,
         y = qtyY,
         font = fontTitle(),
-        fontSize = max(12, floor(lay.shk * 0.020)),
+        fontSize = clamp(floor(bh * 0.028), 10, 21),
     })
     qtyLbl:setFillColor(0.16, 0.10, 0.04)
 
-    local pillGap = rInnerW * 0.024
+    local pillGap = clamp(rInnerW * 0.022, 3, 8)
     local pillW = (rInnerW - pillGap * 3) / 4
-    local pillH = lay.shk * 0.043
+    local pillH = clamp(bh * (lay.isShort and 0.072 or 0.056), 19, 48)
+    local pillFontSz = clamp(floor(pillH * 0.46), 9.5, 18)
     local pStartX = lay.rightX - rInnerW * 0.5
-    local pRow1Y = qtyY + lay.shk * 0.042
+    local pRow1Y = qtyY + pillH * 0.5 + clamp(bh * 0.022, 6, 18)
     for i, preset in ipairs(QTY_PRESETS) do
         local col = (i - 1) % 4
         local row = floor((i - 1) / 4)
@@ -1496,7 +1779,7 @@ local function buildPcInspector(body, lay)
             tint = active and { 0.745, 0.749, 0.341, 1 } or { 1.0, 0.820, 0.557, 0.96 },
             ink = { 0.11, 0.08, 0.04, 1 },
             label = preset.label,
-            fontSize = max(10.5, floor(lay.shk * 0.0175)),
+            fontSize = pillFontSz,
             onTap = function()
                 ui.qty = preset.value
                 rebuildBody()
@@ -1512,7 +1795,7 @@ local function buildPcInspector(body, lay)
         tint = { 0.94, 0.76, 0.50, 0.96 },
         ink = { 0.11, 0.08, 0.04, 1 },
         label = "-",
-        fontSize = max(12, floor(lay.shk * 0.021)),
+        fontSize = pillFontSz + 1,
         onTap = function()
             ui.qty = max(1, ui.qty - 1)
             rebuildBody()
@@ -1523,15 +1806,15 @@ local function buildPcInspector(body, lay)
         tint = { 0.94, 0.76, 0.50, 0.96 },
         ink = { 0.11, 0.08, 0.04, 1 },
         label = "+",
-        fontSize = max(12, floor(lay.shk * 0.021)),
+        fontSize = pillFontSz + 1,
         onTap = function()
             ui.qty = min(99999999, ui.qty + 1)
             rebuildBody()
         end,
     })
 
-    local spawnBtnY = pmRowY + pillH + lay.shk * 0.036
-    local spawnBtnH = lay.shk * 0.060
+    local spawnBtnH = clamp(bh * (lay.isShort and 0.092 or 0.076), 25, 64)
+    local spawnBtnY = pmRowY + pillH * 0.5 + clamp(bh * 0.020, 5, 16) + spawnBtnH * 0.5
     local canEquipSel = sel and (getEquipKind(sel.obj) ~= nil) or false
     if canEquipSel then
         local isEq = isItemEquipped(sel.obj)
@@ -1544,7 +1827,7 @@ local function buildPcInspector(body, lay)
             tint = isEq and { 0.745, 0.749, 0.341, 1 } or { 1.0, 0.820, 0.557, 1 },
             ink = { 0.11, 0.08, 0.04, 1 },
             label = isEq and "UNEQUIP" or "EQUIP",
-            fontSize = max(11, floor(lay.shk * 0.0195)),
+            fontSize = clamp(floor(spawnBtnH * 0.38), 9.5, 20),
             onTap = function()
                 local okE, msgE = toggleEquipItem(ui.selectedItem and ui.selectedItem.obj)
                 setStatus(msgE, not okE)
@@ -1556,7 +1839,7 @@ local function buildPcInspector(body, lay)
             tint = { 1, 1, 1, 1 },
             ink = { 0.09, 0.11, 0.04, 1 },
             label = "SPAWN x" .. tostring(ui.qty),
-            fontSize = max(11.5, floor(lay.shk * 0.0205)),
+            fontSize = clamp(floor(spawnBtnH * 0.39), 10, 21),
             onTap = function()
                 local ok, msg = spawnItem(ui.selectedItem and ui.selectedItem.obj, ui.qty)
                 setStatus(msg, not ok)
@@ -1572,7 +1855,7 @@ local function buildPcInspector(body, lay)
             tint = { 1, 1, 1, 1 },
             ink = { 0.09, 0.11, 0.04, 1 },
             label = "SPAWN x" .. tostring(ui.qty),
-            fontSize = max(13, floor(lay.shk * 0.0235)),
+            fontSize = clamp(floor(spawnBtnH * 0.42), 10.5, 24),
             onTap = function()
                 local ok, msg = spawnItem(ui.selectedItem and ui.selectedItem.obj, ui.qty)
                 setStatus(msg, not ok)
@@ -1584,45 +1867,52 @@ local function buildPcInspector(body, lay)
         })
     end
 
-    local stY = spawnBtnY + spawnBtnH * 0.5 + lay.shk * 0.022
+    local defaultHint = (lay.isCompact or rInnerW < 235)
+        and "Offline • Wheel: Page • RMB: Exit"
+        or "Offline mode • Wheel: Page • RMB: Close"
+    local stTextStr = ui.statusText ~= "" and ui.statusText or defaultHint
+    local stFontSz = clamp(floor(bh * 0.021), 8.5, 14)
+    local stY = spawnBtnY + spawnBtnH * 0.5 + clamp(bh * 0.022, 7, 18)
     local stTxt = display.newText({
         parent = body,
-        text = ui.statusText ~= "" and ui.statusText or "Offline mode • Wheel: Page • RMB: Close",
+        text = stTextStr,
         x = lay.rightX,
         y = stY,
         width = rInnerW,
         align = "center",
         font = fontMono(),
-        fontSize = max(9.5, floor(lay.shk * 0.015)),
+        fontSize = stFontSz,
     })
     stTxt:setFillColor(ui.statusColor[1], ui.statusColor[2], ui.statusColor[3])
 
     if #ui.recent > 0 then
-        local recY = lay.bodyBottom - lay.shk * 0.025
-        local slotS = min(lay.shk * 0.042, rInnerW / 5)
-        for i, rec in ipairs(ui.recent) do
-            local rx = lay.rightX - rInnerW * 0.5 + (i - 0.5) * (slotS + 6)
-            local rg = display.newGroup()
-            body:insert(rg)
-            rg.x, rg.y = rx, recY
-            local rRank = rec.rank or resolveItemRank(rec.obj)
-            local rbg = newVanillaImage(rg, "image/interface/item_rarity/slot_bg_ragged_r" .. tostring(rRank) .. ".png", 0, 0, slotS, slotS)
-            if not rbg then
-                rbg = newVanillaImage(rg, "image/interface/bg/slot_bg_ragged.png", 0, 0, slotS, slotS)
-            end
-            if not rbg then
-                rbg = display.newRect(rg, 0, 0, slotS, slotS)
-                rbg:setFillColor(0.68, 0.56, 0.40, 0.94)
-            end
-            createSafeItemIcon(rg, rec.obj, slotS * 0.86, rec.name)
-            rg:addEventListener("touch", function(e)
-                if e.phase == "ended" then
-                    ui.selectedItem = rec
-                    rebuildBody()
+        local slotS = clamp(min(bh * 0.052, rInnerW / 5.2), 20, 46)
+        local recY = lay.bodyBottom - slotS * 0.5 - 5
+        if recY - slotS * 0.5 >= stY + stFontSz * 0.65 then
+            for i, rec in ipairs(ui.recent) do
+                local rx = lay.rightX - rInnerW * 0.5 + (i - 0.5) * (slotS + 6)
+                local rg = display.newGroup()
+                body:insert(rg)
+                rg.x, rg.y = rx, recY
+                local rRank = rec.rank or resolveItemRank(rec.obj)
+                local rbg = newVanillaImage(rg, "image/interface/item_rarity/slot_bg_ragged_r" .. tostring(rRank) .. ".png", 0, 0, slotS, slotS)
+                if not rbg then
+                    rbg = newVanillaImage(rg, "image/interface/bg/slot_bg_ragged.png", 0, 0, slotS, slotS)
                 end
-                return true
-            end)
-            rg:addEventListener("tap", function() return true end)
+                if not rbg then
+                    rbg = display.newRect(rg, 0, 0, slotS, slotS)
+                    rbg:setFillColor(0.68, 0.56, 0.40, 0.94)
+                end
+                createSafeItemIcon(rg, rec.obj, slotS * 0.86, rec.name)
+                rg:addEventListener("touch", function(e)
+                    if e.phase == "ended" then
+                        ui.selectedItem = rec
+                        rebuildBody()
+                    end
+                    return true
+                end)
+                rg:addEventListener("tap", function() return true end)
+            end
         end
     end
 end
@@ -1635,9 +1925,7 @@ rebuildBody = function()
         pcall(function() if old.removeSelf then old:removeSelf() end end)
     end
 
-    local sw = (_G.SW and _G.SW > 0 and _G.SW) or display.actualContentWidth or 1920
-    local sh = (_G.SH and _G.SH > 0 and _G.SH) or display.actualContentHeight or 1080
-    local lay = computeLayout(sw, sh, _G.SWK, _G.SHK)
+    local lay = getActivePcLayout()
     local body = display.newGroup()
     ui.rootGroup:insert(body)
     ui.bodyGroup = body
@@ -1665,19 +1953,18 @@ openMenu = function()
     ui.catalog = buildCatalog(ui.showHidden)
     refreshFiltered(false)
 
-    local sw = (_G.SW and _G.SW > 0 and _G.SW) or display.actualContentWidth or 1920
-    local sh = (_G.SH and _G.SH > 0 and _G.SH) or display.actualContentHeight or 1080
-    local lay = computeLayout(sw, sh, _G.SWK, _G.SHK)
+    local lay = getActivePcLayout()
+    local sw, sh = lay.sw, lay.sh
 
     local root = display.newGroup()
     parent:insert(root)
     ui.rootGroup = root
 
-    local netScrim = newVanillaImage(root, "image/texture/bg_net.jpg", lay.cx, lay.cy, sw * 1.4, sh * 1.4)
+    local netScrim = newVanillaImage(root, "image/texture/bg_net.jpg", lay.cx, lay.cy, sw * 1.6, sh * 1.6)
     if netScrim then
         netScrim:setFillColor(0.8, 0.8, 0.8, 0.90)
     else
-        netScrim = display.newRect(root, lay.cx, lay.cy, sw * 2, sh * 2)
+        netScrim = display.newRect(root, lay.cx, lay.cy, sw * 2.2, sh * 2.2)
         netScrim:setFillColor(0, 0, 0, 0.66)
     end
     netScrim:addEventListener("touch", function() return true end)
@@ -1695,18 +1982,20 @@ openMenu = function()
         hdrRibbon:setFillColor(0.22, 0.14, 0.07, 0.92)
     end
 
-    local hdrLeft = lay.left + lay.innerPad * 1.6
+    local hdrLeft = lay.left + lay.innerPad * 1.4
     local starSz = floor(lay.topH * 0.52)
     local starIc = newVanillaImage(root, "image/interface/icon/icon_star.png", hdrLeft + starSz * 0.5, topY, starSz, starSz)
     if starIc then starIc:setFillColor(0.98, 0.88, 0.56, 0.96) end
 
+    local titleStr = lay.isCompact and "SUPPLY [F8]" or "QUARTERMASTER SUPPLY  [F8]"
+    local titleX = hdrLeft + starSz + lay.innerPad * 0.45
     local titleTxt = display.newText({
         parent = root,
-        text = "QUARTERMASTER SUPPLY  [F8]",
-        x = hdrLeft + starSz + lay.innerPad * 0.45,
+        text = titleStr,
+        x = titleX,
         y = topY,
         font = fontTitle(),
-        fontSize = max(14, floor(lay.shk * 0.024)),
+        fontSize = clamp(floor(lay.topH * 0.34), 11, 24),
     })
     pcall(function() titleTxt.anchorX = 0 end)
     titleTxt:setFillColor(1.0, 0.92, 0.74)
@@ -1720,19 +2009,22 @@ openMenu = function()
     })
     local xGlyph = newVanillaImage(closeGrp, "image/interface/buttons/shop_button2.png", 0, 0, closeSize * 0.58, closeSize * 0.58)
     if not xGlyph then
-        local xTxt = display.newText(closeGrp, "X", 0, 0, fontTitle(), max(13, floor(closeSize * 0.46)))
+        local xTxt = display.newText(closeGrp, "X", 0, 0, fontTitle(), max(12, floor(closeSize * 0.46)))
         xTxt:setFillColor(0.98, 0.90, 0.78)
     end
 
-    local hidW = max(110, lay.swk * 0.095)
+    local hidW = lay.isCompact and max(74, lay.panelW * 0.105) or max(110, lay.swk * 0.095)
     local hidX = closeX - closeSize * 0.5 - lay.innerPad * 0.5 - hidW * 0.5
+    local hidLabel = lay.isCompact
+        and (ui.showHidden and "HID: ON" or "HID: OFF")
+        or (ui.showHidden and "Hidden: ON" or "Hidden: OFF")
     makeVanillaButton(root, hidX, topY, hidW, closeSize * 0.94, {
         sprite = "image/interface/buttons/button_gray2_short.png",
         tint = ui.showHidden and { 0.745, 0.749, 0.341, 1 } or { 1.0, 0.820, 0.557, 0.95 },
         ink = { 0.11, 0.08, 0.04, 1 },
         icon = ui.showHidden and "image/interface/icon/icon_eye_show.png" or "image/interface/icon/icon_eye_hide.png",
-        label = ui.showHidden and "Hidden: ON" or "Hidden: OFF",
-        fontSize = max(10, floor(lay.shk * 0.0165)),
+        label = hidLabel,
+        fontSize = clamp(floor(closeSize * 0.34), 9.5, 16),
         onTap = function()
             ui.showHidden = not ui.showHidden
             ui.catalog = buildCatalog(ui.showHidden)
@@ -1741,15 +2033,15 @@ openMenu = function()
         end,
     })
 
-    local clrW = max(72, lay.swk * 0.062)
+    local clrW = lay.isCompact and closeSize or max(72, lay.swk * 0.062)
     local clrX = hidX - hidW * 0.5 - lay.innerPad * 0.42 - clrW * 0.5
     makeVanillaButton(root, clrX, topY, clrW, closeSize * 0.94, {
-        sprite = "image/interface/buttons/button_gray2_short.png",
+        sprite = lay.isCompact and "image/interface/buttons/button_gray2_square.png" or "image/interface/buttons/button_gray2_short.png",
         tint = { 0.96, 0.80, 0.54, 0.96 },
         ink = { 0.11, 0.08, 0.04, 1 },
         icon = "image/interface/icon/icon_clear.png",
-        label = "Clear",
-        fontSize = max(10.5, floor(lay.shk * 0.0165)),
+        label = lay.isCompact and nil or "Clear",
+        fontSize = clamp(floor(closeSize * 0.35), 9.5, 16),
         onTap = function()
             ui.query = ""
             if ui.searchField then pcall(function() ui.searchField.text = "" end) end
@@ -1758,9 +2050,10 @@ openMenu = function()
         end,
     })
 
+    local titleRight = titleX + (tonumber(titleTxt.width) or (lay.panelW * 0.20))
     local searchRight = clrX - clrW * 0.5 - lay.innerPad * 0.45
-    local searchLeft = hdrLeft + starSz + lay.swk * 0.255
-    local searchW = max(140, searchRight - searchLeft)
+    local searchLeft = max(hdrLeft + starSz + lay.panelW * 0.14, titleRight + lay.innerPad * 0.70)
+    local searchW = max(90, searchRight - searchLeft)
     local searchCX = (searchLeft + searchRight) * 0.5
     local searchH = lay.topH * 0.74
     local searchPlate = newVanillaImage(root, "image/interface/bg/currency_bg3.png", searchCX, topY, searchW, searchH)
@@ -1798,21 +2091,18 @@ local function updateHudButton()
     local parent = getOverlayParent()
     if not parent then return end
     if not ui.hudGroup or ui.hudGroup.removeSelf == nil then
-        local swk = (_G.SWK and _G.SWK > 0 and _G.SWK) or 1920
-        local shk = (_G.SHK and _G.SHK > 0 and _G.SHK) or 1080
-        local left = 0
-        if type(display) == "table" and type(display.getSafeAreaInsets) == "function" then
-            local okI, _, l2 = pcall(display.getSafeAreaInsets)
-            if okI and type(l2) == "number" then left = l2 end
-        end
-        local bw, bh = max(112, swk * 0.082), max(32, shk * 0.042)
-        local g = makeVanillaButton(parent, max(left, 10) + bw * 0.5 + shk * 0.01, shk * 0.135, bw, bh, {
+        local ox, oy, _, _, swk, shk, tIn, lIn = getLivePcMetrics()
+        local bw = clamp(swk * 0.088, 96, 176)
+        local bh = clamp(shk * 0.046, 26, 52)
+        local bx = ox + max(lIn, 10) + bw * 0.5 + shk * 0.01
+        local by = oy + max(tIn, 6) + shk * 0.125
+        local g = makeVanillaButton(parent, bx, by, bw, bh, {
             sprite = "image/interface/buttons/button1.png",
             tint = { 1, 1, 1, 1 },
             ink = { 0.15, 0.10, 0.04, 1 },
             icon = "image/interface/icon/icon_plus.png",
             label = "[F8] SUPPLY",
-            fontSize = max(10.5, floor(shk * 0.0155)),
+            fontSize = clamp(floor(bh * 0.36), 9.5, 17),
             onTap = toggleMenu,
         })
         ui.hudGroup = g
@@ -1846,16 +2136,33 @@ _G.__dayr_spawner_pc_api = {
     end,
     selectItemById = function(itemId)
         if type(ui.filtered) == "table" then
+            local pageSize = getCurrentPageSize()
             for idx, entry in ipairs(ui.filtered) do
                 if entry.id == itemId then
                     ui.selectedItem = entry
-                    ui.page = floor((idx - 1) / 20) + 1
+                    ui.page = floor((idx - 1) / pageSize) + 1
                     rebuildBody()
                     return true
                 end
             end
         end
         return false
+    end,
+    setSimulatedViewport = function(w, h, notch)
+        if type(w) == "number" and type(h) == "number" and w > 0 and h > 0 then
+            simViewport = { w = w, h = h, notch = tonumber(notch) or 0 }
+        else
+            simViewport = nil
+        end
+        if ui.hudGroup then
+            local oldHud = ui.hudGroup
+            ui.hudGroup = nil
+            pcall(function() if oldHud.removeSelf then oldHud:removeSelf() end end)
+        end
+        updateHudButton()
+        if ui.isOpen then
+            openMenu()
+        end
     end,
     getUiState = function() return ui end,
 }
@@ -1909,7 +2216,15 @@ local function installMouseGate()
     local function onSpawnerMouse(event)
         if not ui.isOpen or type(event) ~= "table" then return false end
         if event.type == "scroll" and type(event.scrollY) == "number" and event.scrollY ~= 0 then
-            local _, _, totalPages = paginate(ui.filtered, ui.page, 20)
+            local sb = ui.sidebarBounds
+            if sb and ui.catScrollMax and ui.catScrollMax > 0 and type(ui.applyCatScroll) == "function"
+                and type(event.x) == "number" and type(event.y) == "number"
+                and event.x >= sb.x1 and event.x <= sb.x2 and event.y >= sb.y1 and event.y <= sb.y2 then
+                local step = (event.scrollY > 0) and 38 or -38
+                ui.applyCatScroll((ui.catScrollY or 0) + step)
+                return true
+            end
+            local _, _, totalPages = paginate(ui.filtered, ui.page, getCurrentPageSize())
             if event.scrollY > 0 and ui.page < totalPages then
                 ui.page = ui.page + 1
                 rebuildBody()
@@ -1986,7 +2301,7 @@ local function installExtraKeys()
             return true
         end
         if ui.searchFocused then return false end
-        local _, _, totalPages = paginate(ui.filtered, ui.page, 20)
+        local _, _, totalPages = paginate(ui.filtered, ui.page, getCurrentPageSize())
         if k == "pagedown" and ui.page < totalPages then
             ui.page = ui.page + 1
             rebuildBody()
@@ -2000,9 +2315,28 @@ local function installExtraKeys()
     end)
 end
 
+local function installResizeListener()
+    if type(Runtime) ~= "table" or type(Runtime.addEventListener) ~= "function" or Runtime.__dayrSpawnerPcResize then
+        return
+    end
+    Runtime.__dayrSpawnerPcResize = true
+    Runtime:addEventListener("resize", function()
+        if ui.hudGroup then
+            local oldHud = ui.hudGroup
+            ui.hudGroup = nil
+            pcall(function() if oldHud.removeSelf then oldHud:removeSelf() end end)
+        end
+        updateHudButton()
+        if ui.isOpen then
+            openMenu()
+        end
+    end)
+end
+
 ModAPI.onGameBoot(function()
     installMouseGate()
     installExtraKeys()
+    installResizeListener()
     updateHudButton()
     if type(timer) == "table" and type(timer.performWithDelay) == "function" then
         timer.performWithDelay(500, updateHudButton, 0)

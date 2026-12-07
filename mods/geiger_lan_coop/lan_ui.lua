@@ -373,20 +373,28 @@ local function computeViewport(view)
     local safeH = ah - topIn - botIn
 
     if view.simW and view.simH then
-        safeW = view.simW
-        safeH = view.simH
-        safeX = ox + (aw - safeW) * 0.5
-        safeY = oy + (ah - safeH) * 0.5
+        local notch = max(0, tonumber(view.simNotch) or 0)
+        local sw = min(aw, max(320, view.simW))
+        local sh = min(ah, max(220, view.simH))
+        aw, ah = sw, sh
+        safeW = max(280, sw - notch * 2)
+        safeH = sh
+        safeX = ox + ( ( (type(display) == "table" and tonumber(display.actualContentWidth)) or sw ) - sw ) * 0.5 + notch
+        safeY = oy + ( ( (type(display) == "table" and tonumber(display.actualContentHeight)) or sh ) - sh ) * 0.5
     end
 
-    local U = clamp(min(safeW, safeH) / 720.0, 0.56, 1.32)
+    local isShort = (safeH < 460)
+    local U = clamp(min(safeW, safeH) / 720.0, 0.48, 1.32)
     local isMobile = (safeH < 540) or ((safeW / max(1, safeH)) > 1.92)
+    local isCompact = isMobile or (safeW < 820) or ((safeW / max(1, safeH)) < 1.38)
     return {
         ox = ox, oy = oy, aw = aw, ah = ah,
         safeX = safeX, safeY = safeY, safeW = safeW, safeH = safeH,
         cx = safeX + safeW * 0.5,
         cy = safeY + safeH * 0.5,
         U = U,
+        isShort = isShort,
+        isCompact = isCompact,
         isMobile = isMobile,
     }
 end
@@ -423,6 +431,9 @@ local function drawOfflineView(view, bodyGrp, bodyW, bodyH, U, promptInput)
     local modCount = tonumber(localMan.gameplayModCount) or #(localMan.entries or {})
     local shortSig = supper(ssub(tostring(localMan.hash or ""), 1, 8))
 
+    local hasSoloBackup = Core.hasClientSoloBackup(view.ModAPI)
+    local descTop = -cardH * 0.5 + 40 * U
+    local descBot = hasSoloBackup and (cardH * 0.5 - 104 * U) or (cardH * 0.5 - 64 * U)
     local hostDesc = display.newText({
         parent = bodyGrp,
         text = tr(
@@ -432,11 +443,11 @@ local function drawOfflineView(view, bodyGrp, bodyW, bodyH, U, promptInput)
                 modCount, shortSig)
         ),
         x = leftX,
-        y = -18 * U,
-        width = cardW - 28 * U,
+        y = (descTop + descBot) * 0.5,
+        width = cardW - 26 * U,
         align = "left",
         font = fontBody(),
-        fontSize = max(10, floor(13 * U)),
+        fontSize = max(8.5, floor(12.5 * U)),
     })
     hostDesc:setFillColor(0.20, 0.13, 0.06)
 
@@ -1103,8 +1114,8 @@ local function drawInputModal(view, root, vp)
     local modal = view.inputModal
     if not modal then return end
     local U = vp.U
-    local mw = min(vp.safeW - 28 * U, floor(520 * U))
-    local mh = min(vp.safeH - 20 * U, floor(320 * U))
+    local mw = min(vp.safeW - 20 * U, max(320, floor(520 * U)))
+    local mh = min(vp.safeH - 12, max(210, floor(320 * U)))
 
     local dim = display.newRect(root, vp.cx, vp.cy, vp.aw + 40, vp.ah + 40)
     dim:setFillColor(0, 0, 0, 0.65)
@@ -1270,6 +1281,7 @@ function UI.create(ModAPI, Core, ctrl, Bridge)
         hudGroup = nil,
         simW = nil,
         simH = nil,
+        simNotch = 0,
     }
 
     function view.destroyNativeField()
@@ -1321,11 +1333,11 @@ function UI.create(ModAPI, Core, ctrl, Bridge)
             return true
         end)
 
-        -- Compact centered popup sizing (wider ratio only on cramped 20:9 mobile viewports)
-        local winW = vp.isMobile and floor(vp.safeW * 0.90) or clamp(floor(vp.safeW * 0.64), floor(680 * U), floor(960 * U))
-        local winH = vp.isMobile and floor(vp.safeH * 0.88) or clamp(floor(vp.safeH * 0.64), floor(420 * U), floor(580 * U))
-        winW = min(winW, vp.safeW - 16)
-        winH = min(winH, vp.safeH - 16)
+        -- Compact centered popup sizing (wider ratio on 20:9 mobile & 4:3 compact tablets so header/cards never cramp)
+        local winW = vp.isCompact and floor(vp.safeW * 0.92) or clamp(floor(vp.safeW * 0.68), floor(680 * U), floor(960 * U))
+        local winH = vp.isCompact and floor(vp.safeH * 0.90) or clamp(floor(vp.safeH * 0.68), floor(420 * U), floor(580 * U))
+        winW = min(winW, vp.safeW - 14)
+        winH = min(winH, vp.safeH - 14)
 
         local winGrp = display.newGroup()
         root:insert(winGrp)
@@ -1333,25 +1345,38 @@ function UI.create(ModAPI, Core, ctrl, Bridge)
 
         buildLeatherSheet(winGrp, 0, 0, winW, winH, U, { 0.98, 0.90, 0.79, 1 }, true)
 
-        -- Top Title Bar
-        local hdrH = floor(44 * U)
-        local hdrY = -winH * 0.5 + hdrH * 0.5 + 8 * U
+        -- Top Title Bar (collision-proof dynamic title width left of NAME / SETTINGS / X buttons)
+        local hdrH = max(28, floor(44 * U))
+        local hdrY = -winH * 0.5 + hdrH * 0.5 + 7 * U
+        local topBtnH = max(24, floor(32 * U))
+        local closeW = max(26, floor(34 * U))
+        local closeX = winW * 0.5 - 14 * U - closeW * 0.5
+        local setW = max(72, floor(94 * U))
+        local setX = closeX - closeW * 0.5 - 6 * U - setW * 0.5
+        local nameW = max(116, floor(166 * U))
+        local nameX = setX - setW * 0.5 - 6 * U - nameW * 0.5
+
+        local titleLeft = -winW * 0.5 + 18 * U
+        local titleMaxW = max(110, (nameX - nameW * 0.5 - 10 * U) - titleLeft)
         local titleTxt = display.newText({
             parent = winGrp,
-            text = tr("PLAY WITH FRIENDS (LAN)", "CHƠI CÙNG BẠN BÈ (LAN)"),
-            x = -winW * 0.5 + 190 * U,
+            text = (titleMaxW < 185)
+                and tr("LAN CO-OP", "CHƠI LAN")
+                or tr("PLAY WITH FRIENDS (LAN)", "CHƠI CÙNG BẠN BÈ (LAN)"),
+            x = titleLeft,
             y = hdrY,
-            width = 340 * U,
+            width = titleMaxW,
             align = "left",
             font = fontTitle(),
-            fontSize = max(13, floor(19 * U)),
+            fontSize = clamp(floor(18.5 * U), 11, 20),
         })
+        pcall(function() titleTxt.anchorX = 0 end)
         titleTxt:setFillColor(0.15, 0.09, 0.04)
 
-        makeButton(winGrp, winW * 0.5 - 246 * U, hdrY, floor(174 * U), floor(32 * U), {
+        makeButton(winGrp, nameX, hdrY, nameW, topBtnH, {
             tint = { 0.94, 0.85, 0.66, 1 },
-            label = tr("NAME: ", "TÊN: ") .. ssub(ctrl.playerName, 1, 13),
-            fontSize = max(10, floor(12 * U)),
+            label = tr("NAME: ", "TÊN: ") .. ssub(ctrl.playerName, 1, 12),
+            fontSize = max(9, floor(11.5 * U)),
             onTap = function()
                 view.promptInput(
                     tr("YOUR SURVIVOR NAME", "TÊN NHÂN VẬT CỦA BẠN"),
@@ -1366,20 +1391,20 @@ function UI.create(ModAPI, Core, ctrl, Bridge)
         })
 
         local inSettings = (view.activeTab == "settings" or view.activeTab == "vault")
-        makeButton(winGrp, winW * 0.5 - 102 * U, hdrY, floor(96 * U), floor(32 * U), {
+        makeButton(winGrp, setX, hdrY, setW, topBtnH, {
             tint = inSettings and { 0.66, 0.86, 0.48, 1 } or { 0.88, 0.79, 0.62, 1 },
             label = tr("SETTINGS", "CÀI ĐẶT"),
-            fontSize = max(10, floor(12 * U)),
+            fontSize = max(9, floor(11.5 * U)),
             onTap = function()
                 view.activeTab = inSettings and "room" or "settings"
                 view.render()
             end,
         })
 
-        makeButton(winGrp, winW * 0.5 - 30 * U, hdrY, floor(34 * U), floor(32 * U), {
+        makeButton(winGrp, closeX, hdrY, closeW, topBtnH, {
             tint = { 0.90, 0.54, 0.46, 1 },
             label = "X",
-            fontSize = max(11, floor(14 * U)),
+            fontSize = max(10, floor(14 * U)),
             onTap = function()
                 UI.closeWindow(view)
             end,
@@ -1489,11 +1514,14 @@ function UI.openMapPlayerCard(view, playerEntry)
     UI.openWindow(view, "room")
 end
 
-function UI.setSimulatedViewport(view, w, h)
+function UI.setSimulatedViewport(view, w, h, notch)
     view.simW = tonumber(w)
     view.simH = tonumber(h)
+    view.simNotch = tonumber(notch) or 0
     if view.isOpen then
         view.render()
+    else
+        UI.updateHudAndMapOverlay(view)
     end
 end
 

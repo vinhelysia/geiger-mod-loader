@@ -15,7 +15,7 @@ local max = math.max
 local min = math.min
 
 local MOD_ID = "realistic_calibers_hardcore"
-local MOD_VERSION = "1.0.0"
+local MOD_VERSION = "1.0.1"
 
 -- =============================================================================
 -- 1. REAL-WORLD & EFT-VERIFIED TIERED AMMUNITION DEFINITIONS (44 New Cartridges)
@@ -1960,6 +1960,7 @@ do
     HC.cycleHeroBattleAmmo = cycleHeroBattleAmmo
 
     local hudParentRef = nil
+    local hudLastSig = nil
 
     local function refreshBattleHud()
         if type(display) ~= "table" or type(display.newGroup) ~= "function" then return end
@@ -1971,6 +1972,7 @@ do
         if not parentGrp or parentGrp.removeSelf == nil then
             destroyHud()
             hudParentRef = nil
+            hudLastSig = nil
             return
         end
 
@@ -1987,21 +1989,55 @@ do
             return
         end
 
-        local sw = tonumber(display.contentWidth) or tonumber(display.actualContentWidth) or 1920
-        local sh = tonumber(display.contentHeight) or tonumber(display.actualContentHeight) or 1080
-        local U = max(0.60, min(1.20, sh / 1080.0))
+        local ox = tonumber(display.screenOriginX) or 0
+        local oy = tonumber(display.screenOriginY) or 0
+        local sw = tonumber(display.actualContentWidth) or tonumber(_G.SW) or tonumber(display.contentWidth) or 1280
+        local sh = tonumber(display.actualContentHeight) or tonumber(_G.SH) or tonumber(display.contentHeight) or 720
+        local topIn, leftIn, botIn, rightIn = 0, 0, 0, 0
+        if type(display.getSafeAreaInsets) == "function" then
+            local okI, tI, lI, bI, rI = pcall(display.getSafeAreaInsets)
+            if okI then
+                topIn = (type(tI) == "number" and tI > 0) and tI or 0
+                leftIn = (type(lI) == "number" and lI > 0) and lI or 0
+                botIn = (type(bI) == "number" and bI > 0) and bI or 0
+                rightIn = (type(rI) == "number" and rI > 0) and rI or 0
+            end
+        end
+        local safeW = max(300, sw - leftIn - rightIn)
+        local safeH = max(220, sh - topIn - botIn)
+        local U = max(0.48, min(1.20, min(safeW, safeH) / 900.0))
 
-        if not hudGroup or hudGroup.removeSelf == nil or hudParentRef ~= parentGrp then
+        local bipodOff = 0
+        local bUi = m and m.interface and m.interface.obj and m.interface.obj["battle_ui"]
+        local bHud = type(bUi) == "table" and bUi._bipod50Hud or nil
+        if type(bHud) == "table" and bHud.group and bHud.group.isVisible == true then
+            bipodOff = (tonumber(bHud.btnH) or floor(min(safeW, safeH) * 0.084)) + 8
+        end
+
+        local bwPx = max(168, min(floor(safeW * 0.44), floor(380 * U)))
+        local bhPx = max(26, floor(42 * U))
+        local screenCx = ox + leftIn + safeW * 0.5
+        local screenCy = oy + sh - botIn - floor(bhPx * 0.62) - 6 - bipodOff
+        local cx, cy = screenCx, screenCy
+        if type(parentGrp.contentToLocal) == "function" then
+            local okLoc, lx, ly = pcall(parentGrp.contentToLocal, parentGrp, screenCx, screenCy)
+            if okLoc and type(lx) == "number" and type(ly) == "number" then
+                cx, cy = lx, ly
+            end
+        end
+        local curSig = string.format("%d:%d:%d:%d", floor(sw), floor(sh), floor(botIn), floor(bipodOff))
+
+        if not hudGroup or hudGroup.removeSelf == nil or hudParentRef ~= parentGrp or hudLastSig ~= curSig then
             destroyHud()
             hudParentRef = parentGrp
+            hudLastSig = curSig
             hudGroup = display.newGroup()
             parentGrp:insert(hudGroup)
-            local bwPx = floor(390 * U)
-            local bhPx = floor(42 * U)
-            local cx = sw * 0.5
-            local cy = sh - floor(30 * U)
 
-            local okImg, plate = pcall(display.newImageRect, hudGroup, "image/interface/buttons/button_gray2.png", bwPx, bhPx)
+            local okImg, plate = pcall(display.newImageRect, hudGroup, "image/interface/buttons/button_gray2.png", system and system.ResourceDirectory, bwPx, bhPx)
+            if not (okImg and plate) then
+                okImg, plate = pcall(display.newImageRect, hudGroup, "image/interface/buttons/button_gray2.png", bwPx, bhPx)
+            end
             if okImg and plate then
                 plate.x, plate.y = cx, cy
                 pcall(function() plate:setFillColor(1.0, 0.85, 0.58, 0.98) end)
@@ -2012,7 +2048,8 @@ do
 
             local fontUse = isVietnameseActive() and "freemono_bold.ttf" or "russo_one.ttf"
             local okTxt, lbl = pcall(display.newText, {
-                parent = hudGroup, text = "", x = cx, y = cy - 1, font = fontUse, fontSize = floor(15 * U),
+                parent = hudGroup, text = "", x = cx, y = cy - 1, width = bwPx - 14, align = "center",
+                font = fontUse, fontSize = max(9, floor(14.5 * U)),
             })
             if okTxt and lbl then
                 pcall(function() lbl:setFillColor(0.12, 0.08, 0.04, 1.0) end)
@@ -2048,6 +2085,12 @@ do
                     end
                 end
                 return false
+            end)
+            Runtime:addEventListener("resize", function()
+                destroyHud()
+                hudParentRef = nil
+                hudLastSig = nil
+                pcall(refreshBattleHud)
             end)
         end
         local b = _G.main and _G.main.battle
@@ -2321,6 +2364,7 @@ _G.RealisticCalibersHardcore = {
     isAmmoHidden = function(ammoId) return HC.hiddenAmmoIds[ammoId] == true end,
     switchWeaponAmmo = function(wId, ammoId, preferOwned) return switchWeaponAmmo(wId, ammoId, preferOwned) end,
     cycleBattleAmmo = function() return HC.cycleHeroBattleAmmo and HC.cycleHeroBattleAmmo() or false end,
+    refreshBattleHud = function() return HC.refreshBattleHud and HC.refreshBattleHud() end,
     computeGostSplit = HC.computeGostSplit,
     refresh = function(reason) return reconcileHardcoreVisibility(reason or "manual") end,
     stats = HC.stats,

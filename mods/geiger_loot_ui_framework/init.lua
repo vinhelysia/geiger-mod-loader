@@ -1,5 +1,5 @@
 local ModAPI = ...
-local ID, VERSION = "geiger_loot_ui_framework", "1.3.0"
+local ID, VERSION = "geiger_loot_ui_framework", "1.3.1"
 if not ModAPI or not ModAPI.provide then
     if ModAPI and ModAPI.log then ModAPI.log(ID .. ": requires ModLoader 3.2+") end
     return
@@ -408,7 +408,15 @@ end
 
 local function applyLootScroll(screen)
     local underline, divider = screen.titleUnderline, screen.lineBottom
-    local shk = _G.SHK or 1000
+    local liveShk = nil
+    if type(display) == "table" then
+        local aw = tonumber(display.actualContentWidth)
+        local ah = tonumber(display.actualContentHeight)
+        if aw and ah and aw > 0 and ah > 0 then
+            liveShk = min(aw, ah)
+        end
+    end
+    local shk = liveShk or _G.SHK or 1000
     local panelW = (divider and divider.width) or (screen.bg and screen.bg.width) or shk * 0.65
     if isPeekOpen(screen) and underline then
         deactivateSurface(screen._dayrLootScroll)
@@ -491,6 +499,11 @@ local function installWheelGate(runtime)
             return remove(self, name, listener, ...)
         end
         add(runtime, "mouse", onMouse)
+        add(runtime, "resize", function()
+            if activeSurface and activeSurface.active and activeSurface.screen then
+                safeLayout(applyLootScroll, activeSurface.screen)
+            end
+        end)
         runtime.__dayrLootWheelGate = true
     end)
     if not ok then

@@ -957,7 +957,7 @@ local function installShared50CalBipodSystem(api, weaponIds)
     local sys = _G.__dayr50CalBipod
     if type(sys) ~= "table" then
         sys = {
-            version = 2,
+            version = 3,
             weapons = {},
             offhandMissPenalty = 0.35,
             hooksInstalled = false,
@@ -968,11 +968,11 @@ local function installShared50CalBipodSystem(api, weaponIds)
     for _, wId in ipairs(weaponIds) do
         sys.weapons[wId] = true
     end
-    if sys.hooksInstalled and (tonumber(sys.version) or 0) >= 2 then
+    if sys.hooksInstalled and (tonumber(sys.version) or 0) >= 3 then
         return sys
     end
     sys.hooksInstalled = true
-    sys.version = 2
+    sys.version = 3
 
     local function isRuLang()
         if type(_G.main) == "table" and type(_G.main.language) == "table" then
@@ -1074,22 +1074,27 @@ local function installShared50CalBipodSystem(api, weaponIds)
         end
         pcall(function() uiObj:insert(grp) end)
 
-        local sw = tonumber(_G.SW) or tonumber(display.contentWidth) or 1280
-        local sh = tonumber(_G.SH) or tonumber(display.contentHeight) or 720
-        local shk = tonumber(_G.SHK) or math.min(sw, sh)
-        local safeBottom = 0
+        local aw = tonumber(display.actualContentWidth) or tonumber(_G.SW) or tonumber(display.contentWidth) or 1280
+        local ah = tonumber(display.actualContentHeight) or tonumber(_G.SH) or tonumber(display.contentHeight) or 720
+        local topIn, leftIn, safeBottom, rightIn = 0, 0, 0, 0
         if type(display.getSafeAreaInsets) == "function" then
-            local okS, _, _, bInset = pcall(display.getSafeAreaInsets)
-            if okS and type(bInset) == "number" and bInset > 0 then
-                safeBottom = bInset
+            local okS, tI, lI, bInset, rI = pcall(display.getSafeAreaInsets)
+            if okS then
+                topIn = (type(tI) == "number" and tI > 0) and tI or 0
+                leftIn = (type(lI) == "number" and lI > 0) and lI or 0
+                safeBottom = (type(bInset) == "number" and bInset > 0) and bInset or 0
+                rightIn = (type(rI) == "number" and rI > 0) and rI or 0
             end
         end
+        local safeW = math.max(300, aw - leftIn - rightIn)
+        local safeH = math.max(220, ah - topIn - safeBottom)
+        local shk = math.min(safeW, safeH)
 
-        -- Match vanilla battle_ui bt_skip ("End Turn") button1 / button1_green (4:1 weathered brass-iron plate)
-        local btnH = math.max(48, math.floor(shk * 0.084))
-        local btnW = math.max(196, math.min(math.floor(btnH * 4.05), math.floor(sw * 0.32)))
-        grp.x = 0
-        grp.y = sh * 0.5 - btnH * 0.60 - safeBottom
+        -- Match vanilla battle_ui bt_skip ("End Turn") button1 / button1_green, scaling cleanly down to 360p mobile
+        local btnH = math.max(34, math.min(62, math.floor(shk * 0.084)))
+        local btnW = math.max(144, math.min(math.floor(btnH * 4.05), math.floor(safeW * 0.31)))
+        grp.x = (leftIn - rightIn) * 0.5
+        grp.y = ah * 0.5 - btnH * 0.60 - safeBottom - 4
 
         local shadowPlate = newVanillaSprite(grp, "image/battle/bg_chance.png", 0, 2, btnW + 14, btnH + 12)
         if shadowPlate then shadowPlate.alpha = 0.62 end
@@ -1118,8 +1123,8 @@ local function installShared50CalBipodSystem(api, weaponIds)
         local textRight = btnW * 0.5 - btnH * 0.22
         local textW     = math.max(80, textRight - textLeft)
         local textX     = (textLeft + textRight) * 0.5
-        local titleSz   = math.max(11, math.floor(btnH * 0.275))
-        local subSz     = math.max(9, math.floor(btnH * 0.195))
+        local titleSz   = math.max(9.5, math.floor(btnH * 0.275))
+        local subSz     = math.max(8, math.floor(btnH * 0.195))
 
         local titleTxt = display.newText({
             parent = grp,
@@ -1172,7 +1177,10 @@ local function installShared50CalBipodSystem(api, weaponIds)
         end
 
         local hud = {
-            version = 2,
+            version = 3,
+            sw = aw,
+            sh = ah,
+            btnH = btnH,
             group = grp,
             plateGrey = plateGrey,
             plateTan = plateTan,
@@ -1203,8 +1211,10 @@ local function installShared50CalBipodSystem(api, weaponIds)
         local isPlayerUnit = type(unit) == "table" and (unit.isControlPlayer == true or unit.isHero == true)
         local shouldShow = isPlayerUnit and (bipodWpn ~= nil or (type(unit) == "table" and unit._bipod50Deployed == true))
 
+        local curAw = (type(display) == "table" and tonumber(display.actualContentWidth)) or tonumber(_G.SW) or 1280
+        local curAh = (type(display) == "table" and tonumber(display.actualContentHeight)) or tonumber(_G.SH) or 720
         local hud = targetUi._bipod50Hud
-        if type(hud) == "table" and (tonumber(hud.version) or 0) < 2 then
+        if type(hud) == "table" and ((tonumber(hud.version) or 0) < 3 or hud.sw ~= curAw or hud.sh ~= curAh) then
             pcall(function() if hud.group and hud.group.removeSelf then hud.group:removeSelf() end end)
             targetUi._bipod50Hud = nil
             hud = nil
@@ -1355,6 +1365,14 @@ local function installShared50CalBipodSystem(api, weaponIds)
 
     sys.refreshHud = refreshBipodHud
     sys.toggleBipod = toggleBipodForActiveUnit
+    if not _G.__bipod50ResizeHooked and type(Runtime) == "table" and type(Runtime.addEventListener) == "function" then
+        _G.__bipod50ResizeHooked = true
+        Runtime:addEventListener("resize", function()
+            if _G.__bipod50Sys and type(_G.__bipod50Sys.refreshHud) == "function" then
+                pcall(_G.__bipod50Sys.refreshHud, nil)
+            end
+        end)
+    end
     sys.resolveWeaponId = resolveBipodWeaponId
 
     api.onModule("lib.battle.method.unit_method", function(unitMethod)

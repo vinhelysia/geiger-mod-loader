@@ -162,6 +162,13 @@ if type(Runtime) == "table" and type(Runtime.addEventListener) == "function" the
         return UI.handleKeyEvent(view, ev)
     end)
 
+    Runtime:addEventListener("resize", function()
+        if view.isOpen then
+            pcall(view.render)
+        end
+        pcall(UI.updateHudAndMapOverlay, view)
+    end)
+
     Runtime:addEventListener("system", function(ev)
         local t = ev and ev.type
         if t == "applicationExit" then
@@ -174,7 +181,7 @@ if type(Runtime) == "table" and type(Runtime.addEventListener) == "function" the
 end
 
 local api = {
-    version = "2.1.0",
+    version = "2.1.1",
     Core = Core,
     Bridge = bridge,
     UI = UI,
@@ -198,7 +205,7 @@ local api = {
         view.activeTab = tabId
         if view.isOpen then UI.openWindow(view, tabId) end
     end,
-    setSimulatedViewport = function(w, h) UI.setSimulatedViewport(view, w, h) end,
+    setSimulatedViewport = function(w, h, notch) UI.setSimulatedViewport(view, w, h, notch) end,
     startHost = function(port) return ctrl.startHost(port) end,
     stopAll = function(msg) return ctrl.stopAll(msg, false) end,
     connectToHost = function(ep) return ctrl.connectToHost(ep) end,
@@ -220,7 +227,7 @@ local api = {
             end
         end
         return {
-            version = "2.1.0",
+            version = "2.1.1",
             mode = ctrl.mode,
             playerId = ctrl.playerId,
             playerName = ctrl.playerName,
@@ -243,10 +250,10 @@ local api = {
 
 _G.GeigerLanCoop = api
 if ModAPI and type(ModAPI.provide) == "function" then
-    ModAPI.provide("geiger_lan_coop", "2.1.0", api)
+    ModAPI.provide("geiger_lan_coop", "2.1.1", api)
 end
 if ModAPI and type(ModAPI.log) == "function" then
-    ModAPI.log("[geiger_lan_coop] initialized v2.1.0 (TCP " .. tostring(ctrl.tcpPort) .. ")")
+    ModAPI.log("[geiger_lan_coop] initialized v2.1.1 (TCP " .. tostring(ctrl.tcpPort) .. ")")
 end
 
 return api

@@ -9,7 +9,7 @@ end
 local unpack = table.unpack or unpack
 
 local MOD_ID = "vietnamese_translation"
-local MOD_VERSION = "2.1.0"
+local MOD_VERSION = "2.1.1"
 local VI_FONT_FILE = "freemono_bold.ttf"
 local VI_FONT_NAME = "freemono_bold"
 local CACHE_FILE = "dayr_vi_dict_v2.cache"

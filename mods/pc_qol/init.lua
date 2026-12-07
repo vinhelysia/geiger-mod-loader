@@ -274,26 +274,67 @@ local function closeHelpOverlay()
     return false
 end
 
-local function toggleHelpOverlay()
-    if closeHelpOverlay() then
-        return
+local helpScrollState = { offset = 0, maxScroll = 0, setScroll = nil }
+local qolSimViewport = nil
+
+if type(Runtime) == "table" and type(Runtime.addEventListener) == "function" and not _G.__pcQolHelpListeners then
+    _G.__pcQolHelpListeners = true
+    Runtime:addEventListener("resize", function()
+        if helpOverlayGroup and _G.__pcQolRenderHelp then
+            pcall(_G.__pcQolRenderHelp)
+        end
+    end)
+end
+
+local function renderHelpOverlay()
+    if helpOverlayGroup then
+        pcall(function() helpOverlayGroup:removeSelf() end)
+        helpOverlayGroup = nil
     end
+    helpScrollState.setScroll = nil
+    helpScrollState.maxScroll = 0
     if type(display) ~= "table" or type(display.newGroup) ~= "function" then
         return
     end
 
-    local cx = tonumber(display.contentCenterX) or 640
-    local cy = tonumber(display.contentCenterY) or 360
+    local ox = tonumber(display.screenOriginX) or 0
+    local oy = tonumber(display.screenOriginY) or 0
     local cw = tonumber(display.actualContentWidth) or tonumber(display.contentWidth) or 1280
     local ch = tonumber(display.actualContentHeight) or tonumber(display.contentHeight) or 720
-    local U = math.max(0.55, math.min(1.25, math.min(cw, ch) / 1080.0))
-    local cardW = math.min(840, math.max(540, cw * 0.72))
-    local cardH = math.min(680, math.max(470, ch * 0.84))
+    local topIn, leftIn, botIn, rightIn = 0, 0, 0, 0
+    if type(display.getSafeAreaInsets) == "function" then
+        local okI, tI, lI, bI, rI = pcall(display.getSafeAreaInsets)
+        if okI then
+            topIn = (type(tI) == "number" and tI > 0) and tI or 0
+            leftIn = (type(lI) == "number" and lI > 0) and lI or 0
+            botIn = (type(bI) == "number" and bI > 0) and bI or 0
+            rightIn = (type(rI) == "number" and rI > 0) and rI or 0
+        end
+    end
+    if type(qolSimViewport) == "table" then
+        local n = tonumber(qolSimViewport.notch) or 0
+        local sw = math.max(320, tonumber(qolSimViewport.sw) or cw)
+        local sh = math.max(220, tonumber(qolSimViewport.sh) or ch)
+        ox, oy = 0, 0
+        cw, ch = sw, sh
+        leftIn, rightIn, topIn, botIn = n, n, 0, 0
+    end
+
+    local safeLeft = ox + leftIn
+    local safeTop = oy + topIn
+    local safeW = math.max(300, cw - leftIn - rightIn)
+    local safeH = math.max(220, ch - topIn - botIn)
+    local cx = safeLeft + safeW * 0.5
+    local cy = safeTop + safeH * 0.5
+    local isShort = (safeH < 460)
+    local U = math.max(0.48, math.min(1.25, math.min(safeW, safeH) / 1080.0))
+    local cardW = math.min(safeW - 16, math.min(860, math.max(300, math.floor(safeW * (isShort and 0.92 or 0.74)))))
+    local cardH = math.min(safeH - 16, math.min(680, math.max(204, math.floor(safeH * (isShort and 0.92 or 0.86)))))
 
     local group = display.newGroup()
     helpOverlayGroup = group
 
-    local backdrop = newQolVanillaImage(group, "image/texture/bg_net.jpg", cx, cy, cw * 1.5, ch * 1.5)
+    local backdrop = newQolVanillaImage(group, "image/texture/bg_net.jpg", cx, cy, cw * 1.6, ch * 1.6)
     if backdrop then
         backdrop:setFillColor(0.8, 0.8, 0.8, 0.90)
     else
@@ -322,7 +363,7 @@ local function toggleHelpOverlay()
         panel:addEventListener("touch", function() return true end)
     end
 
-    local edgeT = math.max(8, math.min(14, 12 * U))
+    local edgeT = math.max(7, math.min(14, 12 * U))
     local topE = newQolVanillaImage(group, "image/texture/edge_leather.png", cx, cy - cardH * 0.5 + edgeT * 0.5, cardW, edgeT)
     if topE then topE.yScale = -1 end
     newQolVanillaImage(group, "image/texture/edge_leather.png", cx, cy + cardH * 0.5 - edgeT * 0.5, cardW, edgeT)
@@ -331,7 +372,7 @@ local function toggleHelpOverlay()
     local rightE = newQolVanillaImage(group, "image/texture/edge_leather.png", cx + cardW * 0.5 - edgeT * 0.5, cy, cardH, edgeT)
     if rightE then rightE.rotation = -90 end
 
-    local cSz = math.max(24, math.min(44, 38 * U))
+    local cSz = math.max(20, math.min(44, 38 * U))
     local corners = { { -1, -1, 0 }, { 1, -1, 90 }, { 1, 1, 180 }, { -1, 1, -90 } }
     for _, c in ipairs(corners) do
         local ci = newQolVanillaImage(group, "image/interface/leather_corner.png",
@@ -343,9 +384,9 @@ local function toggleHelpOverlay()
     local monoFont  = loadQolFont("freemono_bold.ttf", true)
     local bodyFont  = loadQolFont("freemono.ttf", false)
 
-    local hdrH = math.max(40, cardH * 0.088)
-    local titleY = cy - cardH * 0.5 + edgeT + hdrH * 0.5 + 6
-    local hdrW = cardW - edgeT * 2 - 20
+    local hdrH = isShort and 30 or math.max(36, math.floor(cardH * 0.088))
+    local titleY = cy - cardH * 0.5 + edgeT + hdrH * 0.5 + 4
+    local hdrW = cardW - edgeT * 2 - 16
     local hdrBg = newQolVanillaImage(group, "image/interface/bg/name_bg.png", cx, titleY, hdrW, hdrH)
     if hdrBg then hdrBg:setFillColor(0.22, 0.14, 0.07, 0.92) end
 
@@ -353,22 +394,28 @@ local function toggleHelpOverlay()
     local helpIc = newQolVanillaImage(group, "image/interface/icon/icon_help.png", cx - hdrW * 0.5 + helpSz * 0.85, titleY, helpSz, helpSz)
     if helpIc then helpIc:setFillColor(0.98, 0.88, 0.58, 0.96) end
 
+    local closeSz = math.floor(hdrH * 0.78)
+    local closeX = cx + hdrW * 0.5 - closeSz * 0.62
+    local titleLeft = cx - hdrW * 0.5 + helpSz * 1.55
+    local titleMaxW = math.max(120, (closeX - closeSz * 0.6) - titleLeft - 8)
     local title = display.newText({
         parent = group,
         text = "SURVIVOR FIELD CONTROLS  [F9]",
-        x = cx - hdrW * 0.5 + helpSz * 1.55,
+        x = titleLeft,
         y = titleY,
+        width = titleMaxW,
         font = titleFont,
-        fontSize = math.max(15, math.floor(hdrH * 0.42)),
+        fontSize = math.max(11, math.min(19, math.floor(hdrH * 0.40))),
     })
     if title then
         pcall(function() title.anchorX = 0 end)
         if title.setFillColor then title:setFillColor(1.0, 0.92, 0.74) end
     end
 
-    local closeSz = math.floor(hdrH * 0.78)
-    local closeX = cx + hdrW * 0.5 - closeSz * 0.62
     local closeBtn = newQolVanillaImage(group, "image/interface/buttons/button2.png", closeX, titleY, closeSz, closeSz)
+    if not closeBtn then
+        closeBtn = display.newRect(group, closeX, titleY, closeSz, closeSz)
+    end
     if closeBtn then
         closeBtn:setFillColor(0.82, 0.36, 0.30, 1)
         closeBtn:addEventListener("tap", function() closeHelpOverlay(); return true end)
@@ -396,35 +443,104 @@ local function toggleHelpOverlay()
         { "F9", "Toggle this Field Manual" },
     }
 
-    local listTop = titleY + hdrH * 0.5 + 18
-    local listBottom = cy + cardH * 0.5 - edgeT - 16
-    local rowStep = (listBottom - listTop) / #rows
-    local keyBadgeW = cardW * 0.34
-    local keyCenterX = cx - cardW * 0.43 + keyBadgeW * 0.5
-    local rightX = cx - cardW * 0.04
+    local listTop = titleY + hdrH * 0.5 + (isShort and 8 or 14)
+    local listBottom = cy + cardH * 0.5 - edgeT - (isShort and 8 or 14)
+    local listH = math.max(96, listBottom - listTop)
+    local listCy = (listTop + listBottom) * 0.5
+    local listW = hdrW
+    local minRowH = isShort and 24 or 30
+    local rowStep = math.max(minRowH, listH / #rows)
+    local contentH = #rows * rowStep
+    local maxScroll = math.max(0, contentH - listH)
+    helpScrollState.maxScroll = maxScroll
+    helpScrollState.offset = math.max(0, math.min(helpScrollState.offset or 0, maxScroll))
+
+    local okCont, cont = pcall(display.newContainer, group, listW, listH)
+    if not okCont or not cont then
+        cont = display.newGroup()
+        group:insert(cont)
+    end
+    cont.x, cont.y = cx, listCy
+    local hitBg = display.newRect(cont, 0, 0, listW, listH)
+    hitBg:setFillColor(0, 0, 0, 0.01)
+
+    local inner = display.newGroup()
+    cont:insert(inner)
+    inner.y = -listH * 0.5 - helpScrollState.offset
+
+    local thumbRect, trackH, thumbH = nil, listH - 8, listH - 8
+    if maxScroll > 0 then
+        local barW = 6
+        local barX = listW * 0.5 - barW * 0.5 - 2
+        local trackBg = display.newRect(cont, barX, 0, barW, trackH)
+        trackBg:setFillColor(0.14, 0.10, 0.06, 0.58)
+        thumbH = math.max(20, math.floor(trackH * (listH / contentH)))
+        thumbRect = display.newRect(cont, barX, 0, barW, thumbH)
+        thumbRect:setFillColor(0.86, 0.68, 0.28, 0.92)
+    end
+
+    local function setHelpScroll(newVal)
+        helpScrollState.offset = math.max(0, math.min(newVal, maxScroll))
+        inner.y = -listH * 0.5 - helpScrollState.offset
+        if thumbRect and maxScroll > 0 then
+            local ratio = helpScrollState.offset / maxScroll
+            thumbRect.y = -trackH * 0.5 + thumbH * 0.5 + ratio * (trackH - thumbH)
+        end
+    end
+    helpScrollState.setScroll = setHelpScroll
+    setHelpScroll(helpScrollState.offset)
+
+    if maxScroll > 0 then
+        local dragStartY, dragStartOff, dragging = 0, 0, false
+        hitBg:addEventListener("touch", function(ev)
+            if ev.phase == "began" then
+                dragging = true
+                dragStartY = ev.y or 0
+                dragStartOff = helpScrollState.offset
+                local stg = display.getCurrentStage and display.getCurrentStage()
+                if stg and stg.setFocus then stg:setFocus(hitBg, ev.id) end
+                return true
+            elseif dragging then
+                if ev.phase == "moved" then
+                    setHelpScroll(dragStartOff - ((ev.y or dragStartY) - dragStartY))
+                    return true
+                elseif ev.phase == "ended" or ev.phase == "cancelled" then
+                    dragging = false
+                    local stg = display.getCurrentStage and display.getCurrentStage()
+                    if stg and stg.setFocus then stg:setFocus(nil, ev.id) end
+                    return true
+                end
+            end
+            return true
+        end)
+    end
+
+    local keyBadgeW = listW * 0.36
+    local keyCenterX = -listW * 0.48 + keyBadgeW * 0.5
+    local rightX = -listW * 0.08
 
     for i, pair in ipairs(rows) do
-        local y = listTop + (i - 0.5) * rowStep
+        local y = (i - 0.5) * rowStep
         if i > 1 then
-            local div = newQolVanillaImage(group, "image/texture/dotted_line.png", cx, y - rowStep * 0.5, hdrW * 0.96, 2)
+            local div = newQolVanillaImage(inner, "image/texture/dotted_line.png", 0, y - rowStep * 0.5, listW * 0.96, 2)
             if div then div:setFillColor(0, 0, 0, 0.32) end
         end
 
         local badgeH = math.min(26, rowStep * 0.78)
-        local keyBg = newQolVanillaImage(group, "image/interface/bg/currency_bg3.png", keyCenterX, y, keyBadgeW, badgeH)
+        local keyBg = newQolVanillaImage(inner, "image/interface/bg/currency_bg3.png", keyCenterX, y, keyBadgeW, badgeH)
         if not keyBg then
-            keyBg = display.newRect(group, keyCenterX, y, keyBadgeW, badgeH)
+            keyBg = display.newRect(inner, keyCenterX, y, keyBadgeW, badgeH)
             if keyBg and keyBg.setFillColor then keyBg:setFillColor(0.14, 0.10, 0.05, 0.90) end
         end
 
         local kTxt = display.newText({
-            parent = group,
+            parent = inner,
             text = pair[1],
             x = keyCenterX,
             y = y,
-            width = keyBadgeW - 12,
+            width = keyBadgeW - 10,
             font = monoFont,
-            fontSize = math.max(12, math.min(15, math.floor(badgeH * 0.56))),
+            fontSize = math.max(9.5, math.min(15, math.floor(badgeH * 0.55))),
             align = "center",
         })
         if kTxt and kTxt.setFillColor then
@@ -432,13 +548,13 @@ local function toggleHelpOverlay()
         end
 
         local vTxt = display.newText({
-            parent = group,
+            parent = inner,
             text = pair[2],
             x = rightX,
             y = y,
-            width = cardW * 0.46,
+            width = listW * 0.52,
             font = bodyFont,
-            fontSize = math.max(13, math.min(16, math.floor(rowStep * 0.52))),
+            fontSize = math.max(10, math.min(16, math.floor(rowStep * 0.50))),
             align = "left",
         })
         if vTxt then
@@ -446,6 +562,24 @@ local function toggleHelpOverlay()
             if vTxt.setFillColor then vTxt:setFillColor(0.16, 0.11, 0.05) end
         end
     end
+end
+_G.__pcQolRenderHelp = renderHelpOverlay
+_G.__pcQolApi = {
+    openHelp = renderHelpOverlay,
+    closeHelp = closeHelpOverlay,
+    isOpen = function() return helpOverlayGroup ~= nil end,
+    setSimulatedViewport = function(sw, sh, notch)
+        if not sw or not sh then qolSimViewport = nil else qolSimViewport = { sw = sw, sh = sh, notch = notch or 0 } end
+        if helpOverlayGroup then renderHelpOverlay() end
+    end,
+}
+
+local function toggleHelpOverlay()
+    if closeHelpOverlay() then
+        return
+    end
+    helpScrollState.offset = 0
+    renderHelpOverlay()
 end
 
 local function toggleFullscreen()
@@ -563,6 +697,10 @@ local function onPcMouseEvent(event)
     local scrollY = tonumber(event.scrollY) or 0
     if math.abs(scrollY) > 0.05 then
         if helpOverlayGroup then
+            if helpScrollState.setScroll and (helpScrollState.maxScroll or 0) > 0 then
+                local step = (scrollY > 0 and 1 or -1) * 38
+                helpScrollState.setScroll((helpScrollState.offset or 0) + step)
+            end
             return true
         end
 
@@ -617,8 +755,8 @@ ModAPI.onModule("lib.control._control_master", function(control)
             controlMasterRef = self or control
             local replacedMouse = false
 
-            if Runtime and type(Runtime.addEventListener) == "function" then
-                local origAdd = Runtime.addEventListener
+            local origAdd = Runtime and Runtime.addEventListener
+            if type(origAdd) == "function" then
                 Runtime.addEventListener = function(rt, eventName, listener, ...)
                     if eventName == "mouse" then
                         replacedMouse = true
@@ -631,13 +769,12 @@ ModAPI.onModule("lib.control._control_master", function(control)
                 if not okInit then
                     error(errInit)
                 end
+                if not replacedMouse and not _G.__pc_qol_mouse_attached then
+                    _G.__pc_qol_mouse_attached = true
+                    origAdd(Runtime, "mouse", onPcMouseEvent)
+                end
             else
                 origInitAll(self, ...)
-            end
-
-            if not replacedMouse and not _G.__pc_qol_mouse_attached and Runtime and type(Runtime.addEventListener) == "function" then
-                _G.__pc_qol_mouse_attached = true
-                Runtime:addEventListener("mouse", onPcMouseEvent)
             end
         end
         ModAPI.log("pc_qol: hooked lib.control._control_master.initAll for unified PC mouse control")

@@ -1,4 +1,4 @@
-# Vietnamese Translation (`vietnamese_translation`) — 100% Complete (`v2.1.0`)
+# Vietnamese Translation (`vietnamese_translation`) — 100% Complete (`v2.1.1`)
 
 100% clean-room Vietnamese translation mod for **`1.920.1.2+`** (Windows, Android, macOS, and Linux, ModLoader v4.0), covering **all `19,830` vanilla strings**, **all `570` companion-mod strings**, and **native Vietnam Flag integration** in Day R's Language Settings.
 
@@ -26,6 +26,7 @@
   - `relics_of_the_road`
   - `ru_civilian_arsenal`
   - `geiger_lan_coop` (automatically switches all LAN UI, HUD pills, and Main Menu buttons to Tiếng Việt when `vi` is selected)
+  - `mercenary_companion` (automatically switches the Wasteland PMC Squadmate Dossier, Company Casualty Fine screens, Settlement Recruit board, and HUD pill to Tiếng Việt when `vi` is selected)
 - **Game Language Setting**: Tap the **Vietnam Flag (`Tiếng Việt`)** in Day R's Main Menu or In-Game Settings (`vi` is selected automatically on first install; tap the English or Russian flag anytime to switch live without restarting).
 
 ## Verification Tooling
