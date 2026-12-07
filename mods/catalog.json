@@ -4,6 +4,49 @@
   "branch": "main",
   "mods": [
     {
+      "id": "abundant_scavenging",
+      "name": "Abundant Building & Landmark Loot",
+      "version": "1.0.0",
+      "author": "VinhElysia",
+      "description": "Breaks the 8-slot building and landmark scavenging ceiling for Day R Loot UI Framework / Geiger Loot UI Framework. Unpacks cramped multi-item vanilla pools, adds lore-accurate archetype loot slots (12-16+ distinct items per building and 9-14+ per world landmark), preserves vanilla un-chanced worth budgets, auto-scrolls the UI grid during search steps, and dynamically distributes items from any installed weapon, ammo, stim, food, or gear mods.",
+      "kind": "folder",
+      "entry": "init.lua",
+      "dependencies": [
+        {
+          "id": "geiger_loot_ui_framework",
+          "min_version": "1.0.0"
+        }
+      ],
+      "total_bytes": 79879,
+      "zip_path": "mod_packages/abundant_scavenging.zip",
+      "zip_size": 27741,
+      "zip_sha256": "ddd9c34038bf2c8a2198a0a24062863128c73b0b0c57955f5f933ecc4d5ea444",
+      "files": [
+        {
+          "path": "README.md",
+          "repo_path": "mods/abundant_scavenging/README.md",
+          "size": 2935
+        },
+        {
+          "path": "icon.png",
+          "repo_path": "mods/abundant_scavenging/icon.png",
+          "size": 9841
+        },
+        {
+          "path": "init.lua",
+          "repo_path": "mods/abundant_scavenging/init.lua",
+          "size": 66220
+        },
+        {
+          "path": "mod.json",
+          "repo_path": "mods/abundant_scavenging/mod.json",
+          "size": 883
+        }
+      ],
+      "game_version": "1.920.1.2+",
+      "icon": "icon.png"
+    },
+    {
       "id": "ak50_m21",
       "name": "AK-50 and .50 BMG M21",
       "version": "1.5.1",
