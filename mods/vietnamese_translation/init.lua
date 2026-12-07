@@ -1,4 +1,7 @@
--- Vietnamese Translation (Tiếng Việt) for 1.920.1.2+ (ModLoader v4.0, Lua 5.1)
+-- Vietnamese Translation (Tiếng Việt) for Day R 1.920.1.2+ (ModLoader v4.0, Lua 5.1)
+-- Injects "vi" (Tiếng Việt) with a clean-room Vietnam flag directly into Day R's native Language Settings
+-- while preserving 100% genuine English ("en") and supporting instant live language switching without restart.
+
 local ModAPI = ...
 if not ModAPI then
     ModAPI = _G.ModAPI
@@ -6,10 +9,12 @@ end
 local unpack = table.unpack or unpack
 
 local MOD_ID = "vietnamese_translation"
-local MOD_VERSION = "2.0.6"
+local MOD_VERSION = "2.1.0"
 local VI_FONT_FILE = "freemono_bold.ttf"
 local VI_FONT_NAME = "freemono_bold"
-local CACHE_FILE = "dayr_vi_dict_v1.cache"
+local CACHE_FILE = "dayr_vi_dict_v2.cache"
+
+local sbyte, sfind, slower, ssub = string.byte, string.find, string.lower, string.sub
 
 local BAD_FONTS = {
     ["russo_one"] = true,
@@ -18,10 +23,53 @@ local BAD_FONTS = {
     ["otomanopee.ttf"] = true,
 }
 
-local function remapFont(fontVal)
+-- Register clean-room 128x128 Vietnam flag texture at virtual path image/lang/vi.png
+if ModAPI and type(ModAPI.registerAssets) == "function" then
+    ModAPI.registerAssets(MOD_ID, {
+        ["image/lang/vi.png"] = "image/lang/vi.png",
+    })
+end
+
+local function isVietnameseActive()
+    local m = _G.main
+    if type(m) == "table" and type(m.setting) == "table" and type(m.setting.get) == "function" then
+        local okL, lang = pcall(m.setting.get, m.setting, "language")
+        if okL and type(lang) == "string" and lang ~= "" then
+            return lang == "vi"
+        end
+    end
+    return false
+end
+
+-- Detect Vietnamese-specific UTF-8 multi-byte sequences so "Tiếng Việt" renders cleanly even when game is in EN/RU
+local function hasVietnameseChars(str)
+    if type(str) ~= "string" or str == "" then
+        return false
+    end
+    local len = #str
+    local i = 1
+    while i <= len do
+        local b1 = sbyte(str, i)
+        if b1 >= 192 then
+            local b2 = sbyte(str, i + 1) or 0
+            -- U+1EA0..U+1EF9 (E1 BA .. E1 BB) or Ă/ă/Đ/đ (C4 82/83/90/91) or Ơ/ơ/Ư/ư (C6 A0/A1/AF/B0)
+            if (b1 == 225 and (b2 == 186 or b2 == 187))
+                or (b1 == 196 and (b2 == 130 or b2 == 131 or b2 == 144 or b2 == 145))
+                or (b1 == 198 and (b2 == 160 or b2 == 161 or b2 == 175 or b2 == 176)) then
+                return true
+            end
+        end
+        i = i + 1
+    end
+    return false
+end
+
+local function remapFont(fontVal, forceViFont)
+    if not forceViFont and not isVietnameseActive() then
+        return fontVal
+    end
     if type(fontVal) == "string" then
-        local low = string.lower(fontVal)
-        if BAD_FONTS[low] then
+        if BAD_FONTS[slower(fontVal)] then
             return VI_FONT_FILE
         end
     end
@@ -37,7 +85,7 @@ local function installFontRedirect()
     if type(native) == "table" and type(native.newFont) == "function" then
         local origNewFont = native.newFont
         native.newFont = function(fontName, fontSize)
-            return origNewFont(remapFont(fontName), fontSize)
+            return origNewFont(remapFont(fontName, false), fontSize)
         end
     end
 
@@ -48,18 +96,22 @@ local function installFontRedirect()
             local args = { ... }
             if n >= 1 and type(args[1]) == "table" then
                 local opts = args[1]
-                if opts.font ~= nil and remapFont(opts.font) ~= opts.font then
+                local needVi = isVietnameseActive() or hasVietnameseChars(opts.text)
+                if needVi and opts.font ~= nil and remapFont(opts.font, true) ~= opts.font then
                     local copy = {}
                     for k, v in pairs(opts) do
                         copy[k] = v
                     end
-                    copy.font = remapFont(opts.font)
+                    copy.font = remapFont(opts.font, true)
                     args[1] = copy
                 end
             else
-                for i = 1, n do
-                    if type(args[i]) == "string" and BAD_FONTS[string.lower(args[i])] then
-                        args[i] = VI_FONT_FILE
+                local txtArg = (type(args[1]) == "string" and args[1]) or (type(args[2]) == "string" and args[2]) or ""
+                if isVietnameseActive() or hasVietnameseChars(txtArg) then
+                    for i = 1, n do
+                        if type(args[i]) == "string" and BAD_FONTS[slower(args[i])] then
+                            args[i] = VI_FONT_FILE
+                        end
                     end
                 end
             end
@@ -74,8 +126,8 @@ installFontRedirect()
 local scriptDir = ""
 if debug and type(debug.getinfo) == "function" then
     local info = debug.getinfo(1, "S")
-    if info and type(info.source) == "string" and string.sub(info.source, 1, 1) == "@" then
-        local p = string.sub(info.source, 2)
+    if info and type(info.source) == "string" and ssub(info.source, 1, 1) == "@" then
+        local p = ssub(info.source, 2)
         scriptDir = string.match(p, "^(.*[/\\])[^/\\]+$") or ""
     end
 end
@@ -116,8 +168,8 @@ local function decodeJsonSafe(raw)
     if type(raw) ~= "string" or raw == "" then
         return nil
     end
-    if string.sub(raw, 1, 3) == "\239\187\191" then
-        raw = string.sub(raw, 4)
+    if ssub(raw, 1, 3) == "\239\187\191" then
+        raw = ssub(raw, 4)
     end
     if okJson and type(jsonMod) == "table" and type(jsonMod.decode) == "function" then
         local okD, dec = pcall(jsonMod.decode, raw)
@@ -125,11 +177,10 @@ local function decodeJsonSafe(raw)
             return dec
         end
     end
-    -- Fast pure-Lua fallback for flat JSON arrays/objects during bare Lua 5.1 simulation.
     local pos = 1
     local len = #raw
     local function skipWs()
-        local _, wsEnd = string.find(raw, "^%s+", pos)
+        local _, wsEnd = sfind(raw, "^%s+", pos)
         if wsEnd then
             pos = wsEnd + 1
         end
@@ -148,19 +199,19 @@ local function decodeJsonSafe(raw)
         local startSeg = pos
         local out = nil
         while pos <= len do
-            local hit = string.find(raw, '["\\]', pos)
+            local hit = sfind(raw, '["\\]', pos)
             if not hit then
                 if out then
-                    out[#out + 1] = string.sub(raw, startSeg, len)
+                    out[#out + 1] = ssub(raw, startSeg, len)
                     pos = len + 1
                     return table.concat(out)
                 end
                 pos = len + 1
-                return string.sub(raw, startSeg, len)
+                return ssub(raw, startSeg, len)
             end
-            local ch = string.sub(raw, hit, hit)
+            local ch = ssub(raw, hit, hit)
             if ch == '"' then
-                local tail = string.sub(raw, startSeg, hit - 1)
+                local tail = ssub(raw, startSeg, hit - 1)
                 pos = hit + 1
                 if not out then
                     return tail
@@ -172,14 +223,14 @@ local function decodeJsonSafe(raw)
             else
                 out = out or {}
                 if hit > startSeg then
-                    out[#out + 1] = string.sub(raw, startSeg, hit - 1)
+                    out[#out + 1] = ssub(raw, startSeg, hit - 1)
                 end
-                local esc = string.sub(raw, hit + 1, hit + 1)
+                local esc = ssub(raw, hit + 1, hit + 1)
                 if esc == "n" then out[#out + 1] = "\n"; pos = hit + 2
                 elseif esc == "r" then out[#out + 1] = "\r"; pos = hit + 2
                 elseif esc == "t" then out[#out + 1] = "\t"; pos = hit + 2
                 elseif esc == "u" then
-                    local hex = string.sub(raw, hit + 2, hit + 5)
+                    local hex = ssub(raw, hit + 2, hit + 5)
                     local cp = tonumber(hex, 16)
                     if cp then
                         out[#out + 1] = utf8Encode(cp)
@@ -198,18 +249,18 @@ local function decodeJsonSafe(raw)
         return out and table.concat(out) or ""
     end
     skipWs()
-    local first = string.sub(raw, pos, pos)
+    local first = ssub(raw, pos, pos)
     if first == "[" then
         local arr = {}
         pos = pos + 1
         while pos <= len do
             skipWs()
-            if string.sub(raw, pos, pos) == "]" then pos = pos + 1; break end
-            if string.sub(raw, pos, pos) == '"' then
+            if ssub(raw, pos, pos) == "]" then pos = pos + 1; break end
+            if ssub(raw, pos, pos) == '"' then
                 arr[#arr + 1] = parseString()
             end
             skipWs()
-            if string.sub(raw, pos, pos) == "," then pos = pos + 1 end
+            if ssub(raw, pos, pos) == "," then pos = pos + 1 end
         end
         return arr
     elseif first == "{" then
@@ -217,18 +268,18 @@ local function decodeJsonSafe(raw)
         pos = pos + 1
         while pos <= len do
             skipWs()
-            if string.sub(raw, pos, pos) == "}" then pos = pos + 1; break end
-            if string.sub(raw, pos, pos) == '"' then
+            if ssub(raw, pos, pos) == "}" then pos = pos + 1; break end
+            if ssub(raw, pos, pos) == '"' then
                 local k = parseString()
                 skipWs()
-                if string.sub(raw, pos, pos) == ":" then pos = pos + 1 end
+                if ssub(raw, pos, pos) == ":" then pos = pos + 1 end
                 skipWs()
-                if string.sub(raw, pos, pos) == '"' then
+                if ssub(raw, pos, pos) == '"' then
                     obj[k] = parseString()
                 end
             end
             skipWs()
-            if string.sub(raw, pos, pos) == "," then pos = pos + 1 end
+            if ssub(raw, pos, pos) == "," then pos = pos + 1 end
         end
         return obj
     end
@@ -237,6 +288,30 @@ end
 
 local VI_MAP = {}
 local VI_COUNT = 0
+
+local VI_FLAG_STRINGS = {
+    { "language.vi", "Tiếng Việt" },
+    { "language_choose_vi", "Bạn có muốn đổi ngôn ngữ trò chơi sang Tiếng Việt không?" },
+    { "language_vi", "Do you want to change the game language to Vietnamese?" },
+    { "lang_cancel.vi", "Hủy" },
+    { "lang_ok.vi", "Đồng ý" },
+}
+
+local NATIVE_LANG_NAMES = {
+    ru = "Русский",
+    en = "English",
+    vi = "Tiếng Việt",
+    br = "Português",
+    de = "Deutsch",
+    es = "Español",
+    fr = "Français",
+    id = "Indonesia",
+    it = "Italiano",
+    ko = "한국어",
+    ja = "日本語",
+    ch = "简体中文",
+    ch_tr = "繁體中文",
+}
 
 local function resolveDictCachePath()
     if type(system) ~= "table" or type(system.pathForFile) ~= "function" then
@@ -273,7 +348,7 @@ local function computeManifestStamp(manifest, lfs)
             parts[#parts + 1] = fname .. "=" .. tostring(sz)
         end
     end
-    return "VIDICT1:" .. MOD_VERSION .. ":" .. table.concat(parts, ",")
+    return "VIDICT2:" .. MOD_VERSION .. ":" .. table.concat(parts, ",")
 end
 
 local function tryLoadDictCache(expectedStamp)
@@ -290,14 +365,12 @@ local function tryLoadDictCache(expectedStamp)
     if type(blob) ~= "string" or #blob < 16 then
         return false
     end
-    local nl = string.find(blob, "\n", 1, true)
-    if not nl or string.sub(blob, 1, nl - 1) ~= expectedStamp then
+    local nl = sfind(blob, "\n", 1, true)
+    if not nl or ssub(blob, 1, nl - 1) ~= expectedStamp then
         return false
     end
     local pos = nl + 1
     local len = #blob
-    local sfind = string.find
-    local ssub = string.sub
     local cnt = 0
     while pos <= len do
         local kEnd = sfind(blob, "\0", pos, true)
@@ -358,6 +431,9 @@ local function loadTranslationPacks()
     end
     local stamp = computeManifestStamp(manifest, lfs)
     if lfs and stamp and tryLoadDictCache(stamp) then
+        for i = 1, #VI_FLAG_STRINGS do
+            VI_MAP[VI_FLAG_STRINGS[i][1]] = VI_FLAG_STRINGS[i][2]
+        end
         ModAPI.log(string.format("%s: loaded %d translation key(s) [dict-cache]", MOD_ID, VI_COUNT))
         return
     end
@@ -383,56 +459,132 @@ local function loadTranslationPacks()
             end
         end
     end
+    for i = 1, #VI_FLAG_STRINGS do
+        VI_MAP[VI_FLAG_STRINGS[i][1]] = VI_FLAG_STRINGS[i][2]
+    end
     if VI_COUNT > 0 then
-        writeDictCache("VIDICT1:" .. MOD_VERSION .. ":" .. table.concat(stampParts, ","))
+        writeDictCache("VIDICT2:" .. MOD_VERSION .. ":" .. table.concat(stampParts, ","))
     end
     ModAPI.log(string.format("%s: loaded %d translation key(s) from %d pack(s)", MOD_ID, VI_COUNT, loadedPacks))
 end
 
 loadTranslationPacks()
 
+-- 1. Inject "vi" into Day R's native languageList (top row right beside Russian & English!)
+ModAPI.onModule("lib.config.game_config", function(cfg)
+    if type(cfg) == "table" and type(cfg.languageList) == "table" then
+        local exists = false
+        for i = 1, #cfg.languageList do
+            if cfg.languageList[i] == "vi" then
+                exists = true
+                break
+            end
+        end
+        if not exists then
+            local insertIdx = math.min(#cfg.languageList + 1, 3)
+            table.insert(cfg.languageList, insertIdx, "vi")
+        end
+    end
+    return cfg
+end)
+
+-- 2. Ensure vi_flag is registered in image_list even if image_list loads before game_config
+ModAPI.onModule("lib.interface.image_list", function(list)
+    if type(list) == "table" then
+        local found = false
+        for i = 1, #list do
+            if type(list[i]) == "table" and list[i].id == "vi_flag" then
+                found = true
+                break
+            end
+        end
+        if not found then
+            list[#list + 1] = {
+                id = "vi_flag",
+                pathFile = "image/lang/vi.png",
+                width = 128,
+                height = 128,
+            }
+        end
+    end
+    return list
+end)
+
+-- 3. Configure freemono_bold exclusively for "vi" while keeping "en" fonts 100% vanilla!
 ModAPI.onModule("lib.config.file_config", function(cfg)
     if type(cfg) == "table" and type(cfg.fontLocalTable) == "table" then
-        cfg.fontLocalTable.all = { font = VI_FONT_NAME }
-        cfg.fontLocalTable.en = { font = VI_FONT_NAME, isOnly = true }
         cfg.fontLocalTable.vi = { font = VI_FONT_NAME, isOnly = true }
     end
     return cfg
 end)
 
-local function applyToLocModule(tbl, modName)
-    if type(tbl) ~= "table" then
-        return tbl
-    end
-    local applied = 0
-    if #tbl > 0 then
-        for i = 1, #tbl do
-            local row = tbl[i]
-            if type(row) == "table" and type(row[1]) == "string" then
-                local viVal = VI_MAP[row[1]]
-                if viVal ~= nil then
-                    row[2] = viVal
-                    applied = applied + 1
+-- 4. Register virtual lib.localization.vi & lib.localization.vi_v2 modules without mutating English!
+local function buildTranslatedFromEnglish(enModName, includeFlagMeta)
+    local okEn, enTbl = pcall(require, enModName)
+    local out = {}
+    local seen = {}
+    if okEn and type(enTbl) == "table" then
+        if #enTbl > 0 then
+            for i = 1, #enTbl do
+                local row = enTbl[i]
+                if type(row) == "table" and type(row[1]) == "string" then
+                    local k = row[1]
+                    out[#out + 1] = { k, VI_MAP[k] or row[2] }
+                    seen[k] = true
+                end
+            end
+        else
+            for k, v in pairs(enTbl) do
+                if type(k) == "string" and type(v) == "string" then
+                    out[#out + 1] = { k, VI_MAP[k] or v }
+                    seen[k] = true
                 end
             end
         end
-    else
-        for k, viVal in pairs(VI_MAP) do
-            if tbl[k] ~= nil then
-                tbl[k] = viVal
-                applied = applied + 1
+    end
+    if includeFlagMeta then
+        for i = 1, #VI_FLAG_STRINGS do
+            local fk, fv = VI_FLAG_STRINGS[i][1], VI_FLAG_STRINGS[i][2]
+            if not seen[fk] then
+                out[#out + 1] = { fk, fv }
+                seen[fk] = true
             end
         end
     end
-    ModAPI.log(string.format("%s: applied %d key(s) to %s", MOD_ID, applied, tostring(modName)))
-    return tbl
+    if type(package) == "table" and type(package.loaded) == "table" then
+        package.loaded[enModName] = nil
+    end
+    ModAPI.log(string.format("%s: built virtual module for %s (%d entries)", MOD_ID, enModName, #out))
+    return out
 end
 
-ModAPI.onModule("lib.localization.en", applyToLocModule)
-ModAPI.onModule("lib.localization.en_v2", applyToLocModule)
+if ModAPI and type(ModAPI.registerModule) == "function" then
+    ModAPI.registerModule("lib.localization.vi", function()
+        return buildTranslatedFromEnglish("lib.localization.en", true)
+    end)
+    ModAPI.registerModule("lib.localization.vi_v2", function()
+        return buildTranslatedFromEnglish("lib.localization.en_v2", false)
+    end)
+end
 
-local sfind = string.find
-local ssub = string.sub
+-- 5. Ensure "Tiếng Việt" & all base flag labels exist in EVERY language so language_dialog never has nil text
+local function ensureViFlagStringsInGlobal(gs)
+    gs = gs or _G.strings
+    if type(gs) ~= "table" then return end
+    gs.language = type(gs.language) == "table" and gs.language or {}
+    for code, label in pairs(NATIVE_LANG_NAMES) do
+        if type(gs.language[code]) ~= "string" or gs.language[code] == "" then
+            gs.language[code] = label
+        end
+    end
+    gs.language.vi = "Tiếng Việt"
+    gs.language_choose_vi = "Bạn có muốn đổi ngôn ngữ trò chơi sang Tiếng Việt không?"
+    gs.language_vi = "Do you want to change the game language to Vietnamese?"
+    gs.lang_cancel = type(gs.lang_cancel) == "table" and gs.lang_cancel or {}
+    gs.lang_cancel.vi = "Hủy"
+    gs.lang_ok = type(gs.lang_ok) == "table" and gs.lang_ok or {}
+    gs.lang_ok.vi = "Đồng ý"
+end
 
 local function patchStringsTree(root, key, val)
     if type(root) ~= "table" then
@@ -467,59 +619,307 @@ local function patchStringsTree(root, key, val)
     return false
 end
 
-local lastPatchedStringsRef = nil
-local lastPatchedRootCount = -1
-
-local function countRootKeys(tbl)
-    local n = 0
-    for _ in pairs(tbl) do
-        n = n + 1
+local function syncViStringsOnGlobal()
+    local gs = _G.strings
+    if type(gs) ~= "table" then return 0 end
+    ensureViFlagStringsInGlobal(gs)
+    if not isVietnameseActive() then
+        return 0
     end
-    return n
-end
-
-local function syncBootStrings(force)
-    local patchedLoc = 0
-    for _, locMod in ipairs({ "lib.localization.en", "lib.localization.en_v2" }) do
-        local loadedTbl = package and type(package.loaded) == "table" and package.loaded[locMod]
-        if type(loadedTbl) == "table" and not loadedTbl.__vi_trans_applied then
-            applyToLocModule(loadedTbl, locMod .. " [late]")
-            loadedTbl.__vi_trans_applied = true
-            patchedLoc = patchedLoc + 1
+    local patched = 0
+    for k, v in pairs(VI_MAP) do
+        if patchStringsTree(gs, k, v) then
+            patched = patched + 1
         end
     end
+    return patched
+end
 
-    local patchedBoot = 0
+-- Refresh cached .name / .text fields on item/perk/disease registries when language switches live
+local function refreshRegistryNamesFromStrings()
+    local m = _G.main
     local gs = _G.strings
-    if type(gs) == "table" then
-        local rootCnt = countRootKeys(gs)
-        if force or gs ~= lastPatchedStringsRef or rootCnt ~= lastPatchedRootCount then
-            for k, v in pairs(VI_MAP) do
-                if patchStringsTree(gs, k, v) then
-                    patchedBoot = patchedBoot + 1
+    if type(m) ~= "table" or type(gs) ~= "table" then return end
+    for _, regName in ipairs({ "itemlist", "perk", "disease" }) do
+        local reg = m[regName]
+        local tbl = type(reg) == "table" and reg.table
+        if type(tbl) == "table" then
+            for id, obj in pairs(tbl) do
+                if type(obj) == "table" and type(gs[id]) == "table" then
+                    if type(gs[id].name) == "string" then obj.name = gs[id].name end
+                    if type(gs[id].text) == "string" then obj.text = gs[id].text end
                 end
             end
-            lastPatchedStringsRef = gs
-            lastPatchedRootCount = rootCnt
         end
     end
-    return patchedBoot, patchedLoc
 end
+
+-- Update mm_language (Main Menu), pause_language (In-Game Settings), and custom Main Menu buttons
+local function syncLanguageButtonFlags(langId)
+    local m = _G.main
+    if type(m) ~= "table" or type(m.button) ~= "table" then return end
+    local flagImg = tostring(langId or "en") .. "_flag"
+    local bTbl = m.button.table
+    if type(bTbl) == "table" then
+        for _, bid in ipairs({ "mm_language", "pause_language" }) do
+            local def = bTbl[bid]
+            if type(def) == "table" and type(def.obj) == "table" and type(def.obj[2]) == "table" then
+                def.obj[2].image = flagImg
+            end
+        end
+        if type(ModAPI) == "table" and type(ModAPI._mainMenuButtons) == "table" then
+            for i = 1, #ModAPI._mainMenuButtons do
+                local mb = ModAPI._mainMenuButtons[i]
+                if type(mb) == "table" and type(mb.id) == "string" and type(mb.text) == "string" then
+                    local bDef = bTbl[mb.id]
+                    if type(bDef) == "table" and type(bDef.obj) == "table" and type(bDef.obj[2]) == "table" then
+                        bDef.obj[2].text = mb.text
+                    end
+                end
+            end
+        end
+    end
+end
+
+-- Live instant language switcher (no restart required, zero annoying "notFont" warning popups!)
+local function applyLanguageLive(langId)
+    local m = _G.main
+    if type(m) ~= "table" or type(langId) ~= "string" or langId == "" then return false end
+
+    if m.setting and type(m.setting.edit) == "function" then
+        pcall(m.setting.edit, m.setting, "language", langId)
+        if type(m.setting.save) == "function" then
+            pcall(m.setting.save, m.setting)
+        end
+    end
+
+    if type(package) == "table" and type(package.loaded) == "table" then
+        package.loaded["lib.language_strings.language_generated"] = nil
+    end
+
+    if m.language and type(m.language.load) == "function" then
+        pcall(m.language.load, m.language)
+    end
+    if ModAPI and type(ModAPI._applyBootStringsToGlobal) == "function" then
+        pcall(ModAPI._applyBootStringsToGlobal)
+    end
+    syncViStringsOnGlobal()
+    pcall(refreshRegistryNamesFromStrings)
+
+    if type(_G.GeigerLanCoop) == "table" and type(_G.GeigerLanCoop.onLanguageChanged) == "function" then
+        pcall(_G.GeigerLanCoop.onLanguageChanged, langId)
+    end
+    syncLanguageButtonFlags(langId)
+
+    if m.interface then
+        pcall(m.interface.close, m.interface, "language_dialog")
+        -- Rebuild open Main Menu or In-Game Settings ("settings") in-place so the new Flag & text appear immediately!
+        for _, menuId in ipairs({ "main_menu", "settings" }) do
+            local okU, uiObj = pcall(m.interface.getObj, m.interface, menuId)
+            if okU and type(uiObj) == "table" and uiObj.isOpen then
+                pcall(m.interface.remove, m.interface, menuId)
+                pcall(m.interface.open, m.interface, menuId)
+            end
+        end
+        for _, hudId in ipairs({ "game_top", "game_bottom", "game_menu", "panel_list" }) do
+            pcall(m.interface.update, m.interface, hudId)
+        end
+    end
+    return true
+end
+
+-- Hook language_master:load so first-install migration + vi flag metadata + companion mod translations run seamlessly
+if ModAPI and type(ModAPI.wrapMethod) == "function" then
+    ModAPI.wrapMethod("lib.language_strings.language_master", "load", function(origLoad, self, ...)
+        if ModAPI and type(ModAPI.loadData) == "function" and type(ModAPI.saveData) == "function" then
+            local m = _G.main
+            if type(m) == "table" and type(m.setting) == "table" and type(m.setting.edit) == "function" then
+                local st = ModAPI.loadData(MOD_ID, { migratedToVi = false })
+                if type(st) == "table" and not st.migratedToVi then
+                    st.migratedToVi = true
+                    pcall(ModAPI.saveData, MOD_ID, st)
+                    pcall(m.setting.edit, m.setting, "language", "vi")
+                    if type(m.setting.save) == "function" then
+                        pcall(m.setting.save, m.setting)
+                    end
+                end
+            end
+        end
+        if type(package) == "table" and type(package.loaded) == "table" then
+            package.loaded["lib.language_strings.language_generated"] = nil
+        end
+        local res = origLoad(self, ...)
+        if ModAPI and type(ModAPI._applyBootStringsToGlobal) == "function" then
+            pcall(ModAPI._applyBootStringsToGlobal)
+        end
+        syncViStringsOnGlobal()
+        return res
+    end)
+end
+
+-- Upgrade language_dialog layout (clean 5x3 flag grid, zero header collision) & live flag action!
+local function installLiveLanguageDialogHook()
+    local m = _G.main
+    if type(m) ~= "table" or type(m.button) ~= "table" or type(m.button.template) ~= "table" then
+        return false
+    end
+    local swk = tonumber(_G.SWK) or 1920
+    local shk = tonumber(_G.SHK) or 1080
+    local flagW = math.min(swk * 0.082, shk * 0.136)
+
+    local tTbl = m.button.template.table
+    local tpl = type(tTbl) == "table" and tTbl["language_dialog_flag"]
+    if type(tpl) == "table" and not tpl._viLiveWrapped then
+        tpl._viLiveWrapped = true
+        if type(tpl.obj) == "table" then
+            if type(tpl.obj[1]) == "table" then
+                tpl.obj[1].width = flagW
+            end
+            if type(tpl.obj[2]) == "table" then
+                tpl.obj[2].width = nil
+                tpl.obj[2].widthMax = flagW * 1.28
+                tpl.obj[2].top = flagW * 0.36
+            end
+        end
+        tpl.action = function(ev)
+            local parent = type(ev) == "table" and ev.target and ev.target.parent
+            local langId = type(parent) == "table" and parent.langId
+            if not langId then return end
+            ensureViFlagStringsInGlobal(_G.strings)
+            local gs = _G.strings or {}
+            local title = (gs.language and gs.language[langId]) or NATIVE_LANG_NAMES[langId] or tostring(langId)
+            local chooseTxt = gs["language_choose_" .. langId] or ("Switch game language to " .. title .. "?")
+            local subTxt = gs["language_" .. langId] or ""
+            local fullTxt = (subTxt ~= "" and subTxt ~= chooseTxt) and (chooseTxt .. "\n\n" .. subTxt) or chooseTxt
+            local cancelTxt = (gs.lang_cancel and gs.lang_cancel[langId]) or "Cancel"
+            local okTxt = (gs.lang_ok and gs.lang_ok[langId]) or "OK"
+
+            if m.interface and type(m.interface.open) == "function" then
+                m.interface:open({
+                    id = "confirm",
+                    title = title,
+                    text = fullTxt,
+                    textCancel = cancelTxt,
+                    textConfirm = okTxt,
+                    actionConfirm = function()
+                        applyLanguageLive(langId)
+                    end,
+                })
+            end
+        end
+    end
+
+    local uiTbl = m.interface and m.interface.table
+    local dlgDef = type(uiTbl) == "table" and uiTbl["language_dialog"]
+    if type(dlgDef) == "table" and not dlgDef._viGridWrapped then
+        dlgDef._viGridWrapped = true
+        dlgDef.create = function(self)
+            ensureViFlagStringsInGlobal(_G.strings)
+            local gs = _G.strings or {}
+            local titleStr = (gs.menu and gs.menu.option and gs.menu.option.description and gs.menu.option.description.language)
+                or (gs.menu and gs.menu.option and gs.menu.option.language)
+                or "Language"
+            if self.title and type(self.title.setText) == "function" then
+                self.title:setText(titleStr)
+            end
+
+            self.languageTable = {}
+            local list = (m.config and m.config.game and m.config.game.get and m.config.game:get("languageList")) or {}
+            local curSwk = tonumber(_G.SWK) or 1920
+            local curShk = tonumber(_G.SHK) or 1080
+            local curFlagW = math.min(curSwk * 0.082, curShk * 0.136)
+
+            local cols = (#list > 12) and 5 or 4
+            local rows = math.max(1, math.ceil(#list / cols))
+            local dialogH = curShk * 0.72
+
+            if self.background and type(self.background.setHeight) == "function" then
+                self.background:setHeight(dialogH)
+                if m.obj and type(m.obj.addLeatherBorder) == "function" then
+                    m.obj:addLeatherBorder(self.background)
+                end
+            end
+            if self.title then self.title.y = -dialogH * 0.40 end
+            if self.divider then self.divider.y = -dialogH * 0.315 end
+            if self.buttonClose then self.buttonClose.y = -dialogH * 0.40 end
+
+            local colStep = curSwk * ((cols >= 5) and 0.126 or 0.145)
+            local rowStep = curShk * 0.180
+            local startY = -curShk * 0.095 - math.max(0, rows - 3) * (rowStep * 0.5)
+            local baseFontSz = math.min(curSwk * 0.0165, curShk * 0.027)
+
+            for idx = 1, #list do
+                local langId = list[idx]
+                local r = math.floor((idx - 1) / cols)
+                local c = (idx - 1) % cols
+                local rowCount = math.min(cols, #list - r * cols)
+                local colX = -((rowCount - 1) * 0.5) * colStep + c * colStep
+                local rowY = startY + r * rowStep
+
+                local labelTxt = (gs.language and gs.language[langId]) or NATIVE_LANG_NAMES[langId] or tostring(langId)
+                local fSz = baseFontSz
+                if langId == "br" or langId == "ch_tr" then
+                    fSz = baseFontSz * 0.80
+                end
+                local labelSpec = {
+                    text = labelTxt,
+                    widthMax = curFlagW * 1.28,
+                    top = curFlagW * 0.36,
+                    fontSize = fSz,
+                    color = "black",
+                }
+                if (langId == "ko" or langId == "ja" or langId == "ch" or langId == "ch_tr") and native and native.systemFontBold then
+                    labelSpec.font = native.systemFontBold
+                end
+
+                local btn = m.button:create({
+                    parent = self,
+                    template = "language_dialog_flag",
+                    x = colX,
+                    y = rowY,
+                    obj = {
+                        [1] = { image = langId .. "_flag", width = curFlagW },
+                        [2] = labelSpec,
+                    },
+                })
+                if btn then
+                    btn.langId = langId
+                    self.languageTable[langId] = btn
+                end
+            end
+        end
+    end
+    return (tpl ~= nil and dlgDef ~= nil)
+end
+
+ModAPI.onModule("lib.interface.main_menu.ui_language", function(res)
+    pcall(installLiveLanguageDialogHook)
+    return res
+end)
 
 ModAPI.onGameBoot(function()
     installFontRedirect()
-    -- Re-register after all mods' init scripts so late require("lib.localization.en*") runs our hook last.
-    ModAPI.onModule("lib.localization.en", applyToLocModule)
-    ModAPI.onModule("lib.localization.en_v2", applyToLocModule)
-
-    local patchedBoot = syncBootStrings(true)
+    pcall(installLiveLanguageDialogHook)
+    local curLang = (_G.main and _G.main.setting and _G.main.setting.get and _G.main.setting:get("language")) or "en"
+    syncLanguageButtonFlags(curLang)
+    local patchedBoot = syncViStringsOnGlobal()
     if timer and type(timer.performWithDelay) == "function" then
-        timer.performWithDelay(50, function()
-            syncBootStrings(false)
+        timer.performWithDelay(60, function()
+            pcall(installLiveLanguageDialogHook)
+            syncViStringsOnGlobal()
         end)
-        timer.performWithDelay(400, function()
-            syncBootStrings(false)
+        timer.performWithDelay(450, function()
+            syncViStringsOnGlobal()
         end)
     end
-    ModAPI.log(string.format("%s: boot ready (%d runtime strings synced, total dict=%d)", MOD_ID, patchedBoot, VI_COUNT))
+    ModAPI.log(string.format("%s: boot ready v%s (lang=%s, runtime_vi_synced=%d, dict=%d)",
+        MOD_ID, MOD_VERSION, tostring(curLang), patchedBoot, VI_COUNT))
 end)
+
+_G.DayRVietnamese = {
+    version = MOD_VERSION,
+    isActive = isVietnameseActive,
+    setLanguageLive = applyLanguageLive,
+}
+
+return _G.DayRVietnamese

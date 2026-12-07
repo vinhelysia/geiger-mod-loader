@@ -1,10 +1,11 @@
 {
   "id": "vietnamese_translation",
   "name": "Vietnamese Translation (Tiếng Việt 100%)",
-  "version": "2.0.6",
+  "version": "2.1.0",
   "author": "VinhElysia",
   "game_version": "1.920.1.2+",
-  "description": "100% complete clean-room Vietnamese translation for the base survival game (all 19,830 vanilla keys: menus, UI, tips, items, perks, effects, diseases, weather, cities, quests, NPCs, story, and random events) plus 100% Vietnamese translations for all published companion mods (realistic_calibers, realistic_calibers_hardcore, ak50_m21, arsenal_9x39, ash12_127x55, combat_stims, factory_tagilla_raid, nato_us_arsenal, relics_of_the_road, ru_civilian_arsenal) with full Vietnamese diacritic font support.",
+  "description": "Adds Tiếng Việt (Vietnamese) with a native Vietnam flag directly into Day R's Language Settings alongside genuine English and all base languages, with instant live language switching, full Vietnamese diacritic font support, 19,830+ base game strings, and 100% Vietnamese localization for Geiger LAN Co-op and all companion mods.",
+  "icon": "icon.png",
   "entry": "init.lua",
   "enabled": true
 }

@@ -1,0 +1,11 @@
+{
+  "id": "geiger_lan_coop",
+  "name": "Geiger LAN Co-op",
+  "version": "2.1.0",
+  "author": "VinhElysia",
+  "game_version": "1.920.1.2+",
+  "description": "Play Day R together on Wi-Fi, Phone Hotspot, or Virtual LAN across Windows, Android, macOS, and Linux with official Day R Online map player icons, unrestricted native chat, separate per-player building loot, unrestricted ground-drop & inbox parcels, co-op battle allies, 5-layer symmetric Mod Parity Guard, automatic Host Vault save sync, and automatic English / Vietnamese UI matching Day R's native Language Settings.",
+  "icon": "icon.png",
+  "entry": "init.lua",
+  "enabled": true
+}
