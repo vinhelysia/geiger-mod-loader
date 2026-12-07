@@ -2348,6 +2348,264 @@
       "icon": "assets/ammo_762x39.png"
     },
     {
+      "id": "realistic_calibers_hardcore",
+      "name": "Realistic Calibers: Hardcore Ammo Tiers & Ballistics",
+      "version": "1.0.0",
+      "author": "VinhElysia",
+      "description": "Hardcore EFT-referenced ammunition and GOST Class 1-6 ballistics add-on for Realistic Caliber Overhaul. Adds 44 real-world Low (Flesh/HP/RIP), Mid (FMJ/Ball), and High (AP) cartridges strictly where real-world loads exist, 6 diverse 12-gauge tactical shells (Magnum Buck, RIP Slug, Flechette, Poleva-6u, AP-20, Dragon's Breath), 3 KS-23 23x75mmR shells (Shrapnel-25, Barrikada, Zvezda Flashbang), 3 40x46mm grenades, universal inventory + 1-AP in-battle ammo switching, and dynamic caliber visibility.",
+      "kind": "folder",
+      "entry": "init.lua",
+      "dependencies": [
+        {
+          "id": "realistic_calibers",
+          "min_version": "1.0.0"
+        }
+      ],
+      "total_bytes": 938066,
+      "zip_path": "mod_packages/realistic_calibers_hardcore.zip",
+      "zip_size": 838498,
+      "zip_sha256": "9f8f6f56a29739194fcc6408252f2e4d3d81f827682102debc13e52a1ea9d873",
+      "files": [
+        {
+          "path": "README.md",
+          "repo_path": "mods/realistic_calibers_hardcore/README.md",
+          "size": 3039
+        },
+        {
+          "path": "assets/ammo_127x108_bzt.png",
+          "repo_path": "mods/realistic_calibers_hardcore/assets/ammo_127x108_bzt.png",
+          "size": 15339
+        },
+        {
+          "path": "assets/ammo_127x55_ps12.png",
+          "repo_path": "mods/realistic_calibers_hardcore/assets/ammo_127x55_ps12.png",
+          "size": 17057
+        },
+        {
+          "path": "assets/ammo_127x55_ps12a.png",
+          "repo_path": "mods/realistic_calibers_hardcore/assets/ammo_127x55_ps12a.png",
+          "size": 17059
+        },
+        {
+          "path": "assets/ammo_12g_dragons_breath.png",
+          "repo_path": "mods/realistic_calibers_hardcore/assets/ammo_12g_dragons_breath.png",
+          "size": 21260
+        },
+        {
+          "path": "assets/ammo_12g_flechette.png",
+          "repo_path": "mods/realistic_calibers_hardcore/assets/ammo_12g_flechette.png",
+          "size": 20040
+        },
+        {
+          "path": "assets/ammo_12g_poleva.png",
+          "repo_path": "mods/realistic_calibers_hardcore/assets/ammo_12g_poleva.png",
+          "size": 19874
+        },
+        {
+          "path": "assets/ammo_12g_rip.png",
+          "repo_path": "mods/realistic_calibers_hardcore/assets/ammo_12g_rip.png",
+          "size": 18487
+        },
+        {
+          "path": "assets/ammo_22_lr_stinger.png",
+          "repo_path": "mods/realistic_calibers_hardcore/assets/ammo_22_lr_stinger.png",
+          "size": 16066
+        },
+        {
+          "path": "assets/ammo_23x75r_barrikada.png",
+          "repo_path": "mods/realistic_calibers_hardcore/assets/ammo_23x75r_barrikada.png",
+          "size": 19324
+        },
+        {
+          "path": "assets/ammo_23x75r_zvezda.png",
+          "repo_path": "mods/realistic_calibers_hardcore/assets/ammo_23x75r_zvezda.png",
+          "size": 21280
+        },
+        {
+          "path": "assets/ammo_32_acp_jhp.png",
+          "repo_path": "mods/realistic_calibers_hardcore/assets/ammo_32_acp_jhp.png",
+          "size": 20008
+        },
+        {
+          "path": "assets/ammo_338_ap.png",
+          "repo_path": "mods/realistic_calibers_hardcore/assets/ammo_338_ap.png",
+          "size": 15933
+        },
+        {
+          "path": "assets/ammo_338_tacx.png",
+          "repo_path": "mods/realistic_calibers_hardcore/assets/ammo_338_tacx.png",
+          "size": 15139
+        },
+        {
+          "path": "assets/ammo_357_fmj.png",
+          "repo_path": "mods/realistic_calibers_hardcore/assets/ammo_357_fmj.png",
+          "size": 16545
+        },
+        {
+          "path": "assets/ammo_366_fmj.png",
+          "repo_path": "mods/realistic_calibers_hardcore/assets/ammo_366_fmj.png",
+          "size": 17038
+        },
+        {
+          "path": "assets/ammo_366_geksa.png",
+          "repo_path": "mods/realistic_calibers_hardcore/assets/ammo_366_geksa.png",
+          "size": 18174
+        },
+        {
+          "path": "assets/ammo_40x46_m406.png",
+          "repo_path": "mods/realistic_calibers_hardcore/assets/ammo_40x46_m406.png",
+          "size": 21364
+        },
+        {
+          "path": "assets/ammo_40x46_m576.png",
+          "repo_path": "mods/realistic_calibers_hardcore/assets/ammo_40x46_m576.png",
+          "size": 18080
+        },
+        {
+          "path": "assets/ammo_45_acp_fmj.png",
+          "repo_path": "mods/realistic_calibers_hardcore/assets/ammo_45_acp_fmj.png",
+          "size": 21930
+        },
+        {
+          "path": "assets/ammo_45_acp_rip.png",
+          "repo_path": "mods/realistic_calibers_hardcore/assets/ammo_45_acp_rip.png",
+          "size": 20858
+        },
+        {
+          "path": "assets/ammo_50_ae_copper.png",
+          "repo_path": "mods/realistic_calibers_hardcore/assets/ammo_50_ae_copper.png",
+          "size": 21429
+        },
+        {
+          "path": "assets/ammo_50_bmg_hp.png",
+          "repo_path": "mods/realistic_calibers_hardcore/assets/ammo_50_bmg_hp.png",
+          "size": 16227
+        },
+        {
+          "path": "assets/ammo_50_bmg_m33.png",
+          "repo_path": "mods/realistic_calibers_hardcore/assets/ammo_50_bmg_m33.png",
+          "size": 15725
+        },
+        {
+          "path": "assets/ammo_545x39_hp.png",
+          "repo_path": "mods/realistic_calibers_hardcore/assets/ammo_545x39_hp.png",
+          "size": 14636
+        },
+        {
+          "path": "assets/ammo_556x45_m855.png",
+          "repo_path": "mods/realistic_calibers_hardcore/assets/ammo_556x45_m855.png",
+          "size": 16085
+        },
+        {
+          "path": "assets/ammo_556x45_warmageddon.png",
+          "repo_path": "mods/realistic_calibers_hardcore/assets/ammo_556x45_warmageddon.png",
+          "size": 16289
+        },
+        {
+          "path": "assets/ammo_57x28_r37f.png",
+          "repo_path": "mods/realistic_calibers_hardcore/assets/ammo_57x28_r37f.png",
+          "size": 17045
+        },
+        {
+          "path": "assets/ammo_57x28_ss197.png",
+          "repo_path": "mods/realistic_calibers_hardcore/assets/ammo_57x28_ss197.png",
+          "size": 17034
+        },
+        {
+          "path": "assets/ammo_58x42_dvc12.png",
+          "repo_path": "mods/realistic_calibers_hardcore/assets/ammo_58x42_dvc12.png",
+          "size": 15771
+        },
+        {
+          "path": "assets/ammo_762x25_fmj43.png",
+          "repo_path": "mods/realistic_calibers_hardcore/assets/ammo_762x25_fmj43.png",
+          "size": 20517
+        },
+        {
+          "path": "assets/ammo_762x25_lrnpc.png",
+          "repo_path": "mods/realistic_calibers_hardcore/assets/ammo_762x25_lrnpc.png",
+          "size": 19759
+        },
+        {
+          "path": "assets/ammo_762x38r_lead.png",
+          "repo_path": "mods/realistic_calibers_hardcore/assets/ammo_762x38r_lead.png",
+          "size": 17367
+        },
+        {
+          "path": "assets/ammo_762x39_hp.png",
+          "repo_path": "mods/realistic_calibers_hardcore/assets/ammo_762x39_hp.png",
+          "size": 16966
+        },
+        {
+          "path": "assets/ammo_762x51_m80.png",
+          "repo_path": "mods/realistic_calibers_hardcore/assets/ammo_762x51_m80.png",
+          "size": 16603
+        },
+        {
+          "path": "assets/ammo_762x51_nosler.png",
+          "repo_path": "mods/realistic_calibers_hardcore/assets/ammo_762x51_nosler.png",
+          "size": 15943
+        },
+        {
+          "path": "assets/ammo_762x54r_7n37.png",
+          "repo_path": "mods/realistic_calibers_hardcore/assets/ammo_762x54r_7n37.png",
+          "size": 15771
+        },
+        {
+          "path": "assets/ammo_762x54r_spbt.png",
+          "repo_path": "mods/realistic_calibers_hardcore/assets/ammo_762x54r_spbt.png",
+          "size": 15875
+        },
+        {
+          "path": "assets/ammo_763x25_jhp.png",
+          "repo_path": "mods/realistic_calibers_hardcore/assets/ammo_763x25_jhp.png",
+          "size": 19863
+        },
+        {
+          "path": "assets/ammo_9x18_pbm.png",
+          "repo_path": "mods/realistic_calibers_hardcore/assets/ammo_9x18_pbm.png",
+          "size": 21050
+        },
+        {
+          "path": "assets/ammo_9x18_sp7.png",
+          "repo_path": "mods/realistic_calibers_hardcore/assets/ammo_9x18_sp7.png",
+          "size": 20691
+        },
+        {
+          "path": "assets/ammo_9x19_m882.png",
+          "repo_path": "mods/realistic_calibers_hardcore/assets/ammo_9x19_m882.png",
+          "size": 21360
+        },
+        {
+          "path": "assets/ammo_9x19_rip.png",
+          "repo_path": "mods/realistic_calibers_hardcore/assets/ammo_9x19_rip.png",
+          "size": 20085
+        },
+        {
+          "path": "assets/ammo_9x39_fmj.png",
+          "repo_path": "mods/realistic_calibers_hardcore/assets/ammo_9x39_fmj.png",
+          "size": 17336
+        },
+        {
+          "path": "assets/ammo_9x39_sp5.png",
+          "repo_path": "mods/realistic_calibers_hardcore/assets/ammo_9x39_sp5.png",
+          "size": 16509
+        },
+        {
+          "path": "init.lua",
+          "repo_path": "mods/realistic_calibers_hardcore/init.lua",
+          "size": 137346
+        },
+        {
+          "path": "mod.json",
+          "repo_path": "mods/realistic_calibers_hardcore/mod.json",
+          "size": 890
+        }
+      ],
+      "game_version": "1.920.1.2+",
+      "icon": "assets/ammo_9x19_rip.png"
+    },
+    {
       "id": "relics_of_the_road",
       "name": "Relics of the Road",
       "version": "0.2.2",
@@ -2764,21 +3022,21 @@
     {
       "id": "vietnamese_translation",
       "name": "Vietnamese Translation (Tiếng Việt 100%)",
-      "version": "2.0.5",
+      "version": "2.0.6",
       "author": "VinhElysia",
-      "description": "100% complete clean-room Vietnamese translation for the base survival game (all 19,830 vanilla keys: menus, UI, tips, items, perks, effects, diseases, weather, cities, quests, NPCs, story, and random events) plus 100% Vietnamese translations for all published companion mods (realistic_calibers, ak50_m21, arsenal_9x39, ash12_127x55, combat_stims, factory_tagilla_raid, nato_us_arsenal, relics_of_the_road, ru_civilian_arsenal) with full Vietnamese diacritic font support.",
+      "description": "100% complete clean-room Vietnamese translation for the base survival game (all 19,830 vanilla keys: menus, UI, tips, items, perks, effects, diseases, weather, cities, quests, NPCs, story, and random events) plus 100% Vietnamese translations for all published companion mods (realistic_calibers, realistic_calibers_hardcore, ak50_m21, arsenal_9x39, ash12_127x55, combat_stims, factory_tagilla_raid, nato_us_arsenal, relics_of_the_road, ru_civilian_arsenal) with full Vietnamese diacritic font support.",
       "kind": "folder",
       "entry": "init.lua",
       "dependencies": [],
-      "total_bytes": 2914022,
+      "total_bytes": 2938091,
       "zip_path": "mod_packages/vietnamese_translation.zip",
-      "zip_size": 811575,
-      "zip_sha256": "334d3767bc681c0a516c74558028bf556e4612a5d54b6bdc2bb928f697e83d3e",
+      "zip_size": 815201,
+      "zip_sha256": "00c6850afc70629ef418e4458747eda1ce844194bfc3cfaf9fc8305173620813",
       "files": [
         {
           "path": "README.md",
           "repo_path": "mods/vietnamese_translation/README.md",
-          "size": 2275
+          "size": 2309
         },
         {
           "path": "init.lua",
@@ -2788,7 +3046,7 @@
         {
           "path": "mod.json",
           "repo_path": "mods/vietnamese_translation/mod.json",
-          "size": 710
+          "size": 739
         },
         {
           "path": "translations/01_menus_ui_core.json",
@@ -2808,7 +3066,7 @@
         {
           "path": "translations/04_other_mods.json",
           "repo_path": "mods/vietnamese_translation/translations/04_other_mods.json",
-          "size": 43222
+          "size": 67228
         },
         {
           "path": "translations/05_survival_perks_extra.json",

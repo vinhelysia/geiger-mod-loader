@@ -1,6 +1,6 @@
-# Vietnamese Translation (`vietnamese_translation`) — 100% Complete (`v2.0.5`)
+# Vietnamese Translation (`vietnamese_translation`) — 100% Complete (`v2.0.6`)
 
-100% clean-room Vietnamese translation mod for **`1.920.1.2+`** (Windows PC & Geiger Offline, ModLoader v4.0), covering **all `19,830` vanilla strings** and **all `394` companion-mod strings** (`20,237` total entries).
+100% clean-room Vietnamese translation mod for **`1.920.1.2+`** (Windows PC & Geiger Offline, ModLoader v4.0), covering **all `19,830` vanilla strings** and **all `570` companion-mod strings** (`20,413` total entries).
 
 ## Features
 - **Full Vietnamese Diacritic Font Patch**: Redirects `russo_one` / `otomanopee` (which lack 50+ Vietnamese glyphs) to the game's built-in `freemono_bold.ttf` (74/74 Vietnamese glyphs covered) so `ă â đ ê ô ơ ư` and all tone marks render cleanly without missing-glyph boxes.
@@ -13,8 +13,9 @@
   - `09_quests_npcs.json`: 100% of quests, settlements, and NPC dialogue (`1,723` keys).
   - `10_story.json`: 100% of main story chapters (`1,156` keys).
   - `11_random_events_a.json`, `12_random_events_b.json`, `13_random_events_c.json`: 100% of random wasteland events (`6,476` keys).
-- **100% Companion Mod Coverage** (`04_other_mods.json` — `394` unique keys across all published companion mods):
+- **100% Companion Mod Coverage** (`04_other_mods.json` — `570` unique keys across all published companion mods):
   - `realistic_calibers`
+  - `realistic_calibers_hardcore`
   - `ak50_m21`
   - `arsenal_9x39`
   - `ash12_127x55`
@@ -27,4 +28,4 @@
 
 ## Verification Tooling
 Run from the repository root (`geiger_mod_catalog` / `ModAPI` localization linter):
-- Verifies all `20,237` keys across `translations/*.json` load cleanly with UTF-8 diacritics.
+- Verifies all `20,413` keys across `translations/*.json` load cleanly with UTF-8 diacritics.
