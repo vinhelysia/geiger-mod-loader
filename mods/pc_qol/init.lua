@@ -1,5 +1,5 @@
--- PC Quality-of-Life Pack (pc_qol v1.0.1)
--- Target: 1.920.1.2+ on Windows PC (ModLoader v2, Lua 5.1)
+-- PC Quality-of-Life Pack (pc_qol v1.1.0)
+-- Target: 1.920.1.2+ on Windows PC (ModLoader v4.0 / Lua 5.1)
 -- Zero save impact. Auto-skips on mobile platforms.
 
 local ModAPI = ...
@@ -20,23 +20,8 @@ local modKeys = {
     ctrl = false,
 }
 
-if not _G.__pc_qol_modkeys_installed and Runtime and type(Runtime.addEventListener) == "function" then
-    _G.__pc_qol_modkeys_installed = true
-    Runtime:addEventListener("key", function(event)
-        if type(event) == "table" and event.keyName then
-            local k = string.lower(tostring(event.keyName))
-            local isDown = (event.phase == "down")
-            if event.phase == "down" or event.phase == "up" then
-                if k == "leftshift" or k == "rightshift" or k == "shift" then
-                    modKeys.shift = isDown
-                elseif k == "leftcontrol" or k == "rightcontrol" or k == "control" then
-                    modKeys.ctrl = isDown
-                end
-            end
-        end
-        return false
-    end)
-end
+local controlMasterRef = nil
+local prevRightDown = false
 
 -- ============================================================================
 -- 1. Wider Local & Global Map Zoom (preserves vanilla LOD tier counts)
@@ -61,18 +46,19 @@ ModAPI.onModule("lib.config.map_config", function(cfg)
 end)
 
 -- ============================================================================
--- 2. ScrollView Tracking & Mouse Wheel UI Scrolling
+-- 2. Visibility, ScrollView Tracking & Mouse Wheel UI Scrolling
 -- ============================================================================
 local scrollRegistry = setmetatable({}, { __mode = "k" })
 local scrollOrder = 0
 
+local function isDisplayObjAlive(node)
+    return (type(node) == "table" or type(node) == "userdata") and node.removeSelf ~= nil
+end
+
 local function isVisibleInHierarchy(node)
     local cur = node
     for _ = 1, 32 do
-        if type(cur) ~= "table" and type(cur) ~= "userdata" then
-            return false
-        end
-        if cur.removeSelf == nil then
+        if not isDisplayObjAlive(cur) then
             return false
         end
         if cur.isVisible == false then
@@ -172,7 +158,6 @@ local function scrollViewByWheel(sv, scrollY, isShift)
             end
         end
         local step = math.max(90, math.min(240, visH * 0.28)) * mult
-        -- Windows Solar2D: scrollY > 0 means wheel scrolled down -> scroll content upward (negative Y)
         local dir = (scrollY > 0) and -1 or 1
         local newY = math.max(-maxY, math.min(0, curY + dir * step))
         pcall(sv.setScrollPosY, sv, newY, 60)
@@ -225,361 +210,171 @@ ModAPI.onModule("lib.interface.obj", function(obj)
 end)
 
 -- ============================================================================
--- 3. Help Overlay (F9) & Fullscreen Toggle (F11) & Camera Helpers
+-- 3. Game State, Fullscreen, Camera, ESC Toggle & Modal Helpers
 -- ============================================================================
-local helpOverlayGroup = nil
+local State = {}
 
-local function newQolVanillaImage(parent, relPath, cx, cy, iw, ih)
-    if type(display) ~= "table" or type(display.newImageRect) ~= "function" then
-        return nil
-    end
-    local im = nil
-    if type(system) == "table" and system.ResourceDirectory ~= nil then
-        local ok, obj = pcall(display.newImageRect, parent, relPath, system.ResourceDirectory, iw, ih)
-        if ok and obj then im = obj end
-    end
-    if not im and type(system) == "table" and system.DocumentsDirectory ~= nil then
-        local okD, objD = pcall(display.newImageRect, parent, relPath, system.DocumentsDirectory, iw, ih)
-        if okD and objD then im = objD end
-    end
-    if not im then
-        local ok2, obj2 = pcall(display.newImageRect, parent, relPath, iw, ih)
-        if ok2 and obj2 then im = obj2 end
-    end
-    if im then im.x, im.y = cx, cy end
-    return im
-end
-
-local function loadQolFont(ttfName, boldFallback)
-    if type(native) == "table" then
-        if type(native.newFont) == "function" then
-            local ok, f = pcall(native.newFont, ttfName)
-            if ok and f then return f end
-        end
-        return (boldFallback and native.systemFontBold) or native.systemFont or "Arial"
-    end
-    return "Arial"
-end
-
-local function closeHelpOverlay()
-    if helpOverlayGroup then
-        pcall(function()
-            if helpOverlayGroup.removeSelf then
-                helpOverlayGroup:removeSelf()
+function State.isCustomModWindowOpen()
+    local coop = _G.GeigerLanCoop
+    if type(coop) == "table" then
+        if type(coop.getState) == "function" then
+            local ok, st = pcall(coop.getState)
+            if ok and type(st) == "table" and st.isOpen == true then
+                return true
             end
-        end)
-        helpOverlayGroup = nil
+        elseif type(coop.view) == "table" and coop.view.isOpen == true then
+            return true
+        end
+    end
+
+    local merc = _G.MercenaryCompanion
+    if type(merc) == "table" and type(merc.UI) == "table" and type(merc.UI.isOpen) == "function" then
+        local ok, isOpen = pcall(merc.UI.isOpen)
+        if ok and isOpen == true then
+            return true
+        end
+    end
+
+    return false
+end
+
+function State.isInMemoryGameLoaded()
+    if type(main) ~= "table" or type(main.interface) ~= "table" then
+        return false
+    end
+    if main.interface.isCreated ~= true then
+        return false
+    end
+    if type(main.character) ~= "table" or type(main.character.get) ~= "function" then
+        return false
+    end
+    local okInv, inv = pcall(main.character.get, main.character, "inventory")
+    return okInv and inv ~= nil
+end
+
+function State.isInterfaceOpen(uiId)
+    if type(main) ~= "table" or type(main.interface) ~= "table" or type(main.interface.getObj) ~= "function" then
+        return false
+    end
+    local ok, obj = pcall(main.interface.getObj, main.interface, uiId)
+    return ok and type(obj) == "table" and obj.isOpen == true
+end
+
+function State.isTextInputActive()
+    if State.isCustomModWindowOpen() then
+        return true
+    end
+    for _, uiId in ipairs({ "input_dialog", "online_set_name", "chat", "moder_chat", "clan_create", "clan_search", "shop_email" }) do
+        if State.isInterfaceOpen(uiId) then
+            return true
+        end
+    end
+    return false
+end
+
+function State.hasBlockingDialogOpen()
+    for _, uiId in ipairs({ "confirm", "message", "input_dialog", "settings", "main_menu", "language_dialog", "drop", "relax", "recipe_craft", "dialog_marker", "item_obj_info", "choose_item" }) do
+        if State.isInterfaceOpen(uiId) then
+            return true
+        end
+    end
+    return false
+end
+
+function State.isTutorialActive()
+    if type(main) ~= "table" or type(main.character) ~= "table" or type(main.character.get) ~= "function" then
+        return false
+    end
+    local okT, tut = pcall(main.character.get, main.character, "tutorialInfo")
+    return okT and tut ~= nil and tut ~= false
+end
+
+function State.isBackActionRestricted()
+    if type(main) ~= "table" or type(main.cache) ~= "table" or type(main.cache.get) ~= "function" then
+        return false
+    end
+    local okR, restricted = pcall(main.cache.get, main.cache, "isBackActionRestricted")
+    return okR and restricted == true
+end
+
+function State.triggerButtonById(btnId, requireVisible)
+    if type(main) ~= "table" or type(main.button) ~= "table" or type(main.button.getObj) ~= "function" then
+        return false
+    end
+    local okGet, btn = pcall(main.button.getObj, main.button, btnId)
+    if not okGet or not isDisplayObjAlive(btn) then
+        return false
+    end
+    if requireVisible ~= false and not isVisibleInHierarchy(btn) then
+        return false
+    end
+    if type(btn._action) == "function" then
+        pcall(btn._action, btn)
         return true
     end
     return false
 end
 
-local helpScrollState = { offset = 0, maxScroll = 0, setScroll = nil }
-local qolSimViewport = nil
-
-if type(Runtime) == "table" and type(Runtime.addEventListener) == "function" and not _G.__pcQolHelpListeners then
-    _G.__pcQolHelpListeners = true
-    Runtime:addEventListener("resize", function()
-        if helpOverlayGroup and _G.__pcQolRenderHelp then
-            pcall(_G.__pcQolRenderHelp)
-        end
-    end)
+function State.closePauseSettingsMenu()
+    if State.triggerButtonById("pause_close", false) then
+        return true
+    end
+    if type(main) == "table" and type(main.game) == "table" and type(main.game.timeResume) == "function" then
+        pcall(main.game.timeResume, main.game)
+    end
+    if type(main) == "table" and type(main.interface) == "table" and type(main.interface.close) == "function" then
+        pcall(main.interface.close, main.interface, "settings")
+        return true
+    end
+    return false
 end
 
-local function renderHelpOverlay()
-    if helpOverlayGroup then
-        pcall(function() helpOverlayGroup:removeSelf() end)
-        helpOverlayGroup = nil
+function State.resumeFromMainMenuIfLoaded(mmUi)
+    if not State.isInMemoryGameLoaded() then
+        return false
     end
-    helpScrollState.setScroll = nil
-    helpScrollState.maxScroll = 0
-    if type(display) ~= "table" or type(display.newGroup) ~= "function" then
-        return
+    local resumeObj = (type(mmUi) == "table" and mmUi.gameResume) or nil
+    if resumeObj and resumeObj.isVisible == false then
+        return false
     end
-
-    local ox = tonumber(display.screenOriginX) or 0
-    local oy = tonumber(display.screenOriginY) or 0
-    local cw = tonumber(display.actualContentWidth) or tonumber(display.contentWidth) or 1280
-    local ch = tonumber(display.actualContentHeight) or tonumber(display.contentHeight) or 720
-    local topIn, leftIn, botIn, rightIn = 0, 0, 0, 0
-    if type(display.getSafeAreaInsets) == "function" then
-        local okI, tI, lI, bI, rI = pcall(display.getSafeAreaInsets)
-        if okI then
-            topIn = (type(tI) == "number" and tI > 0) and tI or 0
-            leftIn = (type(lI) == "number" and lI > 0) and lI or 0
-            botIn = (type(bI) == "number" and bI > 0) and bI or 0
-            rightIn = (type(rI) == "number" and rI > 0) and rI or 0
-        end
+    if State.triggerButtonById("mm_resume", false) then
+        return true
     end
-    if type(qolSimViewport) == "table" then
-        local n = tonumber(qolSimViewport.notch) or 0
-        local sw = math.max(320, tonumber(qolSimViewport.sw) or cw)
-        local sh = math.max(220, tonumber(qolSimViewport.sh) or ch)
-        ox, oy = 0, 0
-        cw, ch = sw, sh
-        leftIn, rightIn, topIn, botIn = n, n, 0, 0
+    if type(main) == "table" and type(main.game) == "table" and type(main.game.resumeGame) == "function" then
+        pcall(main.game.resumeGame, main.game)
+        return true
     end
+    return false
+end
 
-    local safeLeft = ox + leftIn
-    local safeTop = oy + topIn
-    local safeW = math.max(300, cw - leftIn - rightIn)
-    local safeH = math.max(220, ch - topIn - botIn)
-    local cx = safeLeft + safeW * 0.5
-    local cy = safeTop + safeH * 0.5
-    local isShort = (safeH < 460)
-    local U = math.max(0.48, math.min(1.25, math.min(safeW, safeH) / 1080.0))
-    local cardW = math.min(safeW - 16, math.min(860, math.max(300, math.floor(safeW * (isShort and 0.92 or 0.74)))))
-    local cardH = math.min(safeH - 16, math.min(680, math.max(204, math.floor(safeH * (isShort and 0.92 or 0.86)))))
-
-    local group = display.newGroup()
-    helpOverlayGroup = group
-
-    local backdrop = newQolVanillaImage(group, "image/texture/bg_net.jpg", cx, cy, cw * 1.6, ch * 1.6)
-    if backdrop then
-        backdrop:setFillColor(0.8, 0.8, 0.8, 0.90)
-    else
-        backdrop = display.newRect(group, cx, cy, cw * 2, ch * 2)
-        if backdrop and backdrop.setFillColor then backdrop:setFillColor(0, 0, 0, 0.68) end
+function State.tryTriggerModalConfirm()
+    if type(main) ~= "table" or type(main.interface) ~= "table" or type(main.interface.getOpenedInterfaceList) ~= "function" then
+        return false
     end
-    if backdrop and backdrop.addEventListener then
-        backdrop:addEventListener("tap", function()
-            closeHelpOverlay()
-            return true
-        end)
-        backdrop:addEventListener("touch", function()
-            return true
-        end)
+    local okList, opened = pcall(main.interface.getOpenedInterfaceList, main.interface)
+    if not okList or type(opened) ~= "table" then
+        return false
     end
-
-    local panel = newQolVanillaImage(group, "image/texture/bg_paper.jpg", cx, cy, cardW, cardH)
-    if panel then
-        panel:setFillColor(1.0, 0.90, 0.80, 1)
-    else
-        panel = display.newRect(group, cx, cy, cardW, cardH)
-        if panel and panel.setFillColor then panel:setFillColor(0.76, 0.64, 0.48, 0.98) end
-    end
-    if panel and panel.addEventListener then
-        panel:addEventListener("tap", function() return true end)
-        panel:addEventListener("touch", function() return true end)
-    end
-
-    local edgeT = math.max(7, math.min(14, 12 * U))
-    local topE = newQolVanillaImage(group, "image/texture/edge_leather.png", cx, cy - cardH * 0.5 + edgeT * 0.5, cardW, edgeT)
-    if topE then topE.yScale = -1 end
-    newQolVanillaImage(group, "image/texture/edge_leather.png", cx, cy + cardH * 0.5 - edgeT * 0.5, cardW, edgeT)
-    local leftE = newQolVanillaImage(group, "image/texture/edge_leather.png", cx - cardW * 0.5 + edgeT * 0.5, cy, cardH, edgeT)
-    if leftE then leftE.rotation = 90 end
-    local rightE = newQolVanillaImage(group, "image/texture/edge_leather.png", cx + cardW * 0.5 - edgeT * 0.5, cy, cardH, edgeT)
-    if rightE then rightE.rotation = -90 end
-
-    local cSz = math.max(20, math.min(44, 38 * U))
-    local corners = { { -1, -1, 0 }, { 1, -1, 90 }, { 1, 1, 180 }, { -1, 1, -90 } }
-    for _, c in ipairs(corners) do
-        local ci = newQolVanillaImage(group, "image/interface/leather_corner.png",
-            cx + c[1] * (cardW * 0.5 - cSz * 0.42), cy + c[2] * (cardH * 0.5 - cSz * 0.42), cSz, cSz)
-        if ci then ci.rotation = c[3] end
-    end
-
-    local titleFont = loadQolFont("russo_one.ttf", true)
-    local monoFont  = loadQolFont("freemono_bold.ttf", true)
-    local bodyFont  = loadQolFont("freemono.ttf", false)
-
-    local hdrH = isShort and 30 or math.max(36, math.floor(cardH * 0.088))
-    local titleY = cy - cardH * 0.5 + edgeT + hdrH * 0.5 + 4
-    local hdrW = cardW - edgeT * 2 - 16
-    local hdrBg = newQolVanillaImage(group, "image/interface/bg/name_bg.png", cx, titleY, hdrW, hdrH)
-    if hdrBg then hdrBg:setFillColor(0.22, 0.14, 0.07, 0.92) end
-
-    local helpSz = math.floor(hdrH * 0.56)
-    local helpIc = newQolVanillaImage(group, "image/interface/icon/icon_help.png", cx - hdrW * 0.5 + helpSz * 0.85, titleY, helpSz, helpSz)
-    if helpIc then helpIc:setFillColor(0.98, 0.88, 0.58, 0.96) end
-
-    local closeSz = math.floor(hdrH * 0.78)
-    local closeX = cx + hdrW * 0.5 - closeSz * 0.62
-    local titleLeft = cx - hdrW * 0.5 + helpSz * 1.55
-    local titleMaxW = math.max(120, (closeX - closeSz * 0.6) - titleLeft - 8)
-    local title = display.newText({
-        parent = group,
-        text = "SURVIVOR FIELD CONTROLS  [F9]",
-        x = titleLeft,
-        y = titleY,
-        width = titleMaxW,
-        font = titleFont,
-        fontSize = math.max(11, math.min(19, math.floor(hdrH * 0.40))),
-    })
-    if title then
-        pcall(function() title.anchorX = 0 end)
-        if title.setFillColor then title:setFillColor(1.0, 0.92, 0.74) end
-    end
-
-    local closeBtn = newQolVanillaImage(group, "image/interface/buttons/button2.png", closeX, titleY, closeSz, closeSz)
-    if not closeBtn then
-        closeBtn = display.newRect(group, closeX, titleY, closeSz, closeSz)
-    end
-    if closeBtn then
-        closeBtn:setFillColor(0.82, 0.36, 0.30, 1)
-        closeBtn:addEventListener("tap", function() closeHelpOverlay(); return true end)
-        closeBtn:addEventListener("touch", function(e)
-            if e.phase == "ended" then closeHelpOverlay() end
-            return true
-        end)
-    end
-    newQolVanillaImage(group, "image/interface/buttons/shop_button2.png", closeX, titleY, closeSz * 0.58, closeSz * 0.58)
-
-    local rows = {
-        { "I  /  Tab", "Inventory" },
-        { "E", "Equipment" },
-        { "C", "Camp" },
-        { "Q  /  J", "Quests / Journal" },
-        { "G", "Ground / Drop List" },
-        { "B", "Caps Shop" },
-        { "P", "Character / Perks" },
-        { "WASD  /  Arrows", "Pan overworld map" },
-        { "Home  /  Space", "Recenter camera on survivor" },
-        { "Wheel  /  Ctrl+Wheel", "Smooth / fast map zoom" },
-        { "Wheel / Shift+Wheel", "Scroll UI lists (fast with Shift)" },
-        { "Right-Click / Esc", "Close active modal or dialog" },
-        { "F11", "Toggle Fullscreen / Windowed" },
-        { "F9", "Toggle this Field Manual" },
-    }
-
-    local listTop = titleY + hdrH * 0.5 + (isShort and 8 or 14)
-    local listBottom = cy + cardH * 0.5 - edgeT - (isShort and 8 or 14)
-    local listH = math.max(96, listBottom - listTop)
-    local listCy = (listTop + listBottom) * 0.5
-    local listW = hdrW
-    local minRowH = isShort and 24 or 30
-    local rowStep = math.max(minRowH, listH / #rows)
-    local contentH = #rows * rowStep
-    local maxScroll = math.max(0, contentH - listH)
-    helpScrollState.maxScroll = maxScroll
-    helpScrollState.offset = math.max(0, math.min(helpScrollState.offset or 0, maxScroll))
-
-    local okCont, cont = pcall(display.newContainer, group, listW, listH)
-    if not okCont or not cont then
-        cont = display.newGroup()
-        group:insert(cont)
-    end
-    cont.x, cont.y = cx, listCy
-    local hitBg = display.newRect(cont, 0, 0, listW, listH)
-    hitBg:setFillColor(0, 0, 0, 0.01)
-
-    local inner = display.newGroup()
-    cont:insert(inner)
-    inner.y = -listH * 0.5 - helpScrollState.offset
-
-    local thumbRect, trackH, thumbH = nil, listH - 8, listH - 8
-    if maxScroll > 0 then
-        local barW = 6
-        local barX = listW * 0.5 - barW * 0.5 - 2
-        local trackBg = display.newRect(cont, barX, 0, barW, trackH)
-        trackBg:setFillColor(0.14, 0.10, 0.06, 0.58)
-        thumbH = math.max(20, math.floor(trackH * (listH / contentH)))
-        thumbRect = display.newRect(cont, barX, 0, barW, thumbH)
-        thumbRect:setFillColor(0.86, 0.68, 0.28, 0.92)
-    end
-
-    local function setHelpScroll(newVal)
-        helpScrollState.offset = math.max(0, math.min(newVal, maxScroll))
-        inner.y = -listH * 0.5 - helpScrollState.offset
-        if thumbRect and maxScroll > 0 then
-            local ratio = helpScrollState.offset / maxScroll
-            thumbRect.y = -trackH * 0.5 + thumbH * 0.5 + ratio * (trackH - thumbH)
-        end
-    end
-    helpScrollState.setScroll = setHelpScroll
-    setHelpScroll(helpScrollState.offset)
-
-    if maxScroll > 0 then
-        local dragStartY, dragStartOff, dragging = 0, 0, false
-        hitBg:addEventListener("touch", function(ev)
-            if ev.phase == "began" then
-                dragging = true
-                dragStartY = ev.y or 0
-                dragStartOff = helpScrollState.offset
-                local stg = display.getCurrentStage and display.getCurrentStage()
-                if stg and stg.setFocus then stg:setFocus(hitBg, ev.id) end
-                return true
-            elseif dragging then
-                if ev.phase == "moved" then
-                    setHelpScroll(dragStartOff - ((ev.y or dragStartY) - dragStartY))
-                    return true
-                elseif ev.phase == "ended" or ev.phase == "cancelled" then
-                    dragging = false
-                    local stg = display.getCurrentStage and display.getCurrentStage()
-                    if stg and stg.setFocus then stg:setFocus(nil, ev.id) end
-                    return true
-                end
+    for i = 1, #opened do
+        local entry = opened[i]
+        if type(entry) == "table" and entry.isOpen then
+            local id = entry.id
+            if id == "confirm" then
+                return State.triggerButtonById("confirm_ok", true)
+            elseif id == "message" then
+                return State.triggerButtonById("message_close", true)
+            elseif id == "drop" then
+                return State.triggerButtonById("item_drop_ok", true)
+            elseif id == "relax" then
+                return State.triggerButtonById("relax_ok", true)
+            elseif id == "recipe_craft" then
+                return State.triggerButtonById("ci_start", true)
+            elseif id == "settings" or id == "main_menu" or id == "input_dialog" then
+                return false
             end
-            return true
-        end)
-    end
-
-    local keyBadgeW = listW * 0.36
-    local keyCenterX = -listW * 0.48 + keyBadgeW * 0.5
-    local rightX = -listW * 0.08
-
-    for i, pair in ipairs(rows) do
-        local y = (i - 0.5) * rowStep
-        if i > 1 then
-            local div = newQolVanillaImage(inner, "image/texture/dotted_line.png", 0, y - rowStep * 0.5, listW * 0.96, 2)
-            if div then div:setFillColor(0, 0, 0, 0.32) end
-        end
-
-        local badgeH = math.min(26, rowStep * 0.78)
-        local keyBg = newQolVanillaImage(inner, "image/interface/bg/currency_bg3.png", keyCenterX, y, keyBadgeW, badgeH)
-        if not keyBg then
-            keyBg = display.newRect(inner, keyCenterX, y, keyBadgeW, badgeH)
-            if keyBg and keyBg.setFillColor then keyBg:setFillColor(0.14, 0.10, 0.05, 0.90) end
-        end
-
-        local kTxt = display.newText({
-            parent = inner,
-            text = pair[1],
-            x = keyCenterX,
-            y = y,
-            width = keyBadgeW - 10,
-            font = monoFont,
-            fontSize = math.max(9.5, math.min(15, math.floor(badgeH * 0.55))),
-            align = "center",
-        })
-        if kTxt and kTxt.setFillColor then
-            kTxt:setFillColor(0.98, 0.91, 0.72)
-        end
-
-        local vTxt = display.newText({
-            parent = inner,
-            text = pair[2],
-            x = rightX,
-            y = y,
-            width = listW * 0.52,
-            font = bodyFont,
-            fontSize = math.max(10, math.min(16, math.floor(rowStep * 0.50))),
-            align = "left",
-        })
-        if vTxt then
-            pcall(function() vTxt.anchorX = 0 end)
-            if vTxt.setFillColor then vTxt:setFillColor(0.16, 0.11, 0.05) end
         end
     end
-end
-_G.__pcQolRenderHelp = renderHelpOverlay
-_G.__pcQolApi = {
-    openHelp = renderHelpOverlay,
-    closeHelp = closeHelpOverlay,
-    isOpen = function() return helpOverlayGroup ~= nil end,
-    setSimulatedViewport = function(sw, sh, notch)
-        if not sw or not sh then qolSimViewport = nil else qolSimViewport = { sw = sw, sh = sh, notch = notch or 0 } end
-        if helpOverlayGroup then renderHelpOverlay() end
-    end,
-}
-
-local function toggleHelpOverlay()
-    if closeHelpOverlay() then
-        return
-    end
-    helpScrollState.offset = 0
-    renderHelpOverlay()
+    return false
 end
 
 local function toggleFullscreen()
@@ -603,6 +398,14 @@ local function isMapInteractive(control)
     end
     local ok, res = pcall(control.checkMapKeyEvent, control)
     return ok and res == true
+end
+
+local function isGlobalMapOpen()
+    return type(main) == "table"
+        and type(main.map) == "table"
+        and type(main.map.global) == "table"
+        and type(main.map.global.checkOpen) == "function"
+        and main.map.global:checkOpen() == true
 end
 
 local function isTutorialFixedMap()
@@ -647,27 +450,567 @@ local function recenterOnPlayer()
     return false
 end
 
--- ============================================================================
--- 4. Unified Mouse Handler (replaces vanilla map wheel listener cleanly)
--- ============================================================================
-local controlMasterRef = nil
-local prevRightDown = false
+local function isCutsceneOrDreamOpen()
+    return State.isInterfaceOpen("cutscene") or State.isInterfaceOpen("dream")
+end
 
+local function isPlayerMovingOrHasTarget()
+    if type(main) ~= "table" or type(main.cache) ~= "table" or type(main.cache.get) ~= "function" then
+        return false
+    end
+    local okGo, isGoing = pcall(main.cache.get, main.cache, "go")
+    local okLast, isLast = pcall(main.cache.get, main.cache, "isLastStep")
+    if (okGo and isGoing) and not (okLast and isLast) then
+        return true
+    end
+    local okTgt, targetPos = pcall(main.cache.get, main.cache, "targetPos")
+    local okPos, curPos = false, nil
+    if type(main.character) == "table" and type(main.character.get) == "function" then
+        okPos, curPos = pcall(main.character.get, main.character, "position")
+    end
+    if okTgt and type(targetPos) == "table" and okPos and type(curPos) == "table" then
+        if targetPos.x ~= curPos.x or targetPos.y ~= curPos.y then
+            return true
+        end
+    end
+    return false
+end
+
+-- ============================================================================
+-- 4. Module-Scope Key Listener (Shift/Ctrl tracking + Battle popup ESC/Enter)
+-- ============================================================================
+if not _G.__pc_qol_modkeys_installed and Runtime and type(Runtime.addEventListener) == "function" then
+    _G.__pc_qol_modkeys_installed = true
+    Runtime:addEventListener("key", function(event)
+        if type(event) ~= "table" or not event.keyName then
+            return false
+        end
+        local k = string.lower(tostring(event.keyName))
+        local isDown = (event.phase == "down")
+        if event.phase == "down" or event.phase == "up" then
+            if k == "leftshift" or k == "rightshift" or k == "shift" then
+                modKeys.shift = isDown
+            elseif k == "leftcontrol" or k == "rightcontrol" or k == "control" then
+                modKeys.ctrl = isDown
+            end
+        end
+
+        if isDown and event.isRepeat ~= true then
+            local finishOk = type(main) == "table"
+                and type(main.loading) == "table"
+                and type(main.loading.checkFinish) == "function"
+                and select(2, pcall(main.loading.checkFinish, main.loading)) == true
+
+            if finishOk and not State.isCustomModWindowOpen() and type(main.cache) == "table" and type(main.cache.get) == "function" then
+                local okB, isBattle = pcall(main.cache.get, main.cache, "isBattle")
+                local okA, isAnim = pcall(main.cache.get, main.cache, "isAnimBattle")
+                if okB and isBattle == true and not (okA and isAnim == true) then
+                    if k == "escape" or k == "back" then
+                        if not State.isBackActionRestricted()
+                            and type(main.interface) == "table"
+                            and type(main.interface.closeCurrentInterface) == "function" then
+                            local okC, closed = pcall(main.interface.closeCurrentInterface, main.interface, { isBackAction = true })
+                            if okC and closed == true then
+                                return true
+                            end
+                        end
+                    elseif k == "enter" or k == "numpadenter" then
+                        if State.tryTriggerModalConfirm() then
+                            return true
+                        end
+                    end
+                end
+            end
+        end
+        return false
+    end)
+end
+
+-- ============================================================================
+-- 5. On-Button PC Keycap Badges (Zero anchorChildren Layout Shift)
+-- ============================================================================
+local Badges = {
+    count = 0,
+    font = nil,
+}
+
+local BUTTON_BADGE_SPECS = {
+    -- Bottom HUD bar (ui_game_bottom)
+    panel_clan_chat = { label = "T", anchor = "bl_hud" },
+    panel_clan      = { label = "O", anchor = "bl_hud" },
+    panel_character = { label = "P", anchor = "bl_hud" },
+    panel_quest     = { label = "Q", anchor = "bl_hud" },
+    panel_shop      = { label = "B", anchor = "bl_hud" },
+    panel_inventory = { label = "I", anchor = "bl_hud" },
+    panel_droplist  = { label = "G", anchor = "bl_hud" },
+    panel_camp      = { label = "C", anchor = "bl_hud" },
+
+    -- Character popup sub-menu (panel_list)
+    panel_disease   = { label = "H", anchor = "bl_sub" },
+    panel_perk      = { label = "K", anchor = "bl_sub" },
+    panel_ally      = { label = "L", anchor = "bl_sub" },
+    panel_mail      = { label = "U", anchor = "bl_sub" },
+
+    -- Overworld navigator Move / Stop button
+    nav_move        = { label = "SPACE", anchor = "bc" },
+
+    -- Area / Inventory / Droplist quick actions
+    area_search_location  = { label = "F", anchor = "br" },
+    area_base_open        = { label = "F", anchor = "br" },
+    area_story_start      = { label = "F", anchor = "br" },
+    droplist_pickup_all   = { label = "X", anchor = "br" },
+    droplist_search_all   = { label = "V", anchor = "br" },
+    droplist_sorting      = { label = "Z", anchor = "br" },
+    inventory_sorting     = { label = "Z", anchor = "br" },
+    inventory_arrow_left  = { label = "A", anchor = "bc" },
+    inventory_arrow_right = { label = "D", anchor = "bc" },
+    droplist_arrow_left   = { label = "A", anchor = "bc" },
+    droplist_arrow_right  = { label = "D", anchor = "bc" },
+
+    -- Primary Confirm / OK / Start modal buttons
+    confirm_ok      = { label = "ENTER", anchor = "br" },
+    message_close   = { label = "ENTER", anchor = "br" },
+    item_drop_ok    = { label = "ENTER", anchor = "br" },
+    relax_ok        = { label = "ENTER", anchor = "br" },
+    ci_start        = { label = "ENTER", anchor = "br" },
+
+    -- Close / Cancel buttons (ESC)
+    pause_close       = { label = "ESC", anchor = "bc" },
+    area_cross        = { label = "ESC", anchor = "bc" },
+    item_cross        = { label = "ESC", anchor = "bc" },
+    equipment_cross   = { label = "ESC", anchor = "bc" },
+    quest_cross       = { label = "ESC", anchor = "bc" },
+    camp_close_button = { label = "ESC", anchor = "bc" },
+    map_global_close  = { label = "ESC", anchor = "bc" },
+    ci_close          = { label = "ESC", anchor = "bc" },
+    confirm_cancel    = { label = "ESC", anchor = "br" },
+    relax_cancel      = { label = "ESC", anchor = "br" },
+    item_drop_cancel  = { label = "ESC", anchor = "br" },
+
+    -- Main menu Resume (only shown when returning to an already-loaded in-memory game)
+    mm_resume         = { label = "ESC", anchor = "br", onlyWhenGameLoaded = true },
+}
+
+local function loadBadgeFont()
+    if Badges.font ~= nil then
+        return Badges.font
+    end
+    if type(native) == "table" then
+        if type(native.newFont) == "function" then
+            local ok, f = pcall(native.newFont, "russo_one.ttf")
+            if ok and f then
+                Badges.font = f
+                return f
+            end
+        end
+        Badges.font = native.systemFontBold or native.systemFont or "Arial"
+        return Badges.font
+    end
+    Badges.font = "Arial"
+    return Badges.font
+end
+
+local function newKeyRect(parent, w, h, radius)
+    if type(display) ~= "table" then
+        return nil
+    end
+    if type(display.newRoundedRect) == "function" then
+        local ok, r = pcall(display.newRoundedRect, parent, 0, 0, w, h, radius)
+        if ok and r then
+            return r
+        end
+    end
+    if type(display.newRect) == "function" then
+        local ok2, r2 = pcall(display.newRect, parent, 0, 0, w, h)
+        if ok2 and r2 then
+            return r2
+        end
+    end
+    return nil
+end
+
+local function measureButtonBaseDims(btn, anchorMode)
+    if not isDisplayObjAlive(btn) then
+        return 0, 0
+    end
+    if anchorMode == "tl_circle" and type(btn.obj) == "table" and isDisplayObjAlive(btn.obj[2]) then
+        local c = btn.obj[2]
+        local cw = (tonumber(c.width) or 0) * math.abs(tonumber(c.xScale) or 1)
+        local ch = (tonumber(c.height) or 0) * math.abs(tonumber(c.yScale) or 1)
+        if cw > 12 and ch > 12 then
+            return cw, ch
+        end
+    end
+
+    local w = tonumber(btn._width) or tonumber(btn.width) or 0
+    local h = tonumber(btn._height) or tonumber(btn.height) or 0
+    if (w <= 0 or h <= 0) and type(btn.obj) == "table" and isDisplayObjAlive(btn.obj[1]) then
+        local o = btn.obj[1]
+        w = (tonumber(o.width) or 0) * math.abs(tonumber(o.xScale) or 1)
+        h = (tonumber(o.height) or 0) * math.abs(tonumber(o.yScale) or 1)
+    end
+    return w, h
+end
+
+function Badges.attach(btn, label, anchorMode, opts)
+    if type(display) ~= "table" or type(display.newGroup) ~= "function" then
+        return false
+    end
+    if not isDisplayObjAlive(btn) or type(label) ~= "string" or label == "" then
+        return false
+    end
+
+    if btn.__pcQolBadgeLabel == label and isDisplayObjAlive(btn.__pcQolBadgeGroup) then
+        if type(opts) == "table" and opts.onlyWhenGameLoaded then
+            btn.__pcQolBadgeGroup.isVisible = State.isInMemoryGameLoaded()
+        end
+        pcall(btn.__pcQolBadgeGroup.toFront, btn.__pcQolBadgeGroup)
+        return true
+    end
+
+    if isDisplayObjAlive(btn.__pcQolBadgeGroup) then
+        pcall(btn.__pcQolBadgeGroup.removeSelf, btn.__pcQolBadgeGroup)
+        btn.__pcQolBadgeGroup = nil
+        btn.__pcQolBadgeLabel = nil
+    end
+
+    local baseW, baseH = measureButtonBaseDims(btn, anchorMode)
+    if baseW < 24 or baseH < 20 then
+        return false
+    end
+
+    local shk = tonumber(_G.SHK) or 1080
+    local bh
+    if baseH < shk * 0.072 then
+        bh = math.floor(shk * 0.020)
+    elseif baseH < shk * 0.096 then
+        bh = math.floor(shk * 0.0215)
+    else
+        bh = math.floor(shk * 0.026)
+    end
+    bh = math.max(16, math.min(bh, math.floor(baseH * 0.40), math.floor(baseH - 6)))
+
+    local n = string.len(label)
+    local bw
+    if n == 1 then
+        bw = math.max(bh + 2, math.floor(bh * 1.14))
+    elseif n <= 3 then
+        bw = math.floor(bh * 2.05)
+    else
+        bw = math.floor(bh * 2.85)
+    end
+    bw = math.max(18, math.min(bw, math.floor(baseW - 6)))
+
+    if bw < 16 or bh < 14 then
+        return false
+    end
+
+    -- Keep outer shadow strictly inside button bounds so anchorChildren=true never shifts
+    local shadowW = math.min(baseW - 4, bw + 3)
+    local shadowH = math.min(baseH - 4, bh + 3)
+    local rimW = math.max(12, shadowW - 2)
+    local rimH = math.max(10, shadowH - 2)
+    local faceW = math.max(10, rimW - 2)
+    local faceH = math.max(8, rimH - 2)
+
+    local maxX = math.max(0, (baseW - shadowW) * 0.5 - 2)
+    local maxY = math.max(0, (baseH - shadowH) * 0.5 - 2)
+
+    local bx, by = 0, 0
+    if anchorMode == "bl_hud" then
+        bx = -baseW * 0.5 + shadowW * 0.5 + 8
+        by = baseH * 0.5 - shadowH * 0.5 - 18
+    elseif anchorMode == "bl_sub" then
+        bx = -baseW * 0.5 + shadowW * 0.5 + 10
+        by = baseH * 0.5 - shadowH * 0.5 - 9
+    elseif anchorMode == "ml" then
+        bx = -baseW * 0.5 + shadowW * 0.5 + 8
+        by = 0
+    elseif anchorMode == "bc" then
+        bx = 0
+        by = baseH * 0.5 - shadowH * 0.5 - 2
+    elseif anchorMode == "tl_circle" then
+        bx = -baseW * 0.31
+        by = -baseH * 0.31
+    else -- "br"
+        bx = baseW * 0.5 - shadowW * 0.5 - 6
+        by = baseH * 0.5 - shadowH * 0.5 - 5
+    end
+
+    bx = math.max(-maxX, math.min(maxX, bx))
+    by = math.max(-maxY, math.min(maxY, by))
+
+    local badgeGrp = display.newGroup()
+    badgeGrp.x = bx
+    badgeGrp.y = by
+
+    local isEsc = (label == "ESC")
+
+    local shadow = newKeyRect(badgeGrp, shadowW, shadowH, 5)
+    if shadow and shadow.setFillColor then
+        shadow:setFillColor(0.03, 0.02, 0.02, 0.90)
+    end
+
+    local rim = newKeyRect(badgeGrp, rimW, rimH, 4)
+    if rim and rim.setFillColor then
+        if isEsc then
+            rim:setFillColor(0.96, 0.68, 0.32, 0.95)
+        else
+            rim:setFillColor(0.88, 0.73, 0.40, 0.92)
+        end
+    end
+
+    local face = newKeyRect(badgeGrp, faceW, faceH, 3.5)
+    if face and face.setFillColor then
+        face:setFillColor(0.12, 0.10, 0.08, 0.95)
+    end
+
+    if type(display.newRect) == "function" then
+        local hiW = math.max(4, faceW - 4)
+        local okHi, hi = pcall(display.newRect, badgeGrp, 0, -faceH * 0.5 + 1.5, hiW, 1.5)
+        if okHi and hi and hi.setFillColor then
+            hi:setFillColor(1.0, 0.94, 0.76, 0.22)
+        end
+    end
+
+    if type(display.newText) == "function" then
+        local fontMult = (n == 1 and 0.66) or (n <= 3 and 0.56) or 0.48
+        local fSize = math.max(10, math.floor(faceH * fontMult))
+        local okTxt, txt = pcall(display.newText, {
+            parent = badgeGrp,
+            text = label,
+            x = 0,
+            y = 0,
+            font = loadBadgeFont(),
+            fontSize = fSize,
+        })
+        if okTxt and txt and txt.setFillColor then
+            if isEsc then
+                txt:setFillColor(1.0, 0.88, 0.54, 1.0)
+            else
+                txt:setFillColor(1.0, 0.94, 0.76, 1.0)
+            end
+            if txt.width and txt.width > (faceW - 4) and txt.width > 0 then
+                local sc = (faceW - 4) / txt.width
+                txt.xScale = sc
+                txt.yScale = sc
+            end
+        end
+    end
+
+    if type(opts) == "table" and opts.onlyWhenGameLoaded then
+        badgeGrp.isVisible = State.isInMemoryGameLoaded()
+    end
+
+    if type(btn.insert) == "function" then
+        btn:insert(badgeGrp)
+    end
+
+    btn.__pcQolBadgeGroup = badgeGrp
+    btn.__pcQolBadgeLabel = label
+    btn.__pcQolBadgeOnlyLoaded = (type(opts) == "table" and opts.onlyWhenGameLoaded == true)
+    Badges.count = Badges.count + 1
+
+    if type(btn.update) == "function" and not btn.__pcQolUpdateWrapped then
+        btn.__pcQolUpdateWrapped = true
+        local origBtnUpdate = btn.update
+        btn.update = function(selfBtn, ...)
+            local r1, r2, r3 = origBtnUpdate(selfBtn, ...)
+            if isDisplayObjAlive(selfBtn.__pcQolBadgeGroup) then
+                if selfBtn.__pcQolBadgeOnlyLoaded then
+                    selfBtn.__pcQolBadgeGroup.isVisible = State.isInMemoryGameLoaded()
+                end
+                pcall(selfBtn.__pcQolBadgeGroup.toFront, selfBtn.__pcQolBadgeGroup)
+            end
+            return r1, r2, r3
+        end
+    end
+
+    return true
+end
+
+function Badges.decorateNavigator(navUi)
+    if type(navUi) ~= "table" and type(navUi) ~= "userdata" then
+        return
+    end
+    if type(navUi.navTable) == "table" then
+        if navUi.navTable.nav_pause then
+            Badges.attach(navUi.navTable.nav_pause, "ESC", "bc")
+        end
+        if navUi.navTable.nav_map_global then
+            Badges.attach(navUi.navTable.nav_map_global, "M", "bc")
+        end
+        if navUi.navTable.nav_marker then
+            Badges.attach(navUi.navTable.nav_marker, "N", "bc")
+        end
+    end
+    if type(navUi.hotBarTable) == "table" then
+        for slotIdx = 1, 4 do
+            local slotBtn = navUi.hotBarTable[slotIdx]
+            if slotBtn then
+                Badges.attach(slotBtn, tostring(slotIdx), "tl_circle")
+            end
+        end
+    end
+    if navUi.moveButton then
+        Badges.attach(navUi.moveButton, "SPACE", "bc")
+    end
+end
+
+function Badges.syncMainMenuResume(mmUi)
+    local loaded = State.isInMemoryGameLoaded()
+    local btn = (type(mmUi) == "table" and mmUi.gameResume) or nil
+    if not isDisplayObjAlive(btn) and type(main) == "table" and type(main.button) == "table" and type(main.button.getObj) == "function" then
+        local okG, b = pcall(main.button.getObj, main.button, "mm_resume")
+        if okG then btn = b end
+    end
+    if isDisplayObjAlive(btn) then
+        if isDisplayObjAlive(btn.__pcQolBadgeGroup) then
+            btn.__pcQolBadgeGroup.isVisible = loaded
+            pcall(btn.__pcQolBadgeGroup.toFront, btn.__pcQolBadgeGroup)
+        else
+            Badges.attach(btn, "ESC", "br", { onlyWhenGameLoaded = true })
+        end
+    end
+end
+
+-- Hook Surface 1: lib.interface.button_logic (button creation)
+ModAPI.onModule("lib.interface.button_logic", function(buttonLogic)
+    if type(buttonLogic) ~= "table" or type(buttonLogic.create) ~= "function" then
+        return buttonLogic
+    end
+    if not _G.__pc_qol_button_logic_wrapped then
+        _G.__pc_qol_button_logic_wrapped = true
+        local origCreate = buttonLogic.create
+        buttonLogic.create = function(self, params, ...)
+            local btn = origCreate(self, params, ...)
+            if isDisplayObjAlive(btn) then
+                local bid = (type(params) == "table" and params.id) or btn._buttonId
+                local spec = bid and BUTTON_BADGE_SPECS[bid] or nil
+                if spec then
+                    pcall(Badges.attach, btn, spec.label, spec.anchor, spec)
+                end
+            end
+            return btn
+        end
+        ModAPI.log("pc_qol: hooked lib.interface.button_logic.create for PC keycap badges")
+    end
+    return buttonLogic
+end)
+
+-- Hook Surface 2: lib.interface.ui_logic (universal ESC on buttonClose + dynamic navigator/main_menu)
+ModAPI.onModule("lib.interface.ui_logic", function(uiLogic)
+    if type(uiLogic) ~= "table" or type(uiLogic.create) ~= "function" then
+        return uiLogic
+    end
+    if not _G.__pc_qol_ui_logic_wrapped then
+        _G.__pc_qol_ui_logic_wrapped = true
+        local origUiCreate = uiLogic.create
+        uiLogic.create = function(self, params, ...)
+            local uiObj = origUiCreate(self, params, ...)
+            if isDisplayObjAlive(uiObj) then
+                local uiId = uiObj.id
+                -- Universal ESC badge on buttonClose (NEVER on settings.buttonClose which is Main Menu)
+                if uiId ~= "settings" and uiObj.notBackClose ~= true and isDisplayObjAlive(uiObj.buttonClose) then
+                    if not isDisplayObjAlive(uiObj.buttonClose.__pcQolBadgeGroup) then
+                        local bw0, bh0 = measureButtonBaseDims(uiObj.buttonClose, "bc")
+                        local mode = (bw0 <= bh0 * 1.45) and "bc" or "br"
+                        pcall(Badges.attach, uiObj.buttonClose, "ESC", mode)
+                    end
+                end
+
+                if uiId == "game_navigator" then
+                    pcall(Badges.decorateNavigator, uiObj)
+                    if not uiObj.__pcQolNavWrapped then
+                        uiObj.__pcQolNavWrapped = true
+                        for _, fnName in ipairs({ "updateAfterOpen", "updateTick10", "update" }) do
+                            if type(uiObj[fnName]) == "function" then
+                                local origFn = uiObj[fnName]
+                                uiObj[fnName] = function(selfNav, ...)
+                                    local r1, r2 = origFn(selfNav, ...)
+                                    pcall(Badges.decorateNavigator, selfNav)
+                                    return r1, r2
+                                end
+                            end
+                        end
+                    end
+                elseif uiId == "main_menu" then
+                    pcall(Badges.syncMainMenuResume, uiObj)
+                    if not uiObj.__pcQolMainMenuWrapped then
+                        uiObj.__pcQolMainMenuWrapped = true
+                        for _, fnName in ipairs({ "updateBeforeOpen", "updateAfterOpen", "update" }) do
+                            if type(uiObj[fnName]) == "function" then
+                                local origFn = uiObj[fnName]
+                                uiObj[fnName] = function(selfMm, ...)
+                                    local r1, r2 = origFn(selfMm, ...)
+                                    pcall(Badges.syncMainMenuResume, selfMm)
+                                    return r1, r2
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+            return uiObj
+        end
+        ModAPI.log("pc_qol: hooked lib.interface.ui_logic.create for ESC & navigator keycap badges")
+    end
+    return uiLogic
+end)
+
+-- Hook Surface 3: lib.interface.ui_function (fix ESC/Right-Click closing settings & resuming from main_menu)
+ModAPI.onModule("lib.interface.ui_function", function(uiFn)
+    local target = (type(main) == "table" and type(main.interface) == "table" and main.interface) or uiFn
+    if type(target) ~= "table" or type(target.closeCurrentInterface) ~= "function" then
+        return uiFn
+    end
+    if not _G.__pc_qol_close_current_wrapped then
+        _G.__pc_qol_close_current_wrapped = true
+        local origCloseCurrent = target.closeCurrentInterface
+        target.closeCurrentInterface = function(self, params, ...)
+            local okList, opened = pcall(self.getOpenedInterfaceList, self)
+            if okList and type(opened) == "table" then
+                local isBack = (type(params) == "table" and params.isBackAction == true)
+                for i = 1, #opened do
+                    local entry = opened[i]
+                    if type(entry) == "table" and entry.isOpen then
+                        if entry.id == "settings" then
+                            return State.closePauseSettingsMenu()
+                        elseif entry.id == "main_menu" then
+                            State.resumeFromMainMenuIfLoaded(entry)
+                            return true
+                        elseif entry.id == "panel_list" then
+                            if type(self.category) == "table" and type(self.category.closeAll) == "function" then
+                                pcall(self.category.closeAll, self.category)
+                            elseif type(self.close) == "function" then
+                                pcall(self.close, self, "panel_list")
+                            end
+                            return true
+                        end
+                        if (isBack and entry.notBackClose)
+                            or (type(entry.buttonClose) == "table" and type(entry.buttonClose._action) == "function")
+                            or (type(entry.closeAction) == "function") then
+                            return origCloseCurrent(self, params, ...)
+                        end
+                    end
+                end
+            end
+            return origCloseCurrent(self, params, ...)
+        end
+        ModAPI.log("pc_qol: wrapped main.interface.closeCurrentInterface for clean ESC Pause/Main Menu toggle")
+    end
+    return uiFn
+end)
+
+-- ============================================================================
+-- 6. Unified Mouse Handler & Control Master Back-Action Fix
+-- ============================================================================
 local function canRightClickCloseModal()
     if type(main) ~= "table" or type(main.interface) ~= "table" then
         return false
     end
-    if type(main.cache) == "table" and type(main.cache.get) == "function" then
-        local okR, restricted = pcall(main.cache.get, main.cache, "isBackActionRestricted")
-        if okR and restricted then
-            return false
-        end
-    end
-    if type(main.character) == "table" and type(main.character.get) == "function" then
-        local okT, tut = pcall(main.character.get, main.character, "tutorialInfo")
-        if okT and tut then
-            return false
-        end
+    if State.isCustomModWindowOpen() or State.isBackActionRestricted() then
+        return false
     end
     return type(main.interface.closeCurrentInterface) == "function"
 end
@@ -677,14 +1020,10 @@ local function onPcMouseEvent(event)
         return false
     end
 
-    -- Edge-triggered Right-Click to close Help Overlay or open modal (never opens Settings on bare map)
+    -- Edge-triggered Right-Click closes active modal/settings (never opens Settings on bare map)
     local isRightDown = (event.isSecondaryButtonDown == true)
     if isRightDown and not prevRightDown then
         prevRightDown = true
-        if helpOverlayGroup then
-            closeHelpOverlay()
-            return true
-        end
         if controlMasterRef and not isMapInteractive(controlMasterRef) and canRightClickCloseModal() then
             pcall(main.interface.closeCurrentInterface, main.interface, { isBackAction = true })
             return true
@@ -696,14 +1035,6 @@ local function onPcMouseEvent(event)
     -- Mouse wheel handling
     local scrollY = tonumber(event.scrollY) or 0
     if math.abs(scrollY) > 0.05 then
-        if helpOverlayGroup then
-            if helpScrollState.setScroll and (helpScrollState.maxScroll or 0) > 0 then
-                local step = (scrollY > 0 and 1 or -1) * 38
-                helpScrollState.setScroll((helpScrollState.offset or 0) + step)
-            end
-            return true
-        end
-
         local onMap = isMapInteractive(controlMasterRef)
         local sv = findBestScrollView(event.x, event.y, not onMap)
         if sv then
@@ -712,9 +1043,7 @@ local function onPcMouseEvent(event)
         end
 
         if onMap and not isTutorialFixedMap() and type(main) == "table" and type(main.map) == "table" then
-            if type(main.map.global) == "table"
-                and type(main.map.global.checkOpen) == "function"
-                and main.map.global:checkOpen() then
+            if isGlobalMapOpen() then
                 local gg = main.map.global.group
                 if (type(gg) == "table" or type(gg) == "userdata")
                     and type(gg.xScale) == "number"
@@ -780,41 +1109,73 @@ ModAPI.onModule("lib.control._control_master", function(control)
         ModAPI.log("pc_qol: hooked lib.control._control_master.initAll for unified PC mouse control")
     end
 
+    if not _G.__pc_qol_back_wrapped and type(control.onBackAction) == "function" then
+        _G.__pc_qol_back_wrapped = true
+        control.onBackAction = function(self)
+            if State.isCustomModWindowOpen() or State.isBackActionRestricted() then
+                return
+            end
+            if type(main) ~= "table" or type(main.interface) ~= "table" then
+                return
+            end
+
+            if State.isTutorialActive() then
+                local hasMenuOrDialog = false
+                if type(main.interface.getOpenedInterfaceList) == "function" then
+                    local okL, opened = pcall(main.interface.getOpenedInterfaceList, main.interface)
+                    if okL and type(opened) == "table" then
+                        for i = 1, #opened do
+                            local e = opened[i]
+                            if type(e) == "table" and e.isOpen then
+                                local id = e.id
+                                if id == "settings" or id == "main_menu" or id == "confirm" or id == "message"
+                                    or id == "language_dialog" or id == "technical_support" or id == "privacy_policy"
+                                    or id == "profile_menu" or id == "game_new" then
+                                    hasMenuOrDialog = true
+                                    break
+                                end
+                            end
+                        end
+                    end
+                end
+                if hasMenuOrDialog and type(main.interface.closeCurrentInterface) == "function" then
+                    pcall(main.interface.closeCurrentInterface, main.interface, { isBackAction = true })
+                elseif type(main.interface.open) == "function" then
+                    pcall(main.interface.open, main.interface, "settings")
+                end
+                return
+            end
+
+            local closed = false
+            if type(main.interface.closeCurrentInterface) == "function" then
+                local okC, resC = pcall(main.interface.closeCurrentInterface, main.interface, { isBackAction = true })
+                closed = (okC and resC == true)
+            end
+            if not closed and type(main.interface.open) == "function" then
+                pcall(main.interface.open, main.interface, "settings")
+            end
+        end
+        ModAPI.log("pc_qol: wrapped lib.control._control_master.onBackAction for ESC menu toggle")
+    end
+
     return control
 end)
 
 -- ============================================================================
--- 5. PC Hotkeys, Arrow Panning, Home/Idle-Space Recenter, Keyboard Zoom
+-- 7. PC Hotkeys, Contextual Actions, Arrow Panning, Zoom & Recenter
 -- ============================================================================
-local function isCutsceneOrDreamOpen()
-    if type(main) ~= "table" or type(main.interface) ~= "table" or type(main.interface.getObj) ~= "function" then
+local function tryInventoryPageStep(dir)
+    if State.isTextInputActive() or State.hasBlockingDialogOpen() then
         return false
     end
-    for _, uiId in ipairs({ "cutscene", "dream" }) do
-        local ok, obj = pcall(main.interface.getObj, main.interface, uiId)
-        if ok and type(obj) == "table" and obj.isOpen then
+    local suffix = (dir < 0) and "_arrow_left" or "_arrow_right"
+    if State.isInterfaceOpen("droplist") then
+        if State.triggerButtonById("droplist" .. suffix, true) then
             return true
         end
     end
-    return false
-end
-
-local function isPlayerMovingOrHasTarget()
-    if type(main) ~= "table" or type(main.cache) ~= "table" or type(main.cache.get) ~= "function" then
-        return false
-    end
-    local okGo, isGoing = pcall(main.cache.get, main.cache, "go")
-    local okLast, isLast = pcall(main.cache.get, main.cache, "isLastStep")
-    if (okGo and isGoing) and not (okLast and isLast) then
-        return true
-    end
-    local okTgt, targetPos = pcall(main.cache.get, main.cache, "targetPos")
-    local okPos, curPos = false, nil
-    if type(main.character) == "table" and type(main.character.get) == "function" then
-        okPos, curPos = pcall(main.character.get, main.character, "position")
-    end
-    if okTgt and type(targetPos) == "table" and okPos and type(curPos) == "table" then
-        if targetPos.x ~= curPos.x or targetPos.y ~= curPos.y then
+    if State.isInterfaceOpen("inventory") then
+        if State.triggerButtonById("inventory" .. suffix, true) then
             return true
         end
     end
@@ -830,23 +1191,26 @@ ModAPI.onModule("lib.control.control_gpg", function(control)
     local kd = control.keyDownTable
     local ku = type(control.keyUpTable) == "table" and control.keyUpTable or nil
 
-    -- Panel hotkeys (only register if not already assigned unless explicitly desired)
+    -- Bottom HUD & Character sub-panel hotkeys (matches on-button badges)
     local panelKeys = {
-        i = "inventory",
+        i   = "inventory",
         tab = "inventory",
-        e = "equipment",
-        c = "camp",
-        q = "quest",
-        j = "quest",
-        g = "droplist",
-        b = "shop",
-        p = "character",
+        e   = "equipment",
+        c   = "camp",
+        q   = "quest",
+        j   = "quest",
+        g   = "droplist",
+        b   = "shop",
+        p   = "character",
+        h   = "disease",
+        k   = "perk_list",
+        l   = "ally",
+        u   = "shop_v2_mail",
     }
     for keyName, catName in pairs(panelKeys) do
         if kd[keyName] == nil then
             kd[keyName] = function()
-                if helpOverlayGroup then
-                    closeHelpOverlay()
+                if State.isTextInputActive() then
                     return
                 end
                 if type(control.checkBottomMenuKeyEvent) == "function" and control:checkBottomMenuKeyEvent() then
@@ -858,7 +1222,140 @@ ModAPI.onModule("lib.control.control_gpg", function(control)
         end
     end
 
-    -- Arrow-key map panning mirroring W / A / S / D
+    -- Chat (T) & Clan (O) bottom HUD buttons
+    if kd["t"] == nil then
+        kd["t"] = function()
+            if State.isInterfaceOpen("chat") then
+                if type(main) == "table" and type(main.interface) == "table" and type(main.interface.closeCurrentInterface) == "function" then
+                    pcall(main.interface.closeCurrentInterface, main.interface, { isBackAction = true })
+                end
+                return
+            end
+            if State.isTextInputActive() then
+                return
+            end
+            if type(control.checkBottomMenuKeyEvent) == "function" and control:checkBottomMenuKeyEvent() then
+                State.triggerButtonById("panel_clan_chat", true)
+            end
+        end
+    end
+
+    if kd["o"] == nil then
+        kd["o"] = function()
+            if State.isTextInputActive() then
+                return
+            end
+            if type(control.checkBottomMenuKeyEvent) == "function" and control:checkBottomMenuKeyEvent() then
+                State.triggerButtonById("panel_clan", true)
+            end
+        end
+    end
+
+    -- Map Marker dialog toggle (N)
+    if kd["n"] == nil then
+        kd["n"] = function()
+            if State.isTextInputActive() then
+                return
+            end
+            if State.isInterfaceOpen("dialog_marker") then
+                if type(main) == "table" and type(main.interface) == "table" and type(main.interface.closeCurrentInterface) == "function" then
+                    pcall(main.interface.closeCurrentInterface, main.interface, { isBackAction = true })
+                end
+                return
+            end
+            if isMapInteractive(control) then
+                local navUi = type(main) == "table" and type(main.interface) == "table"
+                    and type(main.interface.getObj) == "function"
+                    and main.interface:getObj("game_navigator") or nil
+                local mkBtn = type(navUi) == "table" and type(navUi.navTable) == "table" and navUi.navTable.nav_marker or nil
+                if isDisplayObjAlive(mkBtn) and type(mkBtn._action) == "function" then
+                    pcall(mkBtn._action, mkBtn)
+                elseif type(main) == "table" and type(main.interface) == "table" and type(main.interface.open) == "function" then
+                    pcall(main.interface.open, main.interface, "dialog_marker")
+                end
+            end
+        end
+    end
+
+    -- Contextual Area / Droplist / Inventory action hotkeys (F / X / V / Z)
+    if kd["f"] == nil then
+        kd["f"] = function()
+            if State.isTextInputActive() or State.hasBlockingDialogOpen() then
+                return
+            end
+            if State.isInterfaceOpen("area") then
+                if not State.triggerButtonById("area_search_location", true) then
+                    if not State.triggerButtonById("area_base_open", true) then
+                        State.triggerButtonById("area_story_start", true)
+                    end
+                end
+            end
+        end
+    end
+
+    if kd["x"] == nil then
+        kd["x"] = function()
+            if State.isTextInputActive() or State.hasBlockingDialogOpen() then
+                return
+            end
+            if State.isInterfaceOpen("droplist") then
+                State.triggerButtonById("droplist_pickup_all", true)
+            end
+        end
+    end
+
+    if kd["v"] == nil then
+        kd["v"] = function()
+            if State.isTextInputActive() or State.hasBlockingDialogOpen() then
+                return
+            end
+            if State.isInterfaceOpen("droplist") then
+                State.triggerButtonById("droplist_search_all", true)
+            end
+        end
+    end
+
+    if kd["z"] == nil then
+        kd["z"] = function()
+            if State.isTextInputActive() or State.hasBlockingDialogOpen() then
+                return
+            end
+            if State.isInterfaceOpen("droplist") then
+                State.triggerButtonById("droplist_sorting", true)
+            elseif State.isInterfaceOpen("inventory") then
+                State.triggerButtonById("inventory_sorting", true)
+            end
+        end
+    end
+
+    -- Wrap A / D so they also flip Inventory/Droplist pages when those panels are open
+    if type(kd["a"]) == "function" and not kd.__pc_qol_a_wrapped then
+        local origA = kd["a"]
+        kd["a"] = function(...)
+            if not isMapInteractive(control) and not isGlobalMapOpen() then
+                if tryInventoryPageStep(-1) then
+                    return
+                end
+            end
+            return origA(...)
+        end
+        kd.__pc_qol_a_wrapped = true
+    end
+
+    if type(kd["d"]) == "function" and not kd.__pc_qol_d_wrapped then
+        local origD = kd["d"]
+        kd["d"] = function(...)
+            if not isMapInteractive(control) and not isGlobalMapOpen() then
+                if tryInventoryPageStep(1) then
+                    return
+                end
+            end
+            return origD(...)
+        end
+        kd.__pc_qol_d_wrapped = true
+    end
+
+    -- Arrow-key map panning (and Inventory/Droplist page flipping via Left/Right) mirroring W/A/S/D
     local arrowPairs = {
         { "up", "w" },
         { "left", "a" },
@@ -873,6 +1370,25 @@ ModAPI.onModule("lib.control.control_gpg", function(control)
         if ku and ku[arrow] == nil and type(ku[wasd]) == "function" then
             ku[arrow] = ku[wasd]
         end
+    end
+
+    -- Enter / Numpad Enter confirms active dialogs (OK/Craft/Sleep/Drop) before cutscene skip
+    if type(kd["enter"]) == "function" and not kd.__pc_qol_enter_wrapped then
+        local origEnter = kd["enter"]
+        kd["enter"] = function(...)
+            if State.tryTriggerModalConfirm() then
+                return
+            end
+            return origEnter(...)
+        end
+        kd.__pc_qol_enter_wrapped = true
+    elseif kd["enter"] == nil then
+        kd["enter"] = function()
+            State.tryTriggerModalConfirm()
+        end
+    end
+    if kd["numPadEnter"] == nil and type(kd["enter"]) == "function" then
+        kd["numPadEnter"] = kd["enter"]
     end
 
     -- Keyboard zoom (+/-)
@@ -911,26 +1427,29 @@ ModAPI.onModule("lib.control.control_gpg", function(control)
         kd.__pc_qol_space_wrapped = true
     end
 
-    -- Escape / Back closes Help Overlay first when open
-    for _, backKey in ipairs({ "escape", "back" }) do
-        if type(kd[backKey]) == "function" and not kd["__pc_qol_" .. backKey] then
-            local origFn = kd[backKey]
-            kd[backKey] = function(...)
-                if helpOverlayGroup then
-                    closeHelpOverlay()
-                    return
-                end
-                return origFn(...)
-            end
-            kd["__pc_qol_" .. backKey] = true
-        end
-    end
-
-    ModAPI.log("pc_qol: installed PC hotkeys, arrow panning, keyboard zoom, and Home/idle-Space recenter")
+    ModAPI.log("pc_qol: installed PC hotkeys, contextual modal actions, arrow panning, keyboard zoom, and Home/idle-Space recenter")
     return control
 end)
 
-ModAPI.addKeybind("f11", toggleFullscreen)
-ModAPI.addKeybind("f9", toggleHelpOverlay)
+-- Lightweight diagnostic API (no F9 popup)
+_G.__pcQolApi = {
+    version = "1.1.0",
+    getBadgeCount = function()
+        return Badges.count
+    end,
+    hasBadge = function(btn)
+        return isDisplayObjAlive(btn) and isDisplayObjAlive(btn.__pcQolBadgeGroup)
+    end,
+    getBadgeLabel = function(btn)
+        if type(btn) == "table" or type(btn) == "userdata" then
+            return btn.__pcQolBadgeLabel
+        end
+        return nil
+    end,
+    isInMemoryGameLoaded = State.isInMemoryGameLoaded,
+    closePauseSettingsMenu = State.closePauseSettingsMenu,
+}
 
-ModAPI.log("pc_qol: initialized v1.0.0 on platform `" .. tostring(platform) .. "`")
+ModAPI.addKeybind("f11", toggleFullscreen)
+
+ModAPI.log("pc_qol: initialized v1.1.0 on platform `" .. tostring(platform) .. "`")

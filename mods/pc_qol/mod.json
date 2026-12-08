@@ -1,10 +1,10 @@
 {
   "id": "pc_qol",
   "name": "PC Quality-of-Life Pack",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "author": "VinhElysia",
   "game_version": "1.920.1.2+",
-  "description": "Desktop QoL enhancements for Windows PC: modern RPG hotkeys (I/Tab/E/C/Q/J/G/B/P), Arrow-key panning, Right-Click modal close, F11 fullscreen, F9 keybind overlay, Mouse Wheel UI scrolling (Shift+Wheel fast scroll), wider/smoother map zoom (+/- and Ctrl+Wheel), and Home/idle-Space player recenter. Zero save impact; auto-skips on mobile.",
+  "description": "Desktop QoL enhancements for Windows PC: on-button PC keycap badges directly on HUD, dialogs, and close buttons (including ESC), seamless ESC Pause/Main Menu toggle back to gameplay, full RPG & modal hotkeys (I/Tab/E/C/Q/J/G/B/P/H/K/L/U/T/O/N/F/X/V/Z/A/D/Enter), Arrow-key panning, Right-Click modal close, F11 fullscreen, Mouse Wheel UI scrolling (Shift+Wheel fast scroll), wider/smoother map zoom (+/- and Ctrl+Wheel), and Home/idle-Space recenter. Zero save impact; auto-skips on mobile.",
   "icon": "icon.png",
   "entry": "init.lua"
 }

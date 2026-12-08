@@ -1,7 +1,7 @@
 {
   "id": "wasteland_progression_rebalance",
   "name": "Wasteland Progression & Blueprint Rebalance",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "author": "VinhElysia",
   "game_version": "1.920.1.2+",
   "description": "Standalone toggleable progression, economy, crafting, and combat balance overhaul for modded wasteland arsenals: replaces early-camp finished guns with native Settlement Blueprints (recipe_*) spread across 20 story settlements from Leningrad to Irkutsk, makes modded Workbench unlocks and recipes easier than vanilla grind (-35% vanilla Workbench & Chemistry Lab upgrade costs/timers), scales Caps Shop prices, rebalances outlier firearm & dual-ammo combat stats, tiers Combat Stimulators across mid/late medical hubs, and gates Tagilla raids to Level 45+ intentional encounters. Zero custom item IDs (100% save-safe).",

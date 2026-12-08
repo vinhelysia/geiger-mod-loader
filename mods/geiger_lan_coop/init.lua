@@ -1,5 +1,5 @@
--- Geiger LAN Co-op (geiger_lan_coop v2.0.0)
--- Authentic Day R Online mechanics over local Wi-Fi / Hotspot / Virtual LAN for Windows, Android, macOS, and Linux.
+-- Geiger Online & LAN Co-op (geiger_lan_coop v2.2.4)
+-- Authentic Day R Online mechanics over 4G/5G HTTPS Relay, Tailscale/ZeroTier/Radmin P2P, and Wi-Fi / LAN across Windows, Android, macOS, and Linux.
 -- Features:
 --   - Exact vanilla Day R Online map player icons (playerOnline + green party range + speech bubbles + Global Map pins)
 --   - Native bottom-left HUD Social & Chat buttons + collapsible chat_mini + full Day R Chat with ZERO restrictions
@@ -21,6 +21,12 @@ local MOD_ID = (type(modMeta) == "table" and type(modMeta.id) == "string" and mo
     or "geiger_lan_coop"
 
 local function loadModSibling(relFile)
+    if ModAPI and type(ModAPI.compileLuaFile) == "function" then
+        local cachedFn = ModAPI.compileLuaFile("mods/" .. MOD_ID .. "/" .. relFile)
+        if type(cachedFn) == "function" then
+            return cachedFn()
+        end
+    end
     local tried = {}
     if debug and type(debug.getinfo) == "function" then
         local info = debug.getinfo(1, "S")
@@ -72,6 +78,8 @@ local defaultCfg = {
     playerName = autoId.playerName,
     pin = autoId.pin,
     roomName = string.sub(autoId.playerName, 1, 16) .. "'s Room",
+    roomPassword = "",
+    relayUrl = "",
     tcpPort = Core.DEFAULT_TCP_PORT,
     connectInput = "",
     autoSyncSaves = true,
@@ -120,7 +128,7 @@ if ModAPI and type(ModAPI.onGameBoot) == "function" then
     ModAPI.onGameBoot(function()
         syncMenuButtonLanguage()
         if ctrl.mode == "idle" then
-            ctrl.statusText = Core.tr("Ready to host or join friends on Wi-Fi / LAN.", "Sẵn sàng tạo phòng hoặc vào phòng bạn bè qua Wi-Fi / LAN.")
+            ctrl.statusText = Core.tr("Ready to host or join friends on Wi-Fi, 4G Online, or P2P.", "Sẵn sàng tạo phòng hoặc vào phòng qua Wi-Fi, 4G Online, hoặc P2P.")
         end
         pcall(bridge.tryInstallHooks)
     end)
@@ -138,9 +146,7 @@ end
 
 if ModAPI and type(ModAPI.events) == "table" and type(ModAPI.events.on) == "function" then
     ModAPI.events.on("game:save:post", function()
-        if ctrl.mode ~= "idle" and ctrl.autoSyncSaves and not ctrl.suppressAutoPush then
-            ctrl.pushSaveToHost(true)
-        end
+        ctrl.onLocalGameSaved()
     end, { id = "geiger_lan_autosync" })
 
     ModAPI.events.on("battle:round:begin", function(ev)
@@ -151,9 +157,18 @@ end
 local frameCounter = 0
 if type(Runtime) == "table" and type(Runtime.addEventListener) == "function" then
     Runtime:addEventListener("enterFrame", function()
-        ctrl.tick()
         frameCounter = frameCounter + 1
-        if frameCounter % 15 == 0 then
+        local isIdle = (ctrl.mode == "idle")
+            and (not view.isOpen)
+            and (not ctrl.scanUdp)
+            and (not ctrl.toastText)
+            and (#(ctrl.loopbackPeers or {}) == 0)
+        if not isIdle then
+            ctrl.tick()
+            if frameCounter % 15 == 0 then
+                pcall(UI.updateHudAndMapOverlay, view)
+            end
+        elseif frameCounter % 60 == 0 then
             pcall(UI.updateHudAndMapOverlay, view)
         end
     end)
@@ -163,6 +178,7 @@ if type(Runtime) == "table" and type(Runtime.addEventListener) == "function" the
     end)
 
     Runtime:addEventListener("resize", function()
+        view._lastHudSig = nil
         if view.isOpen then
             pcall(view.render)
         end
@@ -181,16 +197,17 @@ if type(Runtime) == "table" and type(Runtime.addEventListener) == "function" the
 end
 
 local api = {
-    version = "2.1.1",
+    version = Core.VERSION,
     Core = Core,
     Bridge = bridge,
     UI = UI,
     ctrl = ctrl,
     view = view,
     onLanguageChanged = function()
+        view._lastHudSig = nil
         syncMenuButtonLanguage()
         if ctrl.mode == "idle" then
-            ctrl.statusText = Core.tr("Ready to host or join friends on Wi-Fi / LAN.", "Sẵn sàng tạo phòng hoặc vào phòng bạn bè qua Wi-Fi / LAN.")
+            ctrl.statusText = Core.tr("Ready to host or join friends on Wi-Fi, 4G Online, or P2P.", "Sẵn sàng tạo phòng hoặc vào phòng qua Wi-Fi, 4G Online, hoặc P2P.")
         end
         if view.isOpen then
             view.render()
@@ -207,8 +224,13 @@ local api = {
     end,
     setSimulatedViewport = function(w, h, notch) UI.setSimulatedViewport(view, w, h, notch) end,
     startHost = function(port) return ctrl.startHost(port) end,
+    startOnlineHost = function(relayUrl) return ctrl.startOnlineHost(relayUrl) end,
     stopAll = function(msg) return ctrl.stopAll(msg, false) end,
     connectToHost = function(ep) return ctrl.connectToHost(ep) end,
+    connectOnlineRelay = function(code, relayUrl) return ctrl.connectOnlineRelay(code, relayUrl) end,
+    kickPeer = function(pid) return ctrl.kickPeer(pid) end,
+    cycleAdapterCode = function() return ctrl.cycleAdapterCode() end,
+    refreshAdapters = function(preferP2P) return ctrl.refreshAdapters(preferP2P) end,
     scanLanRooms = function() return ctrl.scanLanRooms() end,
     pushSaveToHost = function(skipFlush) return ctrl.pushSaveToHost(skipFlush) end,
     pullSaveFromHost = function(pid) return ctrl.pullSaveFromHost(pid) end,
@@ -227,13 +249,17 @@ local api = {
             end
         end
         return {
-            version = "2.1.1",
+            version = Core.VERSION,
             mode = ctrl.mode,
+            isRelaySession = ctrl.isRelaySession == true,
+            relayUrl = ctrl.relayUrl,
             playerId = ctrl.playerId,
             playerName = ctrl.playerName,
             localIp = ctrl.localIp,
             tcpPort = ctrl.tcpPort,
             roomCode = ctrl.roomCode,
+            hasRoomPassword = (tostring(ctrl.roomPassword or "") ~= ""),
+            adapterCount = #(ctrl.adapters or {}),
             modParityOk = ctrl.modParityOk,
             squadCount = #ctrl.squadRoster,
             mapPlayerIconCount = mapOnlineCount,
@@ -250,10 +276,10 @@ local api = {
 
 _G.GeigerLanCoop = api
 if ModAPI and type(ModAPI.provide) == "function" then
-    ModAPI.provide("geiger_lan_coop", "2.1.1", api)
+    ModAPI.provide("geiger_lan_coop", Core.VERSION, api)
 end
 if ModAPI and type(ModAPI.log) == "function" then
-    ModAPI.log("[geiger_lan_coop] initialized v2.1.1 (TCP " .. tostring(ctrl.tcpPort) .. ")")
+    ModAPI.log("[geiger_lan_coop] initialized v" .. tostring(Core.VERSION) .. " (TCP " .. tostring(ctrl.tcpPort) .. ", Relay " .. tostring(ctrl.relayUrl) .. ")")
 end
 
 return api

@@ -1,10 +1,19 @@
-# PC Quality-of-Life Pack (`pc_qol` v1.0.0)
+# PC Quality-of-Life Pack (`pc_qol` v1.1.0)
 
 Desktop-only Quality-of-Life mod for **Windows PC (`1.920.1.2+`)**. Zero save impact (adds no custom items or save mutations) and automatically skips itself on Android/iOS.
 
 ## Features
 
-### 1. PC Controls & Hotkeys
+### 1. On-Button PC Keycap Badges (No F9 Popup Required)
+Every major HUD button, character sub-panel button, hotbar slot, modal action button, dialog confirm/cancel button, and window close (`[X]`) button renders a crisp, non-shifting keycap badge (`I`, `Q`, `B`, `G`, `C`, `P`, `M`, `N`, `1..4`, `F`, `X`, `V`, `Z`, `A`, `D`, `SPACE`, `ENTER`, `ESC`) directly on the button itself so controls are immediately clear in-game.
+
+### 2. Seamless `ESC` Menu Toggle & Back Navigation
+- Press **`ESC`** on the map to open the Pause/Settings menu (`settings`).
+- Press **`ESC`** a second time inside the Pause/Settings menu to close it cleanly and return straight back to gameplay (fixes the vanilla bug where pressing `ESC` in Pause kicked the player out to Main Menu or stalled during tutorial).
+- Press **`ESC`** on Main Menu while a save session is already loaded in memory to resume back into your game immediately.
+- Press **`ESC`** or **`Right-Click`** to close any open modal, panel, or battle popup (`confirm`, `message`, `battle_help`, `weapon_select`, etc.).
+
+### 3. PC Controls & Hotkeys
 | Input | Action |
 | :--- | :--- |
 | `I` or `Tab` | Toggle Inventory |
@@ -13,19 +22,26 @@ Desktop-only Quality-of-Life mod for **Windows PC (`1.920.1.2+`)**. Zero save im
 | `Q` or `J` | Toggle Quests / Journal |
 | `G` | Toggle Ground / Drop List |
 | `B` | Toggle Caps Shop |
-| `P` | Toggle Character / Perks |
-| `W / A / S / D` or `Arrow Keys` | Pan map |
-| `Right-Click` | Close active modal / dialog (never opens Pause/Settings on bare map) |
+| `P` | Toggle Character Menu |
+| `H` / `K` / `L` / `U` | Health / Perks / Pets / Mail sub-panels |
+| `T` / `O` | Chat / Clan HUD buttons |
+| `M` / `N` / `R` | Global Map / Map Markers / Rest & Sleep |
+| `1` – `4` | Overworld Hotbar quick slots |
+| `F` | Search location / Enter settlement / Start quest in Area panel |
+| `X` / `V` / `Z` | Take All / Search All / Sort in Droplist & Inventory |
+| `A` / `D` or `Left` / `Right` | Pan map (or flip pages inside Inventory / Droplist) |
+| `W / A / S / D` or `Arrow Keys` | Pan overworld / global map |
+| `Enter` | Confirm active dialog (`OK` / `Craft` / `Rest` / `Drop`) or skip cutscene |
+| `Esc` / `Right-Click` | Close active modal/dialog; `Esc` toggles Pause menu back to gameplay |
 | `F11` | Toggle Fullscreen / Windowed |
-| `F9` | Toggle Keybind Help overlay |
 
-### 2. Mouse Wheel UI Scrolling
+### 4. Mouse Wheel UI Scrolling
 | Input | Action |
 | :--- | :--- |
 | `Mouse Wheel` over UI list | Smoothly scrolls Inventory, Crafting, Quests, Traders, Shop, Drop List, Perks, etc. |
 | `Shift + Mouse Wheel` | Fast UI scroll (`2.2x` step) |
 
-### 3. Wider & Smoother Map Zoom + Camera Recenter
+### 5. Wider & Smoother Map Zoom + Camera Recenter
 | Input | Action |
 | :--- | :--- |
 | `Mouse Wheel` on map | Smoother zoom (`0.88x` / `1.14x` per notch instead of vanilla `0.8x` / `1.2x`, zero double-zoom) |

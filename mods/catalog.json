@@ -1327,16 +1327,16 @@
     {
       "id": "factory_tagilla_raid",
       "name": "Factory Boss: Tagilla & Scav Raiders",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "author": "VinhElysia",
       "description": "Adds Escape from Tarkov's Factory Boss Tagilla and armed Scav raiders to Factory and Zavod locations with 22 authentic EFT Tagilla & Russian Scav voice lines and battle callouts. Bots fire AKs, Saiga-12, and MP/pump shotguns at range, then pull out Tagilla's Sledgehammer to smash in close quarters.",
       "kind": "folder",
       "entry": "init.lua",
       "dependencies": [],
-      "total_bytes": 1016852,
+      "total_bytes": 1017054,
       "zip_path": "mod_packages/factory_tagilla_raid.zip",
-      "zip_size": 969459,
-      "zip_sha256": "7884d23688994572d27525a51f764811e13b4a1e8283eb21cf93c877ab2b4155",
+      "zip_size": 969506,
+      "zip_sha256": "47c91931eb8f485509b79352771a652597a545226257c9398d665020578e1a6c",
       "files": [
         {
           "path": "README.md",
@@ -1371,7 +1371,7 @@
         {
           "path": "init.lua",
           "repo_path": "mods/factory_tagilla_raid/init.lua",
-          "size": 63489
+          "size": 63691
         },
         {
           "path": "mod.json",
@@ -1494,22 +1494,27 @@
     },
     {
       "id": "geiger_lan_coop",
-      "name": "Geiger LAN Co-op",
-      "version": "2.1.1",
+      "name": "Geiger Online & LAN Co-op",
+      "version": "2.2.4",
       "author": "VinhElysia",
-      "description": "Play Day R together on Wi-Fi, Phone Hotspot, or Virtual LAN across Windows, Android, macOS, and Linux with official Day R Online map player icons, unrestricted native chat, separate per-player building loot, unrestricted ground-drop & inbox parcels, co-op battle allies, 5-layer symmetric Mod Parity Guard, automatic Host Vault save sync, and automatic English / Vietnamese UI matching Day R's native Language Settings.",
+      "description": "Play Day R together across 4G/5G Mobile Data & Internet (zero-app HTTPS Online Relay with 7-char Room Codes), Tailscale / ZeroTier / Radmin Virtual P2P, or local Wi-Fi / Hotspot across Windows, Android, macOS, and Linux. Features official Day R Online map player icons, unrestricted native chat, separate per-player building loot, unrestricted ground-drop & inbox parcels, co-op battle allies, optional Room Password & Host Kick, 5-layer symmetric Mod Parity Guard, automatic Host Vault save sync, and automatic English / Vietnamese UI.",
       "kind": "folder",
       "entry": "init.lua",
       "dependencies": [],
-      "total_bytes": 323525,
+      "total_bytes": 424293,
       "zip_path": "mod_packages/geiger_lan_coop.zip",
-      "zip_size": 99295,
-      "zip_sha256": "6533f285fbf6cee12945228e0226797f619ef5e2b0a6f82def4624fc20dd2ed2",
+      "zip_size": 127585,
+      "zip_sha256": "a50c12f5e22da4186d90cf4925738809b0725c2a5641d4fd9dda1d2920f7e303",
       "files": [
+        {
+          "path": "PLAYER_GUIDE_VI_EN.md",
+          "repo_path": "mods/geiger_lan_coop/PLAYER_GUIDE_VI_EN.md",
+          "size": 22901
+        },
         {
           "path": "README.md",
           "repo_path": "mods/geiger_lan_coop/README.md",
-          "size": 4537
+          "size": 5798
         },
         {
           "path": "icon.png",
@@ -1519,27 +1524,27 @@
         {
           "path": "init.lua",
           "repo_path": "mods/geiger_lan_coop/init.lua",
-          "size": 10140
+          "size": 11519
         },
         {
           "path": "lan_core.lua",
           "repo_path": "mods/geiger_lan_coop/lan_core.lua",
-          "size": 163876
+          "size": 204452
         },
         {
           "path": "lan_online_bridge.lua",
           "repo_path": "mods/geiger_lan_coop/lan_online_bridge.lua",
-          "size": 46822
+          "size": 54664
         },
         {
           "path": "lan_ui.lua",
           "repo_path": "mods/geiger_lan_coop/lan_ui.lua",
-          "size": 63163
+          "size": 89846
         },
         {
           "path": "mod.json",
           "repo_path": "mods/geiger_lan_coop/mod.json",
-          "size": 644
+          "size": 770
         }
       ],
       "game_version": "1.920.1.2+",
@@ -1652,16 +1657,16 @@
     {
       "id": "mercenary_companion",
       "name": "Wasteland PMC Squadmate",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "author": "VinhElysia",
       "description": "Hire corporate PMC & Stalker contractors at Survivor Settlements, equip them with real vanilla or modded firearms, ammo, armor, and medical gear, dispatch them on timed orders, and command them directly or via Tactical AI on 7x7, 12x9, and 15x10 battlefields. Fallen PMCs die permanently with all carried equipment lost, and you must pay a large Company Casualty Fine before hiring another PMC. 100% save-safe.",
       "kind": "folder",
       "entry": "init.lua",
       "dependencies": [],
-      "total_bytes": 265563,
+      "total_bytes": 267952,
       "zip_path": "mod_packages/mercenary_companion.zip",
-      "zip_size": 95134,
-      "zip_sha256": "1308583d00affb19b1c2d6634f59b6a85629c32e15bf3744c2dbee96d40c10ce",
+      "zip_size": 95527,
+      "zip_sha256": "48f2910a6c8bd553ec53e3d003a2e2298fb11369247abe090fc5a672a3ba1447",
       "files": [
         {
           "path": "README.md",
@@ -1676,7 +1681,7 @@
         {
           "path": "init.lua",
           "repo_path": "mods/mercenary_companion/init.lua",
-          "size": 6455
+          "size": 6699
         },
         {
           "path": "merc_battle.lua",
@@ -1696,7 +1701,7 @@
         {
           "path": "merc_ui.lua",
           "repo_path": "mods/mercenary_companion/merc_ui.lua",
-          "size": 85816
+          "size": 87961
         },
         {
           "path": "mod.json",
@@ -2168,21 +2173,21 @@
     {
       "id": "pc_qol",
       "name": "PC Quality-of-Life Pack",
-      "version": "1.0.2",
+      "version": "1.1.0",
       "author": "VinhElysia",
-      "description": "Desktop QoL enhancements for Windows PC: modern RPG hotkeys (I/Tab/E/C/Q/J/G/B/P), Arrow-key panning, Right-Click modal close, F11 fullscreen, F9 keybind overlay, Mouse Wheel UI scrolling (Shift+Wheel fast scroll), wider/smoother map zoom (+/- and Ctrl+Wheel), and Home/idle-Space player recenter. Zero save impact; auto-skips on mobile.",
+      "description": "Desktop QoL enhancements for Windows PC: on-button PC keycap badges directly on HUD, dialogs, and close buttons (including ESC), seamless ESC Pause/Main Menu toggle back to gameplay, full RPG & modal hotkeys (I/Tab/E/C/Q/J/G/B/P/H/K/L/U/T/O/N/F/X/V/Z/A/D/Enter), Arrow-key panning, Right-Click modal close, F11 fullscreen, Mouse Wheel UI scrolling (Shift+Wheel fast scroll), wider/smoother map zoom (+/- and Ctrl+Wheel), and Home/idle-Space recenter. Zero save impact; auto-skips on mobile.",
       "kind": "folder",
       "entry": "init.lua",
       "dependencies": [],
-      "total_bytes": 42177,
+      "total_bytes": 63848,
       "zip_path": "mod_packages/pc_qol.zip",
-      "zip_size": 14523,
-      "zip_sha256": "31bf97346453d9153061eec54b022955ed0ae1720e9f7db3ba3ba04a977d9b4c",
+      "zip_size": 17824,
+      "zip_sha256": "c450f3cd7d9a64bd37f6f1e375e4c56532aed47526a71fec2171ed1e85c4cfe6",
       "files": [
         {
           "path": "README.md",
           "repo_path": "mods/pc_qol/README.md",
-          "size": 1911
+          "size": 3500
         },
         {
           "path": "icon.png",
@@ -2192,12 +2197,12 @@
         {
           "path": "init.lua",
           "repo_path": "mods/pc_qol/init.lua",
-          "size": 35365
+          "size": 55293
         },
         {
           "path": "mod.json",
           "repo_path": "mods/pc_qol/mod.json",
-          "size": 540
+          "size": 694
         }
       ],
       "game_version": "1.920.1.2+",
@@ -2206,16 +2211,16 @@
     {
       "id": "realistic_calibers",
       "name": "Realistic Caliber Overhaul",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "author": "VinhElysia",
       "description": "Re-chambers all vanilla and real-world event firearms to their authentic real-world calibers (9x18mm Makarov, 7.62x25mm Tokarev, 7.62x38mmR Nagant, 7.63x25mm Mauser, .32 ACP, 9x19mm, .50 AE, 12.7x55mm, 23x75mmR KS-23, 5.45x39mm, 7.62x39mm, 9x39mm, 7.62x54mmR, 10.75x58mmR Berdan, and more). Unifies 31 real-world calibers across all weapon mods with automatic dynamic visibility: calibers without any active firearm are temporarily hidden from UI, Workbench, Loot, Traders, and Shop, and shown normally whenever a matching gun or mod is active.",
       "kind": "folder",
       "entry": "init.lua",
       "dependencies": [],
-      "total_bytes": 1202068,
+      "total_bytes": 1234314,
       "zip_path": "mod_packages/realistic_calibers.zip",
-      "zip_size": 1106035,
-      "zip_sha256": "86390da4592a8b7221d03b9e10f4d8ca0b57e9fc705b550aaee048c70e28eb53",
+      "zip_size": 1112333,
+      "zip_sha256": "821495ebed8c66127c3281ea1f941042bd8b32485047c7508d82b1d191d1e004",
       "files": [
         {
           "path": "README.md",
@@ -2490,7 +2495,7 @@
         {
           "path": "init.lua",
           "repo_path": "mods/realistic_calibers/init.lua",
-          "size": 128963
+          "size": 161209
         },
         {
           "path": "mod.json",
@@ -2504,7 +2509,7 @@
     {
       "id": "realistic_calibers_hardcore",
       "name": "Realistic Calibers: Hardcore Ammo Tiers & Ballistics",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "author": "VinhElysia",
       "description": "Hardcore EFT-referenced ammunition and GOST Class 1-6 ballistics add-on for Realistic Caliber Overhaul. Adds 44 real-world Low (Flesh/HP/RIP), Mid (FMJ/Ball), and High (AP) cartridges strictly where real-world loads exist, 6 diverse 12-gauge tactical shells (Magnum Buck, RIP Slug, Flechette, Poleva-6u, AP-20, Dragon's Breath), 3 KS-23 23x75mmR shells (Shrapnel-25, Barrikada, Zvezda Flashbang), 3 40x46mm grenades, universal inventory + 1-AP in-battle ammo switching, and dynamic caliber visibility.",
       "kind": "folder",
@@ -2515,10 +2520,10 @@
           "min_version": "1.0.0"
         }
       ],
-      "total_bytes": 940464,
+      "total_bytes": 943560,
       "zip_path": "mod_packages/realistic_calibers_hardcore.zip",
-      "zip_size": 839121,
-      "zip_sha256": "01c26ac9ac029056e48658470ee10c5611fbefa7a3426f78aba6d85b7236345e",
+      "zip_size": 839695,
+      "zip_sha256": "0af8408a11492ca25ef9062bc029737b70cbf9fb41e170b57057ffa36455811c",
       "files": [
         {
           "path": "README.md",
@@ -2748,7 +2753,7 @@
         {
           "path": "init.lua",
           "repo_path": "mods/realistic_calibers_hardcore/init.lua",
-          "size": 139744
+          "size": 142840
         },
         {
           "path": "mod.json",
@@ -3327,16 +3332,16 @@
     {
       "id": "wasteland_progression_rebalance",
       "name": "Wasteland Progression & Blueprint Rebalance",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "author": "VinhElysia",
       "description": "Standalone toggleable progression, economy, crafting, and combat balance overhaul for modded wasteland arsenals: replaces early-camp finished guns with native Settlement Blueprints (recipe_*) spread across 20 story settlements from Leningrad to Irkutsk, makes modded Workbench unlocks and recipes easier than vanilla grind (-35% vanilla Workbench & Chemistry Lab upgrade costs/timers), scales Caps Shop prices, rebalances outlier firearm & dual-ammo combat stats, tiers Combat Stimulators across mid/late medical hubs, and gates Tagilla raids to Level 45+ intentional encounters. Zero custom item IDs (100% save-safe).",
       "kind": "folder",
       "entry": "init.lua",
       "dependencies": [],
-      "total_bytes": 144358,
+      "total_bytes": 145059,
       "zip_path": "mod_packages/wasteland_progression_rebalance.zip",
-      "zip_size": 72809,
-      "zip_sha256": "22a55a702290c88efb0cf37986d139d567b31e9b15262f1f4729f5d93929dbdb",
+      "zip_size": 72938,
+      "zip_sha256": "4b9772198fee4b92926e7c4394078e83ddc303014c2ca3b2d685dc1b93f1c814",
       "files": [
         {
           "path": "README.md",
@@ -3351,7 +3356,7 @@
         {
           "path": "init.lua",
           "repo_path": "mods/wasteland_progression_rebalance/init.lua",
-          "size": 84696
+          "size": 85397
         },
         {
           "path": "mod.json",

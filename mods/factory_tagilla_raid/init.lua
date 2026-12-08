@@ -297,7 +297,11 @@ local function installAssetOverlay()
     _G.__factory_tagilla_raid_assets_installed = true
 end
 
-installAssetOverlay()
+if ModAPI and type(ModAPI.registerAssets) == "function" then
+    ModAPI.registerAssets(MOD_ID, ASSET_MAP)
+else
+    installAssetOverlay()
+end
 
 ModAPI.onModule("lib.audio.obj_list.sound_list", function(list)
     local entries = {}
@@ -1510,7 +1514,9 @@ local function populateGlobalStringsNested(gs, flatMap)
 end
 
 ModAPI.onGameBoot(function()
-    installAssetOverlay()
+    if not (ModAPI and type(ModAPI.registerAssets) == "function") then
+        installAssetOverlay()
+    end
     installDualWeaponAIHooks()
     if type(_G.strings) == "table" then
         populateGlobalStringsNested(_G.strings, isVietnameseActive() and STRINGS_VI or STRINGS_EN)

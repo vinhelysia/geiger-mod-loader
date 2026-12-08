@@ -98,7 +98,8 @@ if type(Runtime) == "table" and type(Runtime.addEventListener) == "function" the
         if state.isOpen then
             pcall(UI.renderDossier)
         else
-            pcall(UI.refreshHudPill)
+            state._lastHudPillSig = nil
+            pcall(UI.refreshHudPill, true)
         end
     end)
 end
@@ -167,19 +168,37 @@ local function newVanillaImage(parent, relPath, cx, cy, iw, ih)
     return im
 end
 
+local assetDirCache = {}
+
 local function newAssetOrFallback(parent, relPath, cx, cy, iw, ih)
     if type(display) ~= "table" then return nil end
     if type(display.newImageRect) == "function" then
-        if system and system.DocumentsDirectory then
+        local cached = assetDirCache[relPath]
+        if cached == "default" then
+            local ok, obj = pcall(display.newImageRect, parent, relPath, iw, ih)
+            if ok and obj then obj.x, obj.y = cx, cy; return obj end
+        elseif cached == "res" and system and system.ResourceDirectory then
+            local okR, objR = pcall(display.newImageRect, parent, relPath, system.ResourceDirectory, iw, ih)
+            if okR and objR then objR.x, objR.y = cx, cy; return objR end
+        elseif cached == "doc" and system and system.DocumentsDirectory then
             local okD, objD = pcall(display.newImageRect, parent, relPath, system.DocumentsDirectory, iw, ih)
             if okD and objD then objD.x, objD.y = cx, cy; return objD end
         end
-        local ok, obj = pcall(display.newImageRect, parent, relPath, iw, ih)
-        if ok and obj then obj.x, obj.y = cx, cy; return obj end
+        local mapped = type(_G.ModAPI) == "table" and type(_G.ModAPI._assetMap) == "table" and _G.ModAPI._assetMap[relPath] or nil
+        if mapped then
+            local okM, objM = pcall(display.newImageRect, parent, relPath, iw, ih)
+            if okM and objM then assetDirCache[relPath] = "default"; objM.x, objM.y = cx, cy; return objM end
+        end
         if system and system.ResourceDirectory then
             local okR, objR = pcall(display.newImageRect, parent, relPath, system.ResourceDirectory, iw, ih)
-            if okR and objR then objR.x, objR.y = cx, cy; return objR end
+            if okR and objR then assetDirCache[relPath] = "res"; objR.x, objR.y = cx, cy; return objR end
         end
+        if system and system.DocumentsDirectory then
+            local okD, objD = pcall(display.newImageRect, parent, relPath, system.DocumentsDirectory, iw, ih)
+            if okD and objD then assetDirCache[relPath] = "doc"; objD.x, objD.y = cx, cy; return objD end
+        end
+        local ok, obj = pcall(display.newImageRect, parent, relPath, iw, ih)
+        if ok and obj then assetDirCache[relPath] = "default"; obj.x, obj.y = cx, cy; return obj end
     end
     if type(display.newRect) == "function" then
         local chip = display.newRect(parent, cx, cy, max(8, iw - 6), max(8, ih - 6))
@@ -1665,29 +1684,32 @@ end
 -- Compact Draggable Overworld Squad HUD Pill
 -- ============================================================================
 
-function UI.refreshHudPill()
+function UI.refreshHudPill(force)
     if type(display) ~= "table" or type(display.newGroup) ~= "function" then return end
     local Roster = state.Roster
     local Orders = state.Orders
     local saveTbl = state.getSave and state.getSave() or nil
 
-    if state.hudGroup and state.hudGroup.removeSelf then
-        pcall(state.hudGroup.removeSelf, state.hudGroup)
-        state.hudGroup = nil
+    local shouldHide = (not Roster or type(saveTbl) ~= "table")
+        or (saveTbl.settings and saveTbl.settings.hudVisible == false)
+        or state.isOpen
+        or (not Roster.isInGameWorld())
+    if not shouldHide then
+        local mainTbl = _G.main
+        local isBattle = mainTbl and mainTbl.cache and mainTbl.cache.get and select(2, pcall(mainTbl.cache.get, mainTbl.cache, "isBattle"))
+        if isBattle then shouldHide = true end
     end
-    if not Roster or type(saveTbl) ~= "table" then return end
-    if saveTbl.settings and saveTbl.settings.hudVisible == false then return end
-    if state.isOpen or not Roster.isInGameWorld() then return end
-
-    local mainTbl = _G.main
-    local isBattle = mainTbl and mainTbl.cache and mainTbl.cache.get and select(2, pcall(mainTbl.cache.get, mainTbl.cache, "isBattle"))
-    if isBattle then return end
-
-    local overlayParent = (_G.ModAPI and type(_G.ModAPI.getOverlayLayer) == "function" and _G.ModAPI.getOverlayLayer())
-        or display.getCurrentStage()
-    local grp = display.newGroup()
-    if overlayParent and overlayParent.insert then overlayParent:insert(grp) end
-    state.hudGroup = grp
+    if shouldHide then
+        if state.hudGroup and state.hudGroup.removeSelf then
+            pcall(state.hudGroup.removeSelf, state.hudGroup)
+        end
+        state.hudGroup = nil
+        state._lastHudPillSig = nil
+        return
+    end
+    if state._hudDragging then
+        return
+    end
 
     local m = UI.getScreenMetrics()
     local U = m.U
@@ -1699,25 +1721,8 @@ function UI.refreshHudPill()
     local py = m.safeTop + pillH * 0.5 + ny * max(1, m.safeH - pillH)
 
     local hasFine = Roster.hasUnpaidCompanyFine(saveTbl)
-    local bg = display.newRoundedRect(grp, px, py, pillW, pillH, 8 * U)
-    if hasFine then
-        bg:setFillColor(0.22, 0.08, 0.07, 0.93)
-        bg.strokeWidth = 2
-        bg:setStrokeColor(0.94, 0.34, 0.28, 0.95)
-    else
-        bg:setFillColor(0.13, 0.10, 0.07, 0.90)
-        bg.strokeWidth = 2
-        bg:setStrokeColor(0.76, 0.62, 0.32, 0.90)
-    end
-
     local op = saveTbl.roster[saveTbl.selectedIdx] or saveTbl.roster[1]
-    local puckSz = pillH - 6 * U
-    local puckOffX = -pillW * 0.5 + puckSz * 0.5 + 4 * U
-    local textOffX = puckSz * 0.45
-    local puckGrp = display.newGroup()
-    grp:insert(puckGrp)
-    puckGrp.x, puckGrp.y = px + puckOffX, py
-    drawVanillaUnitPuck(puckGrp, 0, 0, puckSz, op and Roster.resolveOperatorPortrait(op) or "image/battle/unit_icon/bandit/a5.png")
+    local portraitPath = op and Roster.resolveOperatorPortrait(op) or "image/battle/unit_icon/bandit/a5.png"
 
     local line1 = op and sformat("%s [%s]", op.callsign, op.controlMode == "ai" and "AI" or "CMD")
         or (hasFine and Roster.tr("PMC FINE DUE!", "NỢ PHẠT PMC!") or Roster.tr("PMC [HIRE]", "PMC [CHIÊU MỘ]"))
@@ -1736,6 +1741,43 @@ function UI.refreshHudPill()
             line2 = sformat("HP %d/%d", op.hp, op.hpMax)
         end
     end
+
+    local sig = sformat("%.1f|%.1f|%d|%d|%s|%s|%s|%s",
+        px, py, pillW, pillH, tostring(hasFine), tostring(portraitPath), tostring(line1), tostring(line2))
+    if not force and state.hudGroup and state.hudGroup.removeSelf and state._lastHudPillSig == sig then
+        return
+    end
+    state._lastHudPillSig = sig
+
+    if state.hudGroup and state.hudGroup.removeSelf then
+        pcall(state.hudGroup.removeSelf, state.hudGroup)
+        state.hudGroup = nil
+    end
+
+    local overlayParent = (_G.ModAPI and type(_G.ModAPI.getOverlayLayer) == "function" and _G.ModAPI.getOverlayLayer())
+        or display.getCurrentStage()
+    local grp = display.newGroup()
+    if overlayParent and overlayParent.insert then overlayParent:insert(grp) end
+    state.hudGroup = grp
+
+    local bg = display.newRoundedRect(grp, px, py, pillW, pillH, 8 * U)
+    if hasFine then
+        bg:setFillColor(0.22, 0.08, 0.07, 0.93)
+        bg.strokeWidth = 2
+        bg:setStrokeColor(0.94, 0.34, 0.28, 0.95)
+    else
+        bg:setFillColor(0.13, 0.10, 0.07, 0.90)
+        bg.strokeWidth = 2
+        bg:setStrokeColor(0.76, 0.62, 0.32, 0.90)
+    end
+
+    local puckSz = pillH - 6 * U
+    local puckOffX = -pillW * 0.5 + puckSz * 0.5 + 4 * U
+    local textOffX = puckSz * 0.45
+    local puckGrp = display.newGroup()
+    grp:insert(puckGrp)
+    puckGrp.x, puckGrp.y = px + puckOffX, py
+    drawVanillaUnitPuck(puckGrp, 0, 0, puckSz, portraitPath)
 
     local t1 = display.newText({
         parent = grp, text = line1, x = px + textOffX, y = py - pillH * 0.20,
@@ -1762,6 +1804,7 @@ function UI.refreshHudPill()
     bg:addEventListener("touch", function(ev)
         if ev.phase == "began" then
             dragging = true
+            state._hudDragging = true
             moved = false
             startX, startY = px, py
             local stg = display.getCurrentStage()
@@ -1785,12 +1828,14 @@ function UI.refreshHudPill()
                 return true
             elseif ev.phase == "ended" or ev.phase == "cancelled" then
                 dragging = false
+                state._hudDragging = false
                 local stg = display.getCurrentStage()
                 if stg and stg.setFocus then stg:setFocus(nil, ev.id) end
                 if ev.phase == "ended" and not moved then
                     UI.openDossier((hasFine and not op) and "roster" or "loadout")
-                elseif moved and state.saveNow then
-                    pcall(state.saveNow)
+                elseif moved then
+                    state._lastHudPillSig = nil
+                    if state.saveNow then pcall(state.saveNow) end
                 end
                 return true
             end

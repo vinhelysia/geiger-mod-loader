@@ -1,8 +1,11 @@
--- Geiger LAN Co-op Compact Vanilla UI (geiger_lan_coop v2.0.0)
--- Designed for non-technical players: compact Day R parchment popup, zero network jargon,
--- automatic Wi-Fi room discovery, 1-click Room Code copy/paste, friend map card,
--- and seamless shortcuts into Day R's native Online Chat and Parcels windows.
--- Zero emojis or unicode symbol icons; works across Windows, Android, macOS, and Linux.
+-- Geiger Online & LAN Co-op UI (geiger_lan_coop v2.2.4)
+--   - One scale unit S from the safe area; phones/tablets get +30% so text stays readable
+--     on a 6-inch screen, capped so a ~1240 x 700 unit layout always fits.
+--   - The window height follows each page's content (only the item list uses full height).
+--   - Every choice is a two-line button: what it does + one plain-language line on when to use it.
+--   - Sub-pages put BACK + title in the header; settings are explained name / meaning / value cells.
+--   - Drawn in ModAPI's overlay layer and kept on top so other mods' HUD pills never cover it.
+--   - Zero emojis or unicode symbol icons; works across Windows, Android, macOS, and Linux.
 
 local UI = {}
 
@@ -21,11 +24,62 @@ local function visualCharLen(s)
     return n
 end
 
+-- Cuts to at most `maxChars` visible characters without splitting a UTF-8 sequence,
+-- adding "..." when something was dropped.
+local function utf8Trim(s, maxChars)
+    s = tostring(s or "")
+    if visualCharLen(s) <= maxChars then return s end
+    local keep = maxChars - 1
+    local n, cut = 0, #s
+    for i = 1, #s do
+        local b = sbyte(s, i)
+        if b < 128 or b >= 192 then
+            n = n + 1
+            if n > keep then
+                cut = i - 1
+                break
+            end
+        end
+    end
+    return ssub(s, 1, cut) .. "..."
+end
+
+local VI_UPPER_PAIRS = {
+    { "á", "Á" }, { "à", "À" }, { "ả", "Ả" }, { "ã", "Ã" }, { "ạ", "Ạ" },
+    { "ă", "Ă" }, { "ắ", "Ắ" }, { "ằ", "Ằ" }, { "ẳ", "Ẳ" }, { "ẵ", "Ẵ" }, { "ặ", "Ặ" },
+    { "â", "Â" }, { "ấ", "Ấ" }, { "ầ", "Ầ" }, { "ẩ", "Ẩ" }, { "ẫ", "Ẫ" }, { "ậ", "Ậ" },
+    { "đ", "Đ" },
+    { "é", "É" }, { "è", "È" }, { "ẻ", "Ẻ" }, { "ẽ", "Ẽ" }, { "ẹ", "Ẹ" },
+    { "ê", "Ê" }, { "ế", "Ế" }, { "ề", "Ề" }, { "ể", "Ể" }, { "ễ", "Ễ" }, { "ệ", "Ệ" },
+    { "í", "Í" }, { "ì", "Ì" }, { "ỉ", "Ỉ" }, { "ĩ", "Ĩ" }, { "ị", "Ị" },
+    { "ó", "Ó" }, { "ò", "Ò" }, { "ỏ", "Ỏ" }, { "õ", "Õ" }, { "ọ", "Ọ" },
+    { "ô", "Ô" }, { "ố", "Ố" }, { "ồ", "Ồ" }, { "ổ", "Ổ" }, { "ỗ", "Ỗ" }, { "ộ", "Ộ" },
+    { "ơ", "Ơ" }, { "ớ", "Ớ" }, { "ờ", "Ờ" }, { "ở", "Ở" }, { "ỡ", "Ỡ" }, { "ợ", "Ợ" },
+    { "ú", "Ú" }, { "ù", "Ù" }, { "ủ", "Ủ" }, { "ũ", "Ũ" }, { "ụ", "Ụ" },
+    { "ư", "Ư" }, { "ứ", "Ứ" }, { "ừ", "Ừ" }, { "ử", "Ử" }, { "ữ", "Ữ" }, { "ự", "Ự" },
+    { "ý", "Ý" }, { "ỳ", "Ỳ" }, { "ỷ", "Ỷ" }, { "ỹ", "Ỹ" }, { "ỵ", "Ỵ" },
+}
+
+local function upperText(s)
+    local out = supper(tostring(s or ""))
+    for i = 1, #VI_UPPER_PAIRS do
+        out = sgsub(out, VI_UPPER_PAIRS[i][1], VI_UPPER_PAIRS[i][2])
+    end
+    return out
+end
+
 local function isViLang()
     local m = _G.main
     if type(m) == "table" and type(m.setting) == "table" and type(m.setting.get) == "function" then
         local okL, lang = pcall(m.setting.get, m.setting, "language")
         if okL and lang == "vi" then
+            return true
+        end
+    end
+    local viMod = _G.DayRVietnamese
+    if type(viMod) == "table" and type(viMod.isActive) == "function" then
+        local okV, active = pcall(viMod.isActive)
+        if okV and active == true then
             return true
         end
     end
@@ -42,10 +96,10 @@ end
 local QTY_PRESETS = { 1, 5, 25, 100 }
 
 local KEYPAD_ROWS_CODE = {
-    { "2", "3", "4", "5", "6", "7", "8", "9", "0", "1" },
+    { "1", "2", "3", "4", "5", "6", "7", "8", "9", "0" },
     { "Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P" },
     { "A", "S", "D", "F", "G", "H", "J", "K", "L", "-" },
-    { "Z", "X", "C", "V", "B", "N", "M", ".", ":", "_" },
+    { "Z", "X", "C", "V", "B", "N", "M", ".", ":", "/" },
 }
 
 local function clamp(v, lo, hi)
@@ -78,10 +132,12 @@ local function fontTitle()
     return getVanillaFont("russo_one.ttf", true)
 end
 local function fontMono()  return getVanillaFont("freemono_bold.ttf", true) end
-local function fontBody()  return getVanillaFont("freemono.ttf", false) end
+local function fontBody()  return getVanillaFont("freemono_bold.ttf", true) end
 
--- Single module-scope mousewheel listener (never registered inside render functions)
+-- Single module-scope mousewheel and z-order listeners (never registered inside render/create functions)
 local activeScrollTarget = nil
+local activeOpenView = nil
+local keepTopFrameN = 0
 if type(Runtime) == "table" and type(Runtime.addEventListener) == "function" then
     Runtime:addEventListener("mouse", function(ev)
         if not activeScrollTarget or type(ev) ~= "table" then return false end
@@ -94,10 +150,31 @@ if type(Runtime) == "table" and type(Runtime.addEventListener) == "function" the
             end
         end
         if type(activeScrollTarget.scrollBy) == "function" then
-            activeScrollTarget.scrollBy(dy > 0 and 46 or -46)
+            activeScrollTarget.scrollBy(dy > 0 and 64 or -64)
             return true
         end
         return false
+    end)
+
+    -- Other mods re-create their HUD pills in the shared overlay layer every ~45 frames;
+    -- while this window is open, put it back on top so nothing covers its buttons.
+    Runtime:addEventListener("enterFrame", function()
+        local v = activeOpenView
+        if not v or not v.isOpen then return end
+        keepTopFrameN = keepTopFrameN + 1
+        if keepTopFrameN % 3 ~= 0 then return end
+        local root = v.rootGroup
+        local parent = root and root.parent
+        if parent and parent.numChildren and parent[parent.numChildren] ~= root then
+            pcall(function() root:toFront() end)
+        end
+        local api = v.ModAPI
+        if api and type(api.getOverlayLayer) == "function" and parent == api._overlayLayer then
+            local stage = display.getCurrentStage and display.getCurrentStage()
+            if stage and stage.numChildren and stage[stage.numChildren] ~= parent then
+                pcall(function() parent:toFront() end)
+            end
+        end
     end)
 end
 
@@ -129,7 +206,7 @@ local function newVanillaImage(parent, relPath, cx, cy, iw, ih)
     return im
 end
 
-local function buildLeatherSheet(parent, cx, cy, sw, sh, U, paperTint, withCorners)
+local function buildLeatherSheet(parent, cx, cy, sw, sh, S, paperTint, withCorners)
     local paper = newVanillaImage(parent, "image/texture/bg_paper.jpg", cx, cy, sw, sh)
     local pt = paperTint or { 0.98, 0.90, 0.79, 1 }
     if paper then
@@ -141,7 +218,7 @@ local function buildLeatherSheet(parent, cx, cy, sw, sh, U, paperTint, withCorne
     paper:addEventListener("touch", function() return true end)
     paper:addEventListener("tap", function() return true end)
 
-    local edgeT = clamp((withCorners == false and 6 or 10) * U, 5, 13)
+    local edgeT = clamp((withCorners == false and 7 or 12) * S, 5, 16)
     local topE = newVanillaImage(parent, "image/texture/edge_leather.png", cx, cy - sh * 0.5 + edgeT * 0.5, sw, edgeT)
     if topE then topE.yScale = -1 end
     newVanillaImage(parent, "image/texture/edge_leather.png", cx, cy + sh * 0.5 - edgeT * 0.5, sw, edgeT)
@@ -151,7 +228,7 @@ local function buildLeatherSheet(parent, cx, cy, sw, sh, U, paperTint, withCorne
     if rightE then rightE.rotation = -90 end
 
     if withCorners ~= false then
-        local cSz = clamp(32 * U, 20, 40)
+        local cSz = clamp(38 * S, 22, 48)
         local corners = { { -1, -1, 0 }, { 1, -1, 90 }, { 1, 1, 180 }, { -1, 1, -90 } }
         for i = 1, #corners do
             local c = corners[i]
@@ -163,6 +240,16 @@ local function buildLeatherSheet(parent, cx, cy, sw, sh, U, paperTint, withCorne
     return paper
 end
 
+local function drawSectionPanel(parent, cx, cy, pw, ph, fillRgba, borderRgba)
+    local border = display.newRect(parent, cx, cy, pw, ph)
+    local br = borderRgba or { 0.28, 0.18, 0.09, 0.55 }
+    border:setFillColor(br[1], br[2], br[3], br[4] or 0.55)
+    local inner = display.newRect(parent, cx, cy, max(4, pw - 4), max(4, ph - 4))
+    local fl = fillRgba or { 0.96, 0.89, 0.76, 0.92 }
+    inner:setFillColor(fl[1], fl[2], fl[3], fl[4] or 0.92)
+    return inner
+end
+
 local function makeButton(parent, x, y, w, h, opts)
     opts = opts or {}
     local g = display.newGroup()
@@ -171,7 +258,7 @@ local function makeButton(parent, x, y, w, h, opts)
 
     local sprite = opts.sprite or "image/interface/buttons/button_gray2_short.png"
     local tint = opts.tint or { 0.96, 0.83, 0.60, 1 }
-    local ink = opts.ink or { 0.11, 0.08, 0.04, 1 }
+    local ink = opts.ink or { 0.10, 0.07, 0.03, 1 }
     if opts.disabled then
         tint = { tint[1] * 0.62, tint[2] * 0.62, tint[3] * 0.62, 0.72 }
         ink = { 0.28, 0.24, 0.20, 0.8 }
@@ -186,24 +273,24 @@ local function makeButton(parent, x, y, w, h, opts)
     end
 
     local textOffX = 0
-    local availW = max(14, w - 12)
+    local availW = max(20, w - 18)
     if type(opts.icon) == "string" and opts.icon ~= "" then
-        local icSz = floor(min(h * 0.54, w * 0.22))
+        local icSz = floor(min(h * 0.58, w * 0.22))
         local icX = -w * 0.5 + icSz * 0.85
         local ic = newVanillaImage(g, opts.icon, icX, 0, icSz, icSz)
         if ic then
             ic:setFillColor(ink[1], ink[2], ink[3], 0.92)
         end
         textOffX = icSz * 0.42
-        availW = max(14, w - icSz - 16)
+        availW = max(20, w - icSz - 22)
     end
 
     local labelStr = tostring(opts.label or "")
     if labelStr ~= "" then
-        local fSize = opts.fontSize or max(10, floor(h * 0.34))
+        local fSize = opts.fontSize or max(14, floor(h * 0.38))
         local vLen = max(1, visualCharLen(labelStr))
-        if vLen * fSize * 0.56 > availW and not labelStr:find("\n", 1, true) then
-            fSize = max(9, floor(availW / max(1, vLen * 0.58)))
+        if vLen * fSize * 0.59 > availW and not labelStr:find("\n", 1, true) then
+            fSize = max(12, floor(availW / max(1, vLen * 0.60)))
         end
         local txt = display.newText({
             parent = g,
@@ -218,7 +305,7 @@ local function makeButton(parent, x, y, w, h, opts)
         txt:setFillColor(ink[1], ink[2], ink[3], ink[4] or 1)
     end
 
-    local hit = display.newRect(g, 0, 0, w + 4, h + 4)
+    local hit = display.newRect(g, 0, 0, w + 8, h + 8)
     hit.isVisible = false
     hit.isHitTestable = true
 
@@ -239,7 +326,14 @@ local function makeButton(parent, x, y, w, h, opts)
             local stg = display.getCurrentStage and display.getCurrentStage()
             if stg and stg.setFocus then pcall(function() stg:setFocus(nil, e.id) end) end
             if e.phase == "ended" and type(opts.onTap) == "function" then
-                opts.onTap()
+                -- Run the action next frame: if it closes/re-renders the window now, the
+                -- follow-up "tap" event lands on the game underneath (seen on Android:
+                -- X opened the clock popup). Keeping `hit` alive this frame swallows it.
+                if type(timer) == "table" and type(timer.performWithDelay) == "function" then
+                    timer.performWithDelay(1, function() opts.onTap() end)
+                else
+                    opts.onTap()
+                end
             end
             return true
         end
@@ -275,13 +369,13 @@ local function createItemIconBox(parentGroup, itemObj, boxSize, fallbackName)
         end
     end
     if not created then
-        local card = newVanillaImage(holder, "image/interface/bg/slot_bg_ragged.png", 0, 0, boxSize * 0.78, boxSize * 0.78)
+        local card = newVanillaImage(holder, "image/interface/bg/slot_bg_ragged.png", 0, 0, boxSize * 0.82, boxSize * 0.82)
         if not card then
-            local r = display.newRect(holder, 0, 0, boxSize * 0.74, boxSize * 0.74)
+            local r = display.newRect(holder, 0, 0, boxSize * 0.78, boxSize * 0.78)
             r:setFillColor(0.32, 0.24, 0.15, 0.90)
         end
         local tag = supper(ssub(tostring(fallbackName or "?"), 1, 3))
-        local lbl = display.newText(holder, tag, 0, 0, fontTitle(), max(10, floor(boxSize * 0.24)))
+        local lbl = display.newText(holder, tag, 0, 0, fontTitle(), max(14, floor(boxSize * 0.28)))
         lbl:setFillColor(0.16, 0.10, 0.04)
     end
     return holder
@@ -301,18 +395,18 @@ local function makeVerticalScroller(parent, cx, cy, sw, sh, contentH)
     end
 
     if maxScroll > 4 then
-        local trackX = sw * 0.5 - 5
-        local track = display.newRect(cont, trackX, 0, 4, sh - 8)
+        local trackX = sw * 0.5 - 7
+        local track = display.newRect(cont, trackX, 0, 8, sh - 10)
         track:setFillColor(0.20, 0.14, 0.08, 0.35)
-        local thumbH = max(24, floor((sh / max(sh, contentH)) * (sh - 8)))
-        local thumb = display.newRect(cont, trackX, 0, 5, thumbH)
-        thumb:setFillColor(0.62, 0.42, 0.18, 0.85)
+        local thumbH = max(34, floor((sh / max(sh, contentH)) * (sh - 10)))
+        local thumb = display.newRect(cont, trackX, 0, 10, thumbH)
+        thumb:setFillColor(0.68, 0.46, 0.18, 0.92)
         local origApply = applyScroll
         applyScroll = function(ny)
             origApply(ny)
             local ratio = (maxScroll > 0) and (-scrollY / maxScroll) or 0
-            local topY = -(sh - 8) * 0.5 + thumbH * 0.5
-            local span = (sh - 8) - thumbH
+            local topY = -(sh - 10) * 0.5 + thumbH * 0.5
+            local span = (sh - 10) - thumbH
             thumb.y = topY + ratio * span
         end
         applyScroll(0)
@@ -350,11 +444,12 @@ local function makeVerticalScroller(parent, cx, cy, sw, sh, contentH)
     return cont, inner, sh
 end
 
+-- Computes layout metrics matched to Day R's 1920x1080 virtual canvas so mobile text is big & readable
 local function computeViewport(view)
     local ox = (type(display) == "table" and tonumber(display.screenOriginX)) or 0
     local oy = (type(display) == "table" and tonumber(display.screenOriginY)) or 0
-    local aw = (type(display) == "table" and tonumber(display.actualContentWidth)) or tonumber(_G.SW) or 1280
-    local ah = (type(display) == "table" and tonumber(display.actualContentHeight)) or tonumber(_G.SH) or 720
+    local aw = (type(display) == "table" and tonumber(display.actualContentWidth)) or tonumber(_G.SW) or 1920
+    local ah = (type(display) == "table" and tonumber(display.actualContentHeight)) or tonumber(_G.SH) or 1080
 
     local topIn, leftIn, botIn, rightIn = 0, 0, 0, 0
     if type(display) == "table" and type(display.getSafeAreaInsets) == "function" then
@@ -379,228 +474,188 @@ local function computeViewport(view)
         aw, ah = sw, sh
         safeW = max(280, sw - notch * 2)
         safeH = sh
-        safeX = ox + ( ( (type(display) == "table" and tonumber(display.actualContentWidth)) or sw ) - sw ) * 0.5 + notch
-        safeY = oy + ( ( (type(display) == "table" and tonumber(display.actualContentHeight)) or sh ) - sh ) * 0.5
+        safeX = ox + (((type(display) == "table" and tonumber(display.actualContentWidth)) or sw) - sw) * 0.5 + notch
+        safeY = oy + (((type(display) == "table" and tonumber(display.actualContentHeight)) or sh) - sh) * 0.5
     end
 
-    local isShort = (safeH < 460)
-    local U = clamp(min(safeW, safeH) / 720.0, 0.48, 1.32)
-    local isMobile = (safeH < 540) or ((safeW / max(1, safeH)) > 1.92)
-    local isCompact = isMobile or (safeW < 820) or ((safeW / max(1, safeH)) < 1.38)
+    local baseS = clamp(min(safeW / 1720.0, safeH / 1000.0), 0.36, 1.22)
+    -- A 6-inch phone shows the 1080-unit canvas at ~2.7 inches tall, so the same
+    -- unit size reads far smaller than on a monitor: scale touch UI up 30%, but never
+    -- past what keeps a ~1240 x 700 unit layout on screen.
+    local plat = (type(system) == "table" and type(system.getInfo) == "function" and tostring(system.getInfo("platform") or "")) or ""
+    local isMobile = (plat == "android" or plat == "ios") or (view.simW ~= nil and view.simH ~= nil)
+    local S = baseS
+    if isMobile then
+        S = min(baseS * 1.30, safeW / 1240.0, safeH / 700.0)
+        S = max(S, baseS)
+    end
     return {
         ox = ox, oy = oy, aw = aw, ah = ah,
         safeX = safeX, safeY = safeY, safeW = safeW, safeH = safeH,
         cx = safeX + safeW * 0.5,
         cy = safeY + safeH * 0.5,
-        U = U,
-        isShort = isShort,
-        isCompact = isCompact,
+        S = S,
+        hudS = baseS,
         isMobile = isMobile,
     }
+end
+
+-- ============================================================================
+-- Shared compact layout helpers
+-- ============================================================================
+
+local PAPER = { 0.96, 0.89, 0.77, 1 }
+local INK = { 0.14, 0.09, 0.04, 1 }
+local INK_MUTED = { 0.34, 0.23, 0.11, 1 }
+local INK_GOOD = { 0.10, 0.30, 0.05, 1 }
+local TINT_GO = { 0.52, 0.88, 0.36, 1 }
+local TINT_NEUTRAL = { 0.93, 0.84, 0.65, 1 }
+local TINT_SOFT = { 0.88, 0.81, 0.66, 1 }
+local TINT_WARN = { 0.92, 0.52, 0.44, 1 }
+local TINT_GOLD = { 0.97, 0.83, 0.48, 1 }
+local BTN_LONG = "image/interface/buttons/button_gray2.png"
+
+-- Shrinks a single-line label until it fits the given width (freemono ~0.6em per glyph).
+local function fitFont(str, fs, w, minFs)
+    local n = max(1, visualCharLen(str))
+    if n * fs * 0.60 > w then
+        fs = max(minFs or 11, floor(w / (n * 0.60)))
+    end
+    return fs
+end
+
+-- Left-aligned (default) text whose box starts at `left` and spans `w`.
+local function addText(parent, str, left, y, w, fs, opts)
+    opts = opts or {}
+    local t = display.newText({
+        parent = parent,
+        text = tostring(str or ""),
+        x = left + w * 0.5,
+        y = y,
+        width = w,
+        align = opts.align or "left",
+        font = opts.font or fontBody(),
+        fontSize = fs,
+    })
+    local c = opts.color or INK
+    t:setFillColor(c[1], c[2], c[3], c[4] or 1)
+    return t
+end
+
+local function adapterLabel(ad)
+    if not ad then return tr("Wi-Fi / LAN", "Wi-Fi / Mạng LAN") end
+    return isViLang() and ad.labelVi or ad.labelEn
+end
+
+-- Button with a bold action line and a short plain-language explanation under it.
+local function makeTwoLineButton(parent, x, y, w, h, S, opts)
+    local g = makeButton(parent, x, y, w, h, {
+        sprite = opts.sprite,
+        tint = opts.tint,
+        disabled = opts.disabled,
+        label = "",
+        onTap = opts.onTap,
+    })
+    local ink = opts.disabled and { 0.28, 0.24, 0.20, 0.8 } or (opts.ink or INK)
+    local tw = w - floor(30 * S)
+    local titleFs = fitFont(opts.title, opts.titleSize or max(14, floor(25 * S)), tw, 12)
+    local subFs = fitFont(opts.sub, opts.subSize or max(11, floor(18 * S)), tw, 10)
+    local t1 = display.newText({
+        parent = g, text = opts.title, x = 0, y = -floor(h * 0.16),
+        width = tw, align = "center", font = fontTitle(), fontSize = titleFs,
+    })
+    t1:setFillColor(ink[1], ink[2], ink[3], ink[4] or 1)
+    local t2 = display.newText({
+        parent = g, text = opts.sub, x = 0, y = floor(h * 0.22),
+        width = tw, align = "center", font = fontBody(), fontSize = subFs,
+    })
+    t2:setFillColor(ink[1], ink[2], ink[3], 0.78)
+    return g
+end
+
+-- Numbered step header used on the start screen: (1) TITLE / one-line hint.
+local function stepHeader(parent, left, top, w, S, num, title, hint)
+    local bSz = floor(42 * S)
+    local badge = display.newCircle(parent, left + bSz * 0.5, top + bSz * 0.5, bSz * 0.5)
+    badge:setFillColor(0.30, 0.20, 0.10, 0.92)
+    local n = display.newText({
+        parent = parent, text = tostring(num), x = badge.x, y = badge.y,
+        font = fontTitle(), fontSize = max(14, floor(25 * S)),
+    })
+    n:setFillColor(0.98, 0.92, 0.78)
+    local tx = left + bSz + floor(14 * S)
+    local tw = w - bSz - floor(14 * S)
+    addText(parent, title, tx, top + floor(10 * S), tw, fitFont(title, max(15, floor(27 * S)), tw, 13), { font = fontTitle() })
+    addText(parent, hint, tx, top + floor(37 * S), tw, fitFont(hint, max(11, floor(18 * S)), tw, 10), { color = INK_MUTED })
+    return top + floor(64 * S)
+end
+
+local function sectionLabel(parent, left, y, w, S, str)
+    return addText(parent, str, left, y, w, fitFont(str, max(13, floor(21 * S)), w, 11), { font = fontTitle(), color = INK })
 end
 
 -- ============================================================================
 -- Sub-Views (Split into separate top-level functions for Lua 5.1 local headroom)
 -- ============================================================================
 
--- 1) Offline View: Simple 2-Card Layout ("Create Room" vs "Join Friend")
-local function drawOfflineView(view, bodyGrp, bodyW, bodyH, U, promptInput)
+local function drawHostColumn(view, g, cx, colW, colH, S)
     local ctrl = view.ctrl
     local Core = view.Core
-    local gap = floor(12 * U)
-    local cardW = floor((bodyW - gap) * 0.5)
-    local cardH = bodyH
-    local leftX = -bodyW * 0.5 + cardW * 0.5
-    local rightX = bodyW * 0.5 - cardW * 0.5
+    buildLeatherSheet(g, cx, 0, colW, colH, S, PAPER, false)
 
-    -- LEFT CARD: CREATE A ROOM (HOST)
-    buildLeatherSheet(bodyGrp, leftX, 0, cardW, cardH, U, { 0.95, 0.87, 0.74, 1 }, false)
-    local hostHdr = display.newText({
-        parent = bodyGrp,
-        text = tr("CREATE A ROOM", "TẠO PHÒNG MỚI"),
-        x = leftX,
-        y = -cardH * 0.5 + 24 * U,
-        width = cardW - 22 * U,
-        align = "center",
-        font = fontTitle(),
-        fontSize = max(13, floor(18 * U)),
+    local pad = floor(20 * S)
+    local left = cx - colW * 0.5 + pad
+    local w = colW - pad * 2
+    local y = stepHeader(g, left, -colH * 0.5 + pad, w, S, 1,
+        tr("HOST A ROOM", "TẠO PHÒNG"),
+        tr("Pick how your friends will connect to you", "Chọn cách bạn bè kết nối tới bạn"))
+
+    local onH = floor(112 * S)
+    makeTwoLineButton(g, cx, y + onH * 0.5, w, onH, S, {
+        sprite = BTN_LONG,
+        tint = TINT_GO,
+        title = tr("ONLINE ROOM (4G / INTERNET)", "PHÒNG ONLINE (4G / INTERNET)"),
+        sub = tr("Recommended - any network, no extra app, 7-letter code",
+            "Nên dùng - mọi mạng, không cần cài app, mã 7 ký tự"),
+        onTap = function()
+            ctrl.startOnlineHost()
+            view.render()
+        end,
     })
-    hostHdr:setFillColor(0.16, 0.10, 0.04)
+    y = y + onH + floor(14 * S)
 
-    local localMan = Core.buildModManifest(view.ModAPI)
-    local modCount = tonumber(localMan.gameplayModCount) or #(localMan.entries or {})
-    local shortSig = supper(ssub(tostring(localMan.hash or ""), 1, 8))
-
-    local hasSoloBackup = Core.hasClientSoloBackup(view.ModAPI)
-    local descTop = -cardH * 0.5 + 40 * U
-    local descBot = hasSoloBackup and (cardH * 0.5 - 104 * U) or (cardH * 0.5 - 64 * U)
-    local hostDesc = display.newText({
-        parent = bodyGrp,
-        text = tr(
-            sformat("Play together on Wi-Fi, Phone Hotspot, or Virtual LAN.\n\n- Friends on Wi-Fi see your room automatically\n- Every player has separate building loot\n- Mod Parity Guard active (%d mod%s, ID %s)",
-                modCount, modCount == 1 and "" or "s", shortSig),
-            sformat("Chơi chung qua Wi-Fi, Điểm phát sóng điện thoại, hoặc LAN ảo.\n\n- Bạn bè chung Wi-Fi tự thấy phòng ngay\n- Vật phẩm lục soát ở thành phố hoàn toàn riêng\n- Bảo vệ đồng bộ Mod bật (%d mod, mã %s)",
-                modCount, shortSig)
-        ),
-        x = leftX,
-        y = (descTop + descBot) * 0.5,
-        width = cardW - 26 * U,
-        align = "left",
-        font = fontBody(),
-        fontSize = max(8.5, floor(12.5 * U)),
-    })
-    hostDesc:setFillColor(0.20, 0.13, 0.06)
-
-    makeButton(bodyGrp, leftX, cardH * 0.5 - 38 * U, cardW - 28 * U, floor(46 * U), {
-        sprite = "image/interface/buttons/button_gray2.png",
-        tint = { 0.58, 0.88, 0.40, 1 },
-        label = tr("START ROOM (HOST)", "MỞ PHÒNG (CHỦ PHÒNG)"),
-        fontSize = max(12, floor(16 * U)),
+    local lanH = floor(96 * S)
+    local helpW = floor(156 * S)
+    local gap = floor(10 * S)
+    local lanW = w - helpW - gap
+    makeTwoLineButton(g, left + lanW * 0.5, y + lanH * 0.5, lanW, lanH, S, {
+        sprite = BTN_LONG,
+        tint = TINT_NEUTRAL,
+        title = tr("WI-FI / P2P ROOM", "PHÒNG WI-FI / P2P"),
+        sub = tr("Same Wi-Fi or Tailscale - 9-letter code",
+            "Cùng Wi-Fi hoặc Tailscale - mã 9 ký tự"),
         onTap = function()
             ctrl.startHost()
             view.render()
         end,
     })
-
-    -- RIGHT CARD: JOIN A FRIEND
-    buildLeatherSheet(bodyGrp, rightX, 0, cardW, cardH, U, { 0.95, 0.87, 0.74, 1 }, false)
-    local joinHdr = display.newText({
-        parent = bodyGrp,
-        text = tr("JOIN A FRIEND", "VÀO PHÒNG BẠN BÈ"),
-        x = rightX,
-        y = -cardH * 0.5 + 24 * U,
-        width = cardW - 22 * U,
-        align = "center",
-        font = fontTitle(),
-        fontSize = max(13, floor(18 * U)),
-    })
-    joinHdr:setFillColor(0.16, 0.10, 0.04)
-
-    -- Nearby Wi-Fi Rooms auto-list
-    local rooms = {}
-    for _, rm in pairs(ctrl.discoveredRooms or {}) do
-        rooms[#rooms + 1] = rm
-    end
-    table.sort(rooms, function(a, b) return tostring(a.roomName) < tostring(b.roomName) end)
-
-    local listTop = -cardH * 0.5 + 46 * U
-    local codeSectionH = floor(104 * U)
-    local listH = max(floor(56 * U), cardH - 52 * U - codeSectionH)
-    local listCy = listTop + listH * 0.5
-
-    local listBg = display.newRect(bodyGrp, rightX, listCy, cardW - 24 * U, listH)
-    listBg:setFillColor(0.24, 0.16, 0.09, 0.14)
-
-    if #rooms == 0 then
-        local emptyLbl = display.newText({
-            parent = bodyGrp,
-            text = tr(
-                "Searching Wi-Fi for nearby rooms...\n(Or enter your friend's Room Code below)",
-                "Đang dò phòng trên mạng Wi-Fi...\n(Hoặc nhập Mã Phòng của bạn bè ở bên dưới)"
-            ),
-            x = rightX,
-            y = listCy - 8 * U,
-            width = cardW - 36 * U,
-            align = "center",
-            font = fontBody(),
-            fontSize = max(10, floor(12 * U)),
-        })
-        emptyLbl:setFillColor(0.28, 0.19, 0.10)
-
-        makeButton(bodyGrp, rightX, listCy + listH * 0.5 - 18 * U, floor(128 * U), floor(26 * U), {
-            tint = { 0.90, 0.78, 0.56, 1 },
-            label = tr("SEARCH AGAIN", "QUÉT LẠI"),
-            fontSize = max(9, floor(11 * U)),
-            onTap = function()
-                ctrl.scanLanRooms()
-                ctrl.setStatus(tr("Scanning Wi-Fi for rooms...", "Đang quét tìm phòng trên Wi-Fi..."), false)
-            end,
-        })
-    else
-        local rowH = floor(38 * U)
-        local contentH = #rooms * (rowH + 6)
-        local _, inner = makeVerticalScroller(bodyGrp, rightX, listCy, cardW - 26 * U, listH - 6, contentH)
-        local localHash = tostring(localMan.hash or "")
-        for i = 1, #rooms do
-            local rm = rooms[i]
-            local ry = -listH * 0.5 + 6 + (i - 0.5) * (rowH + 6)
-            local rmHash = tostring(rm.modHash or "")
-            local worldMatch = (rm.worldId == nil or rm.worldId == "" or rm.worldId == localMan.worldId)
-            local modsMatch = (rmHash ~= "" and ssub(localHash, 1, #rmHash) == rmHash and worldMatch)
-            local parityTag = modsMatch and tr("[MODS OK]", "[MOD KHỚP]") or tr("[DIFF MODS]", "[KHÁC MOD]")
-            local label = sformat("%s %s (%d/%d) %s",
-                tr("JOIN", "VÀO"),
-                ssub(tostring(rm.hostName or rm.roomName), 1, 12),
-                rm.players or 1,
-                rm.maxPlayers or 16,
-                parityTag)
-            makeButton(inner, 0, ry, cardW - 40 * U, rowH, {
-                sprite = "image/interface/buttons/button_gray2.png",
-                tint = modsMatch and { 0.62, 0.88, 0.44, 1 } or { 0.94, 0.66, 0.46, 1 },
-                label = label,
-                fontSize = max(9, floor(12 * U)),
-                onTap = function()
-                    ctrl.connectToHost(rm.ip .. ":" .. tostring(rm.tcpPort))
-                    view.render()
-                end,
-            })
-        end
-    end
-
-    -- Room Code input & Join button at bottom of Right Card
-    local codeInputVal = (ctrl.connectInput ~= "" and ctrl.connectInput) or tr("TAP TO ENTER CODE", "CHẠM ĐỂ NHẬP MÃ")
-    local codeBoxY = cardH * 0.5 - 74 * U
-    makeButton(bodyGrp, rightX, codeBoxY, cardW - 28 * U, floor(34 * U), {
-        sprite = "image/interface/buttons/button_gray2.png",
-        tint = { 0.99, 0.95, 0.84, 1 },
-        label = tr("CODE: ", "MÃ: ") .. tostring(codeInputVal),
-        font = fontMono(),
-        fontSize = max(10, floor(13 * U)),
+    makeTwoLineButton(g, left + w - helpW * 0.5, y + lanH * 0.5, helpW, lanH, S, {
+        tint = TINT_SOFT,
+        title = tr("HOW?", "CÁCH?"),
+        sub = tr("setup guide", "hướng dẫn"),
         onTap = function()
-            promptInput(
-                tr("ENTER ROOM CODE OR IP", "NHẬP MÃ PHÒNG HOẶC IP"),
-                ctrl.connectInput,
-                tr("Paste 9-letter Room Code (e.g. S4N2-5DS76) or Host IP", "Dán Mã Phòng 9 ký tự (VD: S4N2-5DS76) hoặc IP Chủ phòng"),
-                function(val)
-                    ctrl.connectInput = val
-                    ctrl.persistConfig()
-                    ctrl.connectToHost(val)
-                    view.render()
-                end
-            )
+            view.activeTab = "p2p_guide"
+            view.render()
         end,
     })
-
-    makeButton(bodyGrp, rightX, cardH * 0.5 - 30 * U, cardW - 28 * U, floor(40 * U), {
-        sprite = "image/interface/buttons/button_gray2.png",
-        tint = { 0.66, 0.86, 0.46, 1 },
-        label = tr("JOIN WITH CODE", "VÀO BẰNG MÃ PHÒNG"),
-        fontSize = max(11, floor(15 * U)),
-        onTap = function()
-            if ctrl.connectInput == "" then
-                promptInput(
-                    tr("ENTER ROOM CODE OR IP", "NHẬP MÃ PHÒNG HOẶC IP"),
-                    "",
-                    tr("Paste 9-letter Room Code (e.g. S4N2-5DS76) or Host IP", "Dán Mã Phòng 9 ký tự (VD: S4N2-5DS76) hoặc IP Chủ phòng"),
-                    function(val)
-                        ctrl.connectInput = val
-                        ctrl.persistConfig()
-                        ctrl.connectToHost(val)
-                        view.render()
-                    end
-                )
-            else
-                ctrl.connectToHost(ctrl.connectInput)
-                view.render()
-            end
-        end,
-    })
+    y = y + lanH + floor(14 * S)
 
     if Core.hasClientSoloBackup(view.ModAPI) then
-        makeButton(bodyGrp, leftX, cardH * 0.5 - 88 * U, cardW - 60 * U, floor(28 * U), {
-            tint = { 0.90, 0.78, 0.56, 1 },
-            label = tr("SWITCH BACK TO SOLO SAVE", "KHÔI PHỤC BẢN LƯU CHƠI ĐƠN"),
-            fontSize = max(9, floor(11 * U)),
+        local rH = floor(54 * S)
+        makeButton(g, cx, y + rH * 0.5, w, rH, {
+            tint = TINT_SOFT,
+            label = tr("RESTORE MY SOLO SAVE", "KHÔI PHỤC BẢN LƯU CHƠI ĐƠN"),
+            fontSize = max(12, floor(20 * S)),
             onTap = function()
                 local okR, errR = Core.restoreClientSoloBackup(view.ModAPI, ctrl)
                 if okR then
@@ -611,73 +666,443 @@ local function drawOfflineView(view, bodyGrp, bodyW, bodyH, U, promptInput)
             end,
         })
     end
+
+    local ad = (type(ctrl.getActiveAdapter) == "function" and ctrl.getActiveAdapter()) or nil
+    local netStr = sformat(tr("Your network: %s (%s)", "Mạng của bạn: %s (%s)"),
+        adapterLabel(ad), tostring((ad and ad.ip) or ctrl.localIp))
+    addText(g, netStr, left, colH * 0.5 - pad - floor(8 * S), w,
+        fitFont(netStr, max(11, floor(17 * S)), w, 10), { color = INK_MUTED })
 end
 
--- 2) Connected Room View: Room Code + Connected Friends + Native Day R Online Window Shortcuts
-local function drawConnectedView(view, bodyGrp, bodyW, bodyH, U, promptInput)
+local function drawJoinColumn(view, g, cx, colW, colH, S, promptInput)
     local ctrl = view.ctrl
     local Core = view.Core
-    local Bridge = view.Bridge
+    buildLeatherSheet(g, cx, 0, colW, colH, S, PAPER, false)
 
-    -- Top Active Room Banner
-    local bannerH = floor(52 * U)
-    local bannerY = -bodyH * 0.5 + bannerH * 0.5
-    buildLeatherSheet(bodyGrp, 0, bannerY, bodyW, bannerH, U, { 0.92, 0.86, 0.72, 1 }, false)
+    local pad = floor(20 * S)
+    local left = cx - colW * 0.5 + pad
+    local w = colW - pad * 2
+    local y = stepHeader(g, left, -colH * 0.5 + pad, w, S, 2,
+        tr("JOIN A FRIEND", "VÀO PHÒNG BẠN BÈ"),
+        tr("Type or paste the code your friend sent you", "Nhập hoặc dán mã bạn bè gửi cho bạn"))
 
-    local roleText = (ctrl.mode == "host")
-        and (tr("HOSTING: ", "PHÒNG: ") .. ssub(ctrl.roomName, 1, 20))
-        or (tr("JOINED: ", "ĐÃ VÀO: ") .. ssub(tostring((ctrl.clientHostInfo and ctrl.clientHostInfo.roomName) or tr("Friend's Room", "Phòng Bạn Bè")), 1, 20))
-    local codeDisplay = (ctrl.mode == "host" and ctrl.roomCode ~= "") and (tr("CODE: ", "MÃ: ") .. ctrl.roomCode) or tr("SYNCED", "ĐÃ ĐỒNG BỘ")
-
-    local rmInfo = display.newText({
-        parent = bodyGrp,
-        text = roleText .. "   |   " .. codeDisplay,
-        x = -bodyW * 0.18,
-        y = bannerY,
-        width = bodyW * 0.60,
-        align = "left",
-        font = fontTitle(),
-        fontSize = max(11, floor(15 * U)),
-    })
-    rmInfo:setFillColor(0.14, 0.24, 0.08)
-
-    if ctrl.mode == "host" and ctrl.roomCode ~= "" then
-        makeButton(bodyGrp, bodyW * 0.5 - 196 * U, bannerY, floor(112 * U), floor(34 * U), {
-            tint = { 0.95, 0.84, 0.56, 1 },
-            label = tr("COPY CODE", "SAO CHÉP MÃ"),
-            fontSize = max(10, floor(12 * U)),
-            onTap = function()
-                if tryClipboardCopy(ctrl.roomCode) then
-                    ctrl.pushToast(tr("Room Code ", "Đã sao chép Mã Phòng ") .. ctrl.roomCode .. tr(" copied!", "!"), 3.0)
-                    ctrl.setStatus(tr("Copied Room Code: ", "Đã sao chép Mã Phòng: ") .. ctrl.roomCode, false)
-                else
-                    promptInput(tr("SHARE THIS ROOM CODE", "CHIA SẺ MÃ PHÒNG NÀY"), ctrl.roomCode, tr("Select and press Ctrl+C (or tell your friend this code):", "Chọn và nhấn Ctrl+C (hoặc đọc mã này cho bạn bè):"), function() end)
+    local function openCodeModal()
+        promptInput(
+            tr("FRIEND'S ROOM CODE", "MÃ PHÒNG CỦA BẠN BÈ"),
+            ctrl.connectInput,
+            tr("7-letter Online code, 9-letter Wi-Fi/P2P code, or an invite link",
+                "Mã Online 7 ký tự, mã Wi-Fi/P2P 9 ký tự, hoặc link mời"),
+            function(val)
+                ctrl.connectInput = val
+                ctrl.persistConfig()
+                if val ~= "" then
+                    ctrl.connectToHost(val)
                 end
-            end,
-        })
+                view.render()
+            end
+        )
     end
 
-    makeButton(bodyGrp, bodyW * 0.5 - 68 * U, bannerY, floor(118 * U), floor(34 * U), {
-        tint = { 0.92, 0.52, 0.44, 1 },
-        label = tr("LEAVE ROOM", "RỜI PHÒNG"),
-        fontSize = max(10, floor(12 * U)),
+    local rawTyped = tostring(ctrl.connectInput or "")
+    local hasCode = (rawTyped ~= "")
+    local parsed = hasCode and Core.parseSmartInvite and Core.parseSmartInvite(rawTyped) or nil
+    local shown = rawTyped
+    if parsed and parsed.kind == "relay_invite" then
+        shown = parsed.roomCode .. tr(" (own server)", " (máy chủ riêng)")
+    elseif #shown > 16 then
+        shown = ssub(shown, 1, 16) .. "..."
+    else
+        shown = supper(shown)
+    end
+
+    local rowH = floor(70 * S)
+    local joinW = floor(w * 0.34)
+    local boxW = w - joinW - floor(10 * S)
+    local boxLabel = hasCode and shown or tr("TAP TO ENTER CODE", "CHẠM ĐỂ NHẬP MÃ")
+    makeButton(g, left + boxW * 0.5, y + rowH * 0.5, boxW, rowH, {
+        sprite = BTN_LONG,
+        tint = { 0.18, 0.13, 0.08, 0.96 },
+        ink = hasCode and { 0.98, 0.88, 0.42, 1 } or { 0.92, 0.84, 0.68, 1 },
+        label = boxLabel,
+        font = fontMono(),
+        fontSize = fitFont(boxLabel, max(15, floor((hasCode and 30 or 23) * S)), boxW - floor(24 * S), 12),
+        onTap = openCodeModal,
+    })
+    makeButton(g, left + w - joinW * 0.5, y + rowH * 0.5, joinW, rowH, {
+        sprite = BTN_LONG,
+        tint = hasCode and TINT_GO or TINT_SOFT,
+        label = tr("JOIN", "VÀO PHÒNG"),
+        fontSize = max(15, floor(27 * S)),
+        onTap = function()
+            if not hasCode then
+                openCodeModal()
+            else
+                ctrl.connectToHost(ctrl.connectInput)
+                view.render()
+            end
+        end,
+    })
+    y = y + rowH + floor(24 * S)
+
+    local scanW = floor(170 * S)
+    local scanH = floor(48 * S)
+    sectionLabel(g, left, y + scanH * 0.5, w - scanW - floor(12 * S), S, tr("ROOMS ON YOUR WI-FI", "PHÒNG TRÊN WI-FI CỦA BẠN"))
+    makeButton(g, left + w - scanW * 0.5, y + scanH * 0.5, scanW, scanH, {
+        tint = TINT_SOFT,
+        label = tr("SCAN", "QUÉT LẠI"),
+        fontSize = max(12, floor(20 * S)),
+        onTap = function()
+            ctrl.scanLanRooms()
+            ctrl.setStatus(tr("Looking for rooms on your Wi-Fi...", "Đang tìm phòng trên Wi-Fi..."), false)
+        end,
+    })
+    y = y + scanH + floor(10 * S)
+
+    local man = view._manifest or Core.buildModManifest(view.ModAPI)
+    local modCount = tonumber(man.gameplayModCount) or #(man.entries or {})
+    local noteH = floor(34 * S)
+    local listBot = colH * 0.5 - pad - noteH
+    local listH = max(floor(64 * S), listBot - y)
+    local listCy = y + listH * 0.5
+
+    local rooms = {}
+    for _, rm in pairs(ctrl.discoveredRooms or {}) do
+        rooms[#rooms + 1] = rm
+    end
+    table.sort(rooms, function(a, b) return tostring(a.roomName) < tostring(b.roomName) end)
+
+    if #rooms == 0 then
+        drawSectionPanel(g, cx, listCy, w, listH, { 0.94, 0.87, 0.74, 0.70 }, { 0.34, 0.22, 0.10, 0.30 })
+        addText(g, tr("No rooms found yet.\nOn 4G or a different Wi-Fi? Use a code above.",
+            "Chưa thấy phòng nào.\nDùng 4G hoặc khác Wi-Fi? Hãy nhập mã ở trên."),
+            left + floor(16 * S), listCy, w - floor(32 * S), max(11, floor(18 * S)),
+            { align = "center", color = INK_MUTED })
+    else
+        local localHash = tostring(man.hash or "")
+        local rH = floor(60 * S)
+        local rGap = floor(8 * S)
+        local _, inner = makeVerticalScroller(g, cx, listCy, w, listH, #rooms * (rH + rGap))
+        for i = 1, #rooms do
+            local rm = rooms[i]
+            local ry = -listH * 0.5 + (i - 0.5) * (rH + rGap)
+            local rmHash = tostring(rm.modHash or "")
+            local worldOk = (rm.worldId == nil or rm.worldId == "" or rm.worldId == man.worldId)
+            local modsOk = (rmHash ~= "" and ssub(localHash, 1, #rmHash) == rmHash and worldOk)
+            local label = sformat("%s  (%d/%d)  %s",
+                utf8Trim(rm.hostName or rm.roomName, 16),
+                rm.players or 1, rm.maxPlayers or 16,
+                modsOk and tr("- mods match", "- mod khớp") or tr("- different mods", "- khác mod"))
+            makeButton(inner, 0, ry, w - floor(20 * S), rH, {
+                sprite = BTN_LONG,
+                tint = modsOk and TINT_GO or { 0.94, 0.66, 0.46, 1 },
+                label = label,
+                fontSize = max(12, floor(21 * S)),
+                onTap = function()
+                    ctrl.connectToHost(rm.ip .. ":" .. tostring(rm.tcpPort))
+                    view.render()
+                end,
+            })
+        end
+    end
+
+    local note = sformat(tr("Everyone needs the same %d mods to play together.", "Mọi người cần cùng %d mod để chơi chung."), modCount)
+    addText(g, note, left, colH * 0.5 - pad - floor(8 * S), w, fitFont(note, max(11, floor(17 * S)), w, 10), { color = INK_MUTED })
+end
+
+local function drawOfflineView(view, bodyGrp, bodyW, bodyH, S, promptInput)
+    local gap = floor(16 * S)
+    local colW = floor((bodyW - gap) * 0.5)
+    drawHostColumn(view, bodyGrp, -bodyW * 0.5 + colW * 0.5, colW, bodyH, S)
+    drawJoinColumn(view, bodyGrp, bodyW * 0.5 - colW * 0.5, colW, bodyH, S, promptInput)
+end
+
+-- 1b) Connection help: built-in 4G relay vs. Tailscale / Radmin virtual LAN
+local function drawP2pGuideView(view, bodyGrp, bodyW, bodyH, S)
+    local ctrl = view.ctrl
+    local ftrH = floor(64 * S)
+    local gap = floor(16 * S)
+    local cardH = bodyH - ftrH - gap
+    local cardCy = -bodyH * 0.5 + cardH * 0.5
+    local halfW = floor((bodyW - gap) * 0.5)
+    local pad = floor(22 * S)
+
+    local ad = (type(ctrl.getActiveAdapter) == "function" and ctrl.getActiveAdapter()) or nil
+    local netLine = sformat("%s (%s)", adapterLabel(ad), tostring((ad and ad.ip) or ctrl.localIp or "127.0.0.1"))
+
+    local cards = {
+        {
+            x = -bodyW * 0.5 + halfW * 0.5,
+            paper = { 0.88, 0.95, 0.78, 1 },
+            titleColor = INK_GOOD,
+            title = tr("A. ONLINE ROOM - EASIEST", "A. PHÒNG ONLINE - DỄ NHẤT"),
+            sub = tr("Works on 4G/5G and any Wi-Fi. No app to install.", "Chạy trên 4G/5G và mọi Wi-Fi. Không cần cài app."),
+            body = tr(
+                "1. Host taps ONLINE ROOM.\n2. Send friends the 7-letter code (e.g. HJR-WP3R).\n3. Friends tap JOIN A FRIEND and enter it.\n\nIf it says the server is busy, use method B.",
+                "1. Chủ phòng bấm PHÒNG ONLINE.\n2. Gửi mã 7 ký tự cho bạn bè (vd. HJR-WP3R).\n3. Bạn bè bấm VÀO PHÒNG BẠN BÈ rồi nhập mã.\n\nNếu báo máy chủ bận, hãy dùng cách B."
+            ),
+        },
+        {
+            x = bodyW * 0.5 - halfW * 0.5,
+            paper = PAPER,
+            titleColor = INK,
+            title = tr("B. TAILSCALE / RADMIN - BACKUP", "B. TAILSCALE / RADMIN - DỰ PHÒNG"),
+            sub = tr("A free app makes a private network between you.", "App miễn phí tạo mạng riêng giữa các bạn."),
+            body = tr(
+                "1. Install Tailscale (or Radmin VPN) on every device, same account/group.\n2. Host taps WI-FI / P2P ROOM and shares the 9-letter code.\n3. Wrong network shown? Tap SWITCH NETWORK in the room.\n\nThis device now: " .. netLine,
+                "1. Cài Tailscale (hoặc Radmin VPN) trên mọi máy, cùng tài khoản/nhóm.\n2. Chủ phòng bấm PHÒNG WI-FI / P2P và gửi mã 9 ký tự.\n3. Sai mạng? Bấm ĐỔI MẠNG trong phòng.\n\nMáy này đang dùng: " .. netLine
+            ),
+        },
+    }
+
+    for i = 1, #cards do
+        local c = cards[i]
+        buildLeatherSheet(bodyGrp, c.x, cardCy, halfW, cardH, S, c.paper, false)
+        local left = c.x - halfW * 0.5 + pad
+        local w = halfW - pad * 2
+        local top = cardCy - cardH * 0.5 + pad
+        addText(bodyGrp, c.title, left, top + floor(14 * S), w, fitFont(c.title, max(14, floor(26 * S)), w, 12),
+            { font = fontTitle(), color = c.titleColor })
+        addText(bodyGrp, c.sub, left, top + floor(46 * S), w, fitFont(c.sub, max(11, floor(18 * S)), w, 10), { color = INK_MUTED })
+        local div = display.newRect(bodyGrp, c.x, top + floor(70 * S), w, max(2, floor(2.5 * S)))
+        div:setFillColor(0.30, 0.20, 0.10, 0.35)
+        local bodyTxt = addText(bodyGrp, c.body, left, top + floor(84 * S), w, max(12, floor(21 * S)))
+        pcall(function() bodyTxt.anchorY = 0 end)
+    end
+
+    local ftrY = bodyH * 0.5 - ftrH * 0.5
+    local bGap = floor(12 * S)
+    local bW = floor((bodyW - bGap * 2) / 3)
+    local x0 = -bodyW * 0.5 + bW * 0.5
+    makeButton(bodyGrp, x0, ftrY, bW, ftrH, {
+        sprite = BTN_LONG,
+        tint = TINT_GO,
+        label = tr("GET TAILSCALE", "TẢI TAILSCALE"),
+        fontSize = max(13, floor(23 * S)),
+        onTap = function()
+            if type(system) == "table" and type(system.openURL) == "function" then
+                pcall(system.openURL, "https://tailscale.com/download")
+            end
+            ctrl.setStatus("https://tailscale.com/download", false)
+        end,
+    })
+    makeButton(bodyGrp, x0 + bW + bGap, ftrY, bW, ftrH, {
+        sprite = BTN_LONG,
+        tint = TINT_NEUTRAL,
+        label = tr("RE-CHECK NETWORK", "KIỂM TRA LẠI MẠNG"),
+        fontSize = max(13, floor(23 * S)),
+        onTap = function()
+            local nad = ctrl.refreshAdapters(true)
+            ctrl.setStatus(tr("Network: ", "Mạng: ") .. adapterLabel(nad) .. " (" .. tostring(nad and nad.ip or ctrl.localIp) .. ")", false)
+            view.render()
+        end,
+    })
+    makeButton(bodyGrp, x0 + (bW + bGap) * 2, ftrY, bW, ftrH, {
+        sprite = BTN_LONG,
+        tint = TINT_NEUTRAL,
+        label = tr("OPEN WI-FI / P2P ROOM", "MỞ PHÒNG WI-FI / P2P"),
+        fontSize = max(13, floor(23 * S)),
+        onTap = function()
+            view.activeTab = "room"
+            ctrl.startHost()
+            view.render()
+        end,
+    })
+end
+
+local function drawRoomCodeStrip(view, bodyGrp, bodyW, stripY, stripH, S, promptInput)
+    local ctrl = view.ctrl
+    local Core = view.Core
+    buildLeatherSheet(bodyGrp, 0, stripY, bodyW, stripH, S, { 0.90, 0.86, 0.71, 1 }, false)
+
+    local netName = tr("Wi-Fi / LAN", "Wi-Fi / LAN")
+    if ctrl.isRelaySession then
+        netName = tr("Online (4G / Internet)", "Online (4G / Internet)")
+    elseif type(ctrl.getActiveAdapter) == "function" then
+        netName = adapterLabel(ctrl.getActiveAdapter())
+    end
+    local roster = ctrl.squadRoster or {}
+    local pending = (ctrl.roomCode == "" or ctrl.roomCode == "..." or ctrl.clientConnecting)
+    local codeValue = pending and tr("CONNECTING...", "ĐANG KẾT NỐI...") or ctrl.roomCode
+
+    local canSwitchNet = (ctrl.mode == "host" and not ctrl.isRelaySession and type(ctrl.adapters) == "table" and #ctrl.adapters > 1)
+    local btnH = floor(62 * S)
+    local bGap = floor(10 * S)
+    local leaveW = floor(170 * S)
+    local copyW = floor(200 * S)
+    local swW = canSwitchNet and floor(210 * S) or 0
+    local btnsW = leaveW + copyW + swW + bGap * (canSwitchNet and 2 or 1)
+    local pad = floor(22 * S)
+    local left = -bodyW * 0.5 + pad
+    local infoW = max(floor(240 * S), bodyW - btnsW - pad * 3)
+
+    local sub = sformat("%s  |  %s  |  %d/%d %s",
+        tr("ROOM CODE", "MÃ PHÒNG"), netName, max(1, #roster), Core.MAX_PEERS or 16, tr("players", "người chơi"))
+    addText(bodyGrp, sub, left, stripY - floor(24 * S), infoW, fitFont(sub, max(11, floor(18 * S)), infoW, 10), { color = INK_MUTED })
+    addText(bodyGrp, codeValue, left, stripY + floor(14 * S), infoW,
+        fitFont(codeValue, max(18, floor(42 * S)), infoW, 16), { font = fontMono(), color = INK_GOOD })
+
+    local x = bodyW * 0.5 - pad - leaveW * 0.5
+    makeButton(bodyGrp, x, stripY, leaveW, btnH, {
+        tint = TINT_WARN,
+        label = tr("LEAVE", "RỜI PHÒNG"),
+        fontSize = max(13, floor(23 * S)),
         onTap = function()
             if ctrl.autoSyncSaves and Core.isInOfflineGame() then
                 pcall(ctrl.pushSaveToHost, true)
             end
-            ctrl.stopAll(tr("Left the LAN room.", "Đã rời phòng LAN."), false)
+            ctrl.stopAll(tr("Left the co-op room.", "Đã rời phòng chơi chung."), false)
             view.render()
         end,
     })
+    x = x - leaveW * 0.5 - bGap - copyW * 0.5
+    makeButton(bodyGrp, x, stripY, copyW, btnH, {
+        tint = TINT_GOLD,
+        disabled = pending,
+        label = tr("COPY CODE", "SAO CHÉP MÃ"),
+        fontSize = max(13, floor(23 * S)),
+        onTap = function()
+            local shareStr, isCustomInvite = ctrl.roomCode, false
+            if type(ctrl.buildShareableInvite) == "function" then
+                shareStr, isCustomInvite = ctrl.buildShareableInvite()
+            end
+            if tryClipboardCopy(shareStr) then
+                local msg = isCustomInvite
+                    and (tr("Copied invite link + code: ", "Đã sao chép link mời + mã: ") .. ctrl.roomCode)
+                    or (tr("Copied room code: ", "Đã sao chép mã phòng: ") .. ctrl.roomCode)
+                ctrl.pushToast(msg, 3.2)
+                ctrl.setStatus(msg, false)
+            else
+                promptInput(
+                    tr("SHARE THIS WITH FRIENDS", "GỬI MÃ NÀY CHO BẠN BÈ"),
+                    shareStr,
+                    isCustomInvite
+                        and tr("Send this whole line (your own server + room code):", "Gửi nguyên dòng này (máy chủ riêng + mã phòng):")
+                        or tr("Read or copy this code to your friends:", "Đọc hoặc sao chép mã này gửi bạn bè:"),
+                    function() end
+                )
+            end
+        end,
+    })
+    if canSwitchNet then
+        x = x - copyW * 0.5 - bGap - swW * 0.5
+        makeButton(bodyGrp, x, stripY, swW, btnH, {
+            tint = TINT_SOFT,
+            label = tr("SWITCH NETWORK", "ĐỔI MẠNG"),
+            fontSize = max(12, floor(21 * S)),
+            onTap = function()
+                local nextAd = ctrl.cycleAdapterCode()
+                if nextAd then
+                    ctrl.setStatus(tr("Room code now uses ", "Mã phòng giờ dùng ") .. adapterLabel(nextAd) .. ": " .. tostring(nextAd.roomCode), false)
+                end
+                view.render()
+            end,
+        })
+    end
+end
 
-    -- Middle Survivors Roster List
-    local ftrH = floor(48 * U)
-    local listTop = bannerY + bannerH * 0.5 + 8 * U
-    local listBot = bodyH * 0.5 - ftrH - 8 * U
-    local listH = max(floor(80 * U), listBot - listTop)
+local function drawPlayerRow(view, inner, m, ry, rowW, rowH, S, myX, myY)
+    local ctrl = view.ctrl
+    local Core = view.Core
+    local Bridge = view.Bridge
+    local mainTbl = _G.main
+    local isMe = (m.id == ctrl.playerId)
+
+    local rowBg = display.newRect(inner, 0, ry, rowW, rowH)
+    if isMe then
+        rowBg:setFillColor(0.30, 0.50, 0.20, 0.22)
+    else
+        rowBg:setFillColor(0.24, 0.16, 0.08, 0.13)
+    end
+
+    local avSz = floor(rowH * 0.78)
+    local avX = -rowW * 0.5 + avSz * 0.5 + floor(12 * S)
+    newVanillaImage(inner, "image/character/bg.png", avX, ry, avSz, avSz)
+    newVanillaImage(inner, Core.resolveArmorVisuals(m.armorId, m.armorIconId, m), avX, ry, avSz * 0.82, avSz * 0.82)
+
+    local isHostAdmin = (ctrl.mode == "host" and not isMe)
+    local actions = {}
+    if not isMe then
+        actions[#actions + 1] = {
+            label = tr("MAP", "BẢN ĐỒ"), tint = TINT_SOFT,
+            onTap = function()
+                UI.closeWindow(view)
+                if mainTbl and mainTbl.map and type(mainTbl.map.move) == "function" and tonumber(m.x) and tonumber(m.y) then
+                    pcall(mainTbl.map.move, mainTbl.map, { x = tonumber(m.x), y = tonumber(m.y), time = 350 })
+                end
+            end,
+        }
+        actions[#actions + 1] = {
+            label = "CHAT", tint = { 0.68, 0.88, 0.52, 1 },
+            onTap = function()
+                UI.closeWindow(view)
+                if Bridge then Bridge.openNativeChat(m.name) end
+            end,
+        }
+        actions[#actions + 1] = {
+            label = tr("GIFT", "TẶNG ĐỒ"), tint = TINT_GOLD,
+            onTap = function()
+                view.selectedPeerId = m.id
+                view.activeTab = "trade"
+                view.render()
+            end,
+        }
+        if isHostAdmin then
+            actions[#actions + 1] = {
+                label = tr("KICK", "ĐUỔI"), tint = TINT_WARN,
+                onTap = function()
+                    ctrl.kickPeer(m.id)
+                    view.render()
+                end,
+            }
+        end
+    end
+
+    local actW = floor(132 * S)
+    local actGap = floor(8 * S)
+    local actH = floor(rowH * 0.66)
+    local x = rowW * 0.5 - floor(12 * S) - actW * 0.5
+    for i = #actions, 1, -1 do
+        local a = actions[i]
+        makeButton(inner, x, ry, actW, actH, {
+            tint = a.tint,
+            label = a.label,
+            fontSize = fitFont(a.label, max(12, floor(20 * S)), actW - floor(18 * S), 10),
+            onTap = a.onTap,
+        })
+        x = x - actW - actGap
+    end
+
+    local textLeft = avX + avSz * 0.5 + floor(16 * S)
+    local textRight = (#actions > 0) and (x + actW * 0.5 - floor(8 * S)) or (rowW * 0.5 - floor(16 * S))
+    local textW = max(floor(160 * S), textRight - textLeft)
+
+    local nameStr = sformat("%s  Lv.%d", tostring(m.name or m.id), tonumber(m.level) or 1)
+    addText(inner, nameStr, textLeft, ry - floor(14 * S), textW, fitFont(nameStr, max(13, floor(24 * S)), textW, 11), { font = fontTitle() })
+
+    local trsp = tostring(m.transport or "On Foot")
+    if trsp == "On Foot" then trsp = tr("On foot", "Đi bộ") end
+    local whereStr = isMe
+        and (tr("You", "Bạn") .. (m.role == "HOST" and tr(" - host", " - chủ phòng") or "") .. "  |  " .. trsp)
+        or sformat(tr("%.1f km away  |  %s", "Cách %.1f km  |  %s"),
+            Core.distanceKm(myX, myY, tonumber(m.x) or 0, tonumber(m.y) or 0), trsp)
+    addText(inner, whereStr, textLeft, ry + floor(17 * S), textW, fitFont(whereStr, max(11, floor(18 * S)), textW, 10), { color = INK_MUTED })
+end
+
+-- 2) Connected room: code strip, player list, one short tip, shortcut bar
+local function drawConnectedView(view, bodyGrp, bodyW, bodyH, S, promptInput)
+    local ctrl = view.ctrl
+    local Bridge = view.Bridge
+
+    local stripH = floor(108 * S)
+    drawRoomCodeStrip(view, bodyGrp, bodyW, -bodyH * 0.5 + stripH * 0.5, stripH, S, promptInput)
+
+    local ftrH = floor(64 * S)
+    local gap = floor(10 * S)
+    local listTop = -bodyH * 0.5 + stripH + gap
+    local listBot = bodyH * 0.5 - ftrH - gap
+    local listH = max(floor(140 * S), listBot - listTop)
     local listCy = (listTop + listBot) * 0.5
-
-    buildLeatherSheet(bodyGrp, 0, listCy, bodyW, listH, U, { 0.96, 0.89, 0.77, 1 }, false)
+    buildLeatherSheet(bodyGrp, 0, listCy, bodyW, listH, S, PAPER, false)
 
     local roster = ctrl.squadRoster or {}
     local mainTbl = _G.main
@@ -685,205 +1110,133 @@ local function drawConnectedView(view, bodyGrp, bodyW, bodyH, U, promptInput)
     local myX = (type(myPos) == "table" and tonumber(myPos.x)) or 0
     local myY = (type(myPos) == "table" and tonumber(myPos.y)) or 0
 
-    local rowH = floor(46 * U)
-    local contentH = max(1, #roster) * (rowH + 6) + 8
-    local _, inner = makeVerticalScroller(bodyGrp, 0, listCy, bodyW - 14 * U, listH - 10 * U, contentH)
-
-    for i = 1, #roster do
-        local m = roster[i]
-        local ry = -(listH - 10 * U) * 0.5 + 6 + (i - 0.5) * (rowH + 6)
-        local isMe = (m.id == ctrl.playerId)
-        local rowBg = display.newRect(inner, 0, ry, bodyW - 24 * U, rowH)
-        if isMe then
-            rowBg:setFillColor(0.32, 0.48, 0.22, 0.20)
-        else
-            rowBg:setFillColor(0.24, 0.16, 0.08, 0.12)
-        end
-
-        local armorIcon = Core.resolveArmorVisuals(m.armorId, m.armorIconId, m)
-        local avSz = floor(rowH * 0.78)
-        newVanillaImage(inner, "image/character/bg.png", -bodyW * 0.5 + 34 * U, ry, avSz, avSz)
-        newVanillaImage(inner, armorIcon, -bodyW * 0.5 + 34 * U, ry, avSz * 0.82, avSz * 0.82)
-
-        local distStr = isMe and tr("You", "Bạn") or sformat(tr("%.1f km away", "cách %.1f km"), Core.distanceKm(myX, myY, tonumber(m.x) or 0, tonumber(m.y) or 0))
-        local trsp = tostring(m.transport or tr("On Foot", "Đi bộ"))
-        if trsp == "On Foot" then trsp = tr("On Foot", "Đi bộ") end
-        local subInfo = sformat("%s  |  Lv.%d  |  %s  |  %s",
-            tostring(m.name or m.id), tonumber(m.level) or 1, distStr, trsp)
-
-        local nameTxt = display.newText({
-            parent = inner,
-            text = subInfo,
-            x = -bodyW * 0.08,
-            y = ry,
-            width = bodyW * 0.58,
-            align = "left",
-            font = isMe and fontTitle() or fontBody(),
-            fontSize = max(10, floor(12.5 * U)),
-        })
-        nameTxt:setFillColor(0.14, 0.09, 0.04)
-
-        if not isMe then
-            local btnW = floor(76 * U)
-            local btnH = floor(rowH * 0.72)
-            makeButton(inner, bodyW * 0.5 - 208 * U, ry, btnW, btnH, {
-                tint = { 0.88, 0.82, 0.62, 1 },
-                label = tr("LOCATE", "VỊ TRÍ"),
-                fontSize = max(9, floor(11 * U)),
-                onTap = function()
-                    UI.closeWindow(view)
-                    if mainTbl and mainTbl.map and type(mainTbl.map.move) == "function" and tonumber(m.x) and tonumber(m.y) then
-                        pcall(mainTbl.map.move, mainTbl.map, { x = tonumber(m.x), y = tonumber(m.y), time = 350 })
-                    end
-                end,
-            })
-            makeButton(inner, bodyW * 0.5 - 126 * U, ry, btnW, btnH, {
-                tint = { 0.74, 0.88, 0.62, 1 },
-                label = "CHAT",
-                fontSize = max(9, floor(11 * U)),
-                onTap = function()
-                    UI.closeWindow(view)
-                    if Bridge then Bridge.openNativeChat(m.name) end
-                end,
-            })
-            makeButton(inner, bodyW * 0.5 - 44 * U, ry, btnW, btnH, {
-                tint = { 0.96, 0.82, 0.48, 1 },
-                label = tr("GIFT", "TẶNG"),
-                fontSize = max(9, floor(11 * U)),
-                onTap = function()
-                    view.selectedPeerId = m.id
-                    view.activeTab = "trade"
-                    view.render()
-                end,
-            })
-        end
+    local tipStr = nil
+    if #roster <= 1 and ctrl.mode == "host" then
+        tipStr = tr(
+            "Waiting for friends. Send them the room code above.\nYou can close this window and keep playing - you will see a message when someone joins.",
+            "Đang chờ bạn bè. Hãy gửi mã phòng ở trên cho họ.\nBạn có thể đóng cửa sổ này và chơi tiếp - sẽ có thông báo khi có người vào."
+        )
+    elseif #roster >= 2 and #roster <= 4 then
+        tipStr = tr(
+            "Tips: close this window to see friends move on the map.  GIFT sends items.\nStand next to a friend before a battle to fight together.",
+            "Mẹo: đóng cửa sổ để thấy bạn bè di chuyển trên bản đồ.  TẶNG ĐỒ để gửi đồ.\nĐứng cạnh bạn bè trước khi vào trận để đánh cùng nhau."
+        )
     end
 
-    -- Bottom Native Day R Shortcuts Bar
+    local rowH = floor(80 * S)
+    local rowGap = floor(8 * S)
+    local tipH = tipStr and floor(96 * S) or 0
+    local innerPad = floor(10 * S)
+    local contentH = innerPad + max(1, #roster) * (rowH + rowGap) + tipH
+    local scrollerH = listH - floor(16 * S)
+    local scrollW = bodyW - floor(20 * S)
+    local _, inner = makeVerticalScroller(bodyGrp, 0, listCy, scrollW, scrollerH, contentH)
+    local rowW = scrollW - floor(24 * S)
+
+    for i = 1, #roster do
+        local ry = -scrollerH * 0.5 + innerPad + (i - 0.5) * (rowH + rowGap)
+        drawPlayerRow(view, inner, roster[i], ry, rowW, rowH, S, myX, myY)
+    end
+
+    if tipStr then
+        local ty = -scrollerH * 0.5 + innerPad + #roster * (rowH + rowGap) + tipH * 0.5
+        drawSectionPanel(inner, 0, ty, rowW, tipH - floor(8 * S), { 0.93, 0.87, 0.73, 0.85 }, { 0.36, 0.24, 0.12, 0.35 })
+        addText(inner, tipStr, -rowW * 0.5 + floor(18 * S), ty, rowW - floor(36 * S), max(11, floor(19 * S)), { color = INK_MUTED })
+    end
+
     local ftrY = bodyH * 0.5 - ftrH * 0.5
     local inboxCnt = #(ctrl.inboxParcels or {})
-    local bGap = floor(8 * U)
+    local bGap = floor(12 * S)
     local bW = floor((bodyW - bGap * 3) / 4)
-    local bX0 = -bodyW * 0.5 + bW * 0.5
-
-    makeButton(bodyGrp, bX0, ftrY, bW, ftrH - 4 * U, {
-        sprite = "image/interface/buttons/button_gray2.png",
-        tint = { 0.64, 0.88, 0.46, 1 },
-        label = tr("OPEN CHAT", "MỞ CHAT"),
-        fontSize = max(10, floor(13 * U)),
-        onTap = function()
-            UI.closeWindow(view)
-            if Bridge then Bridge.openNativeChat() end
-        end,
-    })
-
-    local pclLabel = inboxCnt > 0
-        and sformat(tr("PARCELS (%d NEW)", "BƯU KIỆN (%d MỚI)"), inboxCnt)
-        or tr("OPEN PARCELS", "MỞ BƯU KIỆN")
-    makeButton(bodyGrp, bX0 + (bW + bGap), ftrY, bW, ftrH - 4 * U, {
-        sprite = "image/interface/buttons/button_gray2.png",
-        tint = inboxCnt > 0 and { 0.98, 0.82, 0.36, 1 } or { 0.92, 0.82, 0.62, 1 },
-        label = pclLabel,
-        fontSize = max(10, floor(13 * U)),
-        onTap = function()
-            UI.closeWindow(view)
-            if Bridge then Bridge.openNativeGifts() end
-        end,
-    })
-
-    makeButton(bodyGrp, bX0 + (bW + bGap) * 2, ftrY, bW, ftrH - 4 * U, {
-        sprite = "image/interface/buttons/button_gray2.png",
-        tint = { 0.92, 0.82, 0.62, 1 },
-        label = tr("SEND ITEM", "GỬI VẬT PHẨM"),
-        fontSize = max(10, floor(13 * U)),
-        onTap = function()
-            view.activeTab = "trade"
-            view.render()
-        end,
-    })
-
-    makeButton(bodyGrp, bX0 + (bW + bGap) * 3, ftrY, bW, ftrH - 4 * U, {
-        sprite = "image/interface/buttons/button_gray2.png",
-        tint = { 0.84, 0.86, 0.72, 1 },
-        label = tr("SAVE NOW", "LƯU NGAY"),
-        fontSize = max(10, floor(13 * U)),
-        onTap = function()
-            ctrl.pushSaveToHost(false)
-        end,
-    })
+    local x0 = -bodyW * 0.5 + bW * 0.5
+    local footer = {
+        {
+            label = tr("OPEN CHAT", "MỞ CHAT"), tint = TINT_GO,
+            onTap = function()
+                UI.closeWindow(view)
+                if Bridge then Bridge.openNativeChat() end
+            end,
+        },
+        {
+            label = (inboxCnt > 0) and sformat(tr("PARCELS (%d NEW)", "BƯU KIỆN (%d MỚI)"), inboxCnt) or tr("PARCELS", "BƯU KIỆN"),
+            tint = (inboxCnt > 0) and TINT_GOLD or TINT_NEUTRAL,
+            onTap = function()
+                UI.closeWindow(view)
+                if Bridge then Bridge.openNativeGifts() end
+            end,
+        },
+        {
+            label = tr("SEND ITEMS", "GỬI ĐỒ"), tint = TINT_NEUTRAL,
+            onTap = function()
+                view.activeTab = "trade"
+                view.render()
+            end,
+        },
+        {
+            label = tr("SAVE NOW", "LƯU NGAY"), tint = { 0.82, 0.88, 0.70, 1 },
+            onTap = function()
+                ctrl.pushSaveToHost(false)
+            end,
+        },
+    }
+    for i = 1, #footer do
+        local f = footer[i]
+        makeButton(bodyGrp, x0 + (i - 1) * (bW + bGap), ftrY, bW, ftrH, {
+            sprite = BTN_LONG,
+            tint = f.tint,
+            label = f.label,
+            fontSize = fitFont(f.label, max(13, floor(23 * S)), bW - floor(24 * S), 11),
+            onTap = f.onTap,
+        })
+    end
 end
 
--- 3) Quick Item Send & Inbox Sub-View (accessible via GIFT / SEND ITEM button or tab="trade")
-local function drawQuickTradeView(view, bodyGrp, bodyW, bodyH, U)
+-- 3) Send items: recipient + amount row, then the backpack list
+local function drawQuickTradeView(view, bodyGrp, bodyW, bodyH, S)
     local ctrl = view.ctrl
     local Core = view.Core
     local Bridge = view.Bridge
 
-    local topBarY = -bodyH * 0.5 + 20 * U
-    makeButton(bodyGrp, -bodyW * 0.5 + 58 * U, topBarY, floor(108 * U), floor(32 * U), {
-        tint = { 0.90, 0.80, 0.60, 1 },
-        label = tr("BACK TO ROOM", "QUAY LẠI"),
-        fontSize = max(10, floor(12 * U)),
-        onTap = function()
-            view.activeTab = "room"
-            view.render()
-        end,
-    })
-
-    local tipTxt = display.newText({
-        parent = bodyGrp,
-        text = tr(
-            "Tip: You can also drop ANY items on the ground in-game and tap the Gift icon!",
-            "Mẹo: Bạn cũng có thể thả BẤT KỲ món đồ nào xuống đất rồi bấm nút Gói hàng!"
-        ),
-        x = 24 * U,
-        y = topBarY,
-        width = bodyW - 240 * U,
-        align = "center",
-        font = fontBody(),
-        fontSize = max(9, floor(11.5 * U)),
-    })
-    tipTxt:setFillColor(0.22, 0.14, 0.06)
-
-    local inboxCnt = #(ctrl.inboxParcels or {})
-    makeButton(bodyGrp, bodyW * 0.5 - 78 * U, topBarY, floor(148 * U), floor(32 * U), {
-        tint = inboxCnt > 0 and { 0.98, 0.82, 0.36, 1 } or { 0.88, 0.78, 0.58, 1 },
-        label = inboxCnt > 0 and sformat(tr("INBOX (%d)", "BƯU KIỆN (%d)"), inboxCnt) or tr("NATIVE INBOX", "MỞ BƯU KIỆN"),
-        fontSize = max(10, floor(12 * U)),
-        onTap = function()
-            UI.closeWindow(view)
-            if Bridge then Bridge.openNativeGifts() end
-        end,
-    })
-
-    -- Recipient selector + Quantity presets
     local peers = {}
     for i = 1, #(ctrl.squadRoster or {}) do
         local m = ctrl.squadRoster[i]
         if m.id ~= ctrl.playerId then peers[#peers + 1] = m end
     end
-    if not view.selectedPeerId and peers[1] then
-        view.selectedPeerId = peers[1].id
+    local selOk = false
+    for i = 1, #peers do
+        if peers[i].id == view.selectedPeerId then selOk = true break end
     end
-
-    local selBarY = topBarY + 34 * U
-    local toName = tr("No friend connected yet", "Chưa có bạn bè trong phòng")
+    if not selOk then
+        view.selectedPeerId = peers[1] and peers[1].id or nil
+    end
+    local toName = tr("nobody yet", "chưa có ai")
     for i = 1, #peers do
         if peers[i].id == view.selectedPeerId then
-            toName = peers[i].name
+            toName = tostring(peers[i].name)
             break
         end
     end
 
-    makeButton(bodyGrp, -bodyW * 0.24, selBarY, bodyW * 0.48, floor(30 * U), {
-        tint = { 0.94, 0.86, 0.68, 1 },
-        label = tr("TO: ", "GỬI: ") .. tostring(toName) .. (#peers > 1 and tr(" (TAP TO SWITCH)", " (CHẠM ĐỔI)") or ""),
-        fontSize = max(10, floor(12 * U)),
+    local barH = floor(62 * S)
+    local barY = -bodyH * 0.5 + barH * 0.5
+    local gap = floor(10 * S)
+    local inboxCnt = #(ctrl.inboxParcels or {})
+    local inboxW = floor(220 * S)
+    local qtyLblW = floor(120 * S)
+    local qBtnW = floor(92 * S)
+    local qtyW = qtyLblW + #QTY_PRESETS * (qBtnW + gap)
+    local recipW = max(floor(260 * S), bodyW - inboxW - qtyW - gap * 2)
+
+    local toLabel = tr("TO: ", "GỬI CHO: ") .. toName .. ((#peers > 1) and tr("  (tap to change)", "  (chạm để đổi)") or "")
+    makeButton(bodyGrp, -bodyW * 0.5 + recipW * 0.5, barY, recipW, barH, {
+        tint = TINT_NEUTRAL,
+        label = toLabel,
+        fontSize = fitFont(toLabel, max(13, floor(23 * S)), recipW - floor(24 * S), 11),
         onTap = function()
             if #peers > 1 then
                 local idx = 1
                 for i = 1, #peers do
-                    if peers[i].id == view.selectedPeerId then idx = i; break end
+                    if peers[i].id == view.selectedPeerId then idx = i break end
                 end
                 view.selectedPeerId = peers[(idx % #peers) + 1].id
                 view.render()
@@ -891,76 +1244,85 @@ local function drawQuickTradeView(view, bodyGrp, bodyW, bodyH, U)
         end,
     })
 
+    local qx = -bodyW * 0.5 + recipW + gap
+    addText(bodyGrp, tr("AMOUNT", "SỐ LƯỢNG"), qx, barY, qtyLblW, fitFont(tr("AMOUNT", "SỐ LƯỢNG"), max(12, floor(20 * S)), qtyLblW, 10),
+        { font = fontTitle(), align = "center" })
+    qx = qx + qtyLblW + gap
     for qi = 1, #QTY_PRESETS do
         local qv = QTY_PRESETS[qi]
-        local qx = bodyW * 0.08 + (qi - 1) * floor(58 * U)
-        local active = (view.sendQty == qv)
-        makeButton(bodyGrp, qx, selBarY, floor(52 * U), floor(30 * U), {
-            tint = active and { 0.62, 0.88, 0.42, 1 } or { 0.90, 0.80, 0.62, 1 },
+        makeButton(bodyGrp, qx + qBtnW * 0.5, barY, qBtnW, barH, {
+            tint = (view.sendQty == qv) and TINT_GO or TINT_SOFT,
             label = "x" .. tostring(qv),
-            fontSize = max(10, floor(12 * U)),
+            fontSize = max(13, floor(23 * S)),
             onTap = function()
                 view.sendQty = qv
                 view.render()
             end,
         })
+        qx = qx + qBtnW + gap
     end
 
-    -- Inventory item list (all unequipped items, zero restrictions!)
-    local listTop = selBarY + 22 * U
-    local listH = max(floor(80 * U), bodyH * 0.5 - listTop)
+    local inLabel = (inboxCnt > 0) and sformat(tr("INBOX (%d)", "HÒM ĐỒ (%d)"), inboxCnt) or tr("MY INBOX", "HÒM ĐỒ")
+    makeButton(bodyGrp, bodyW * 0.5 - inboxW * 0.5, barY, inboxW, barH, {
+        tint = (inboxCnt > 0) and TINT_GOLD or TINT_SOFT,
+        label = inLabel,
+        fontSize = fitFont(inLabel, max(13, floor(22 * S)), inboxW - floor(20 * S), 11),
+        onTap = function()
+            UI.closeWindow(view)
+            if Bridge then Bridge.openNativeGifts() end
+        end,
+    })
+
+    local tipY = barY + barH * 0.5 + floor(20 * S)
+    local tip = tr("Tip: you can also drop any item on the ground and tap the parcel button to send it.",
+        "Mẹo: bạn cũng có thể vứt đồ xuống đất rồi bấm nút gói hàng để gửi.")
+    addText(bodyGrp, tip, -bodyW * 0.5 + floor(6 * S), tipY, bodyW - floor(12 * S),
+        fitFont(tip, max(11, floor(18 * S)), bodyW - floor(12 * S), 10), { color = INK_MUTED })
+
+    local listTop = tipY + floor(20 * S)
+    local listH = max(floor(120 * S), bodyH * 0.5 - listTop)
     local listCy = listTop + listH * 0.5
-    buildLeatherSheet(bodyGrp, 0, listCy, bodyW, listH, U, { 0.96, 0.89, 0.77, 1 }, false)
+    buildLeatherSheet(bodyGrp, 0, listCy, bodyW, listH, S, PAPER, false)
 
     local items = Core.listTradableInventory()
     if #items == 0 then
-        local empty = display.newText({
-            parent = bodyGrp,
-            text = tr(
-                "Open your save game and carry unequipped items in your bag to send them here.",
-                "Hãy vào màn chơi và để các món đồ chưa trang bị trong túi để gửi nhanh tại đây."
-            ),
-            x = 0,
-            y = listCy,
-            width = bodyW - 40 * U,
-            align = "center",
-            font = fontBody(),
-            fontSize = max(10, floor(12.5 * U)),
-        })
-        empty:setFillColor(0.26, 0.17, 0.08)
+        addText(bodyGrp, tr("Your backpack has no spare items. Unequipped items you carry show up here.",
+            "Balo chưa có đồ dư. Đồ bạn mang theo mà chưa trang bị sẽ hiện ở đây."),
+            -bodyW * 0.5 + floor(40 * S), listCy, bodyW - floor(80 * S), max(13, floor(22 * S)), { align = "center", color = INK_MUTED })
         return
     end
 
-    local rowH = floor(42 * U)
-    local contentH = #items * (rowH + 5) + 8
-    local _, inner = makeVerticalScroller(bodyGrp, 0, listCy, bodyW - 14 * U, listH - 10 * U, contentH)
-    for i = 1, min(#items, 80) do
-        local it = items[i]
-        local ry = -(listH - 10 * U) * 0.5 + 6 + (i - 0.5) * (rowH + 5)
-        local rBg = display.newRect(inner, 0, ry, bodyW - 24 * U, rowH)
-        rBg:setFillColor(0.24, 0.16, 0.08, 0.11)
+    local rowH = floor(76 * S)
+    local rowGap = floor(8 * S)
+    local shown = min(#items, 80)
+    local scrollerH = listH - floor(16 * S)
+    local scrollW = bodyW - floor(20 * S)
+    local _, inner = makeVerticalScroller(bodyGrp, 0, listCy, scrollW, scrollerH, shown * (rowH + rowGap) + floor(12 * S))
+    local rowW = scrollW - floor(24 * S)
+    local canSend = (#peers > 0)
 
-        local ic = createItemIconBox(inner, it.obj, floor(rowH * 0.84), it.name)
-        ic.x, ic.y = -bodyW * 0.5 + 34 * U, ry
+    for i = 1, shown do
+        local it = items[i]
+        local ry = -scrollerH * 0.5 + floor(8 * S) + (i - 0.5) * (rowH + rowGap)
+        local rBg = display.newRect(inner, 0, ry, rowW, rowH)
+        rBg:setFillColor(0.24, 0.16, 0.08, 0.13)
+
+        local icSz = floor(rowH * 0.84)
+        local ic = createItemIconBox(inner, it.obj, icSz, it.name)
+        ic.x, ic.y = -rowW * 0.5 + icSz * 0.5 + floor(12 * S), ry
 
         local sendCount = min(it.count, view.sendQty or 1)
-        local lbl = display.newText({
-            parent = inner,
-            text = sformat(tr("%s   (Have: %d)", "%s   (Có: %d)"), it.name, it.count),
-            x = -bodyW * 0.06,
-            y = ry,
-            width = bodyW * 0.60,
-            align = "left",
-            font = fontBody(),
-            fontSize = max(10, floor(12.5 * U)),
-        })
-        lbl:setFillColor(0.14, 0.09, 0.04)
+        local sendW = floor(190 * S)
+        local lblLeft = ic.x + icSz * 0.5 + floor(16 * S)
+        local lblW = max(floor(160 * S), rowW * 0.5 - sendW - floor(28 * S) - lblLeft)
+        local nameStr = sformat(tr("%s   (have %d)", "%s   (có %d)"), it.name, it.count)
+        addText(inner, nameStr, lblLeft, ry, lblW, fitFont(nameStr, max(13, floor(23 * S)), lblW, 11), { font = fontTitle() })
 
-        makeButton(inner, bodyW * 0.5 - 68 * U, ry, floor(108 * U), floor(rowH * 0.76), {
-            tint = (#peers > 0) and { 0.62, 0.88, 0.42, 1 } or { 0.75, 0.72, 0.66, 0.7 },
-            disabled = (#peers == 0),
+        makeButton(inner, rowW * 0.5 - sendW * 0.5 - floor(12 * S), ry, sendW, floor(rowH * 0.74), {
+            tint = canSend and TINT_GO or { 0.75, 0.72, 0.66, 0.7 },
+            disabled = not canSend,
             label = sformat(tr("SEND x%d", "GỬI x%d"), sendCount),
-            fontSize = max(10, floor(12 * U)),
+            fontSize = max(13, floor(22 * S)),
             onTap = function()
                 if view.selectedPeerId then
                     ctrl.sendParcel(view.selectedPeerId, it.id, sendCount)
@@ -971,136 +1333,201 @@ local function drawQuickTradeView(view, bodyGrp, bodyW, bodyH, U)
     end
 end
 
--- 4) Settings & Stored Profiles View (only when user taps SETTINGS or tab="vault")
-local function drawSettingsVaultView(view, bodyGrp, bodyW, bodyH, U, promptInput)
+-- One explained setting: name + one-line meaning on the left, current value button on the right.
+local function drawSettingCell(g, cx, cy, w, h, S, cell)
+    drawSectionPanel(g, cx, cy, w, h, { 0.98, 0.92, 0.80, 0.95 }, { 0.34, 0.22, 0.10, 0.40 })
+    local pad = floor(16 * S)
+    local btnW = floor(min(w * 0.40, 230 * S))
+    local btnH = floor(min(h - 18 * S, 56 * S))
+    local left = cx - w * 0.5 + pad
+    local tw = w - btnW - pad * 3
+    addText(g, cell.title, left, cy - floor(14 * S), tw, fitFont(cell.title, max(13, floor(22 * S)), tw, 11), { font = fontTitle() })
+    addText(g, cell.desc, left, cy + floor(16 * S), tw, fitFont(cell.desc, max(11, floor(17 * S)), tw, 10), { color = INK_MUTED })
+    makeButton(g, cx + w * 0.5 - pad - btnW * 0.5, cy, btnW, btnH, {
+        tint = cell.tint or TINT_NEUTRAL,
+        label = cell.value,
+        font = cell.mono and fontMono() or nil,
+        fontSize = fitFont(cell.value, max(12, floor(21 * S)), btnW - floor(20 * S), 10),
+        onTap = cell.onTap,
+    })
+end
+
+-- 4) Settings: explained 2-column grid, then the characters saved on the host
+local function drawSettingsVaultView(view, bodyGrp, bodyW, bodyH, S, promptInput)
     local ctrl = view.ctrl
     local Core = view.Core
 
-    local topY = -bodyH * 0.5 + 20 * U
-    makeButton(bodyGrp, -bodyW * 0.5 + 58 * U, topY, floor(108 * U), floor(32 * U), {
-        tint = { 0.90, 0.80, 0.60, 1 },
-        label = tr("BACK TO ROOM", "QUAY LẠI"),
-        fontSize = max(10, floor(12 * U)),
-        onTap = function()
-            view.activeTab = "room"
-            view.render()
-        end,
-    })
+    local hasPw = (tostring(ctrl.roomPassword or "") ~= "")
+    local isCustomRelay = (Core.normalizeRelayUrl(ctrl.relayUrl) ~= Core.DEFAULT_RELAY_URL)
 
-    local hdr = display.newText({
-        parent = bodyGrp,
-        text = tr("ADVANCED SETTINGS & SAVED PROFILES", "CÀI ĐẶT NÂNG CAO & HỒ SƠ ĐÃ LƯU"),
-        x = 30 * U,
-        y = topY,
-        width = bodyW - 140 * U,
-        align = "center",
-        font = fontTitle(),
-        fontSize = max(12, floor(15 * U)),
-    })
-    hdr:setFillColor(0.16, 0.10, 0.04)
-
-    local rowY1 = topY + 42 * U
-    local bW = floor((bodyW - 16 * U) / 3)
-    makeButton(bodyGrp, -bodyW * 0.5 + bW * 0.5, rowY1, bW, floor(36 * U), {
-        tint = { 0.94, 0.85, 0.66, 1 },
-        label = tr("ROOM PORT: ", "CỔNG MẠNG: ") .. tostring(ctrl.tcpPort),
-        fontSize = max(10, floor(12 * U)),
-        onTap = function()
-            promptInput(tr("CUSTOM LAN PORT", "CỔNG MẠNG LAN"), tostring(ctrl.tcpPort), tr("Default is 47895 (only change if port is busy)", "Mặc định 47895 (chỉ đổi khi cổng bị trùng)"), function(val)
-                local p = tonumber(val)
-                if p and p >= 1024 and p <= 65534 then
-                    ctrl.tcpPort = floor(p)
-                    ctrl.roomCode = Core.encodeRoomCode(ctrl.localIp, ctrl.tcpPort) or ""
-                    ctrl.persistConfig()
-                end
+    local cells = {
+        {
+            title = tr("Room password", "Mật khẩu phòng"),
+            desc = tr("Friends must type it to join your room", "Bạn bè phải nhập mới vào được phòng bạn"),
+            value = hasPw and tr("ON - CHANGE", "BẬT - ĐỔI") or tr("OFF - SET", "TẮT - ĐẶT"),
+            tint = hasPw and { 0.66, 0.88, 0.48, 1 } or TINT_NEUTRAL,
+            onTap = function()
+                promptInput(
+                    tr("ROOM PASSWORD (OPTIONAL)", "MẬT KHẨU PHÒNG (TÙY CHỌN)"),
+                    ctrl.roomPassword,
+                    tr("Leave empty for an open room. Joining a locked room? Type its password here.",
+                        "Để trống nếu không khóa. Vào phòng có khóa? Nhập mật khẩu của phòng đó tại đây."),
+                    function(val)
+                        local clean = sgsub(sgsub(tostring(val or ""), "^%s+", ""), "%s+$", "")
+                        ctrl.roomPassword = ssub(clean, 1, 24)
+                        ctrl.persistConfig()
+                        view.render()
+                    end
+                )
+            end,
+        },
+        {
+            title = tr("Online server", "Máy chủ Online"),
+            desc = tr("Keep Default unless you run your own", "Giữ Mặc định trừ khi bạn tự chạy máy chủ"),
+            value = isCustomRelay and tr("CUSTOM", "RIÊNG") or tr("DEFAULT", "MẶC ĐỊNH"),
+            tint = isCustomRelay and { 0.78, 0.86, 0.96, 1 } or TINT_NEUTRAL,
+            onTap = function()
+                promptInput(
+                    tr("ONLINE SERVER ADDRESS", "ĐỊA CHỈ MÁY CHỦ ONLINE"),
+                    isCustomRelay and ctrl.relayUrl or "",
+                    tr("Paste your https://... address. Clear it and confirm to go back to Default.",
+                        "Dán địa chỉ https://... Xóa trống rồi ĐỒNG Ý để về Mặc định."),
+                    function(val)
+                        ctrl.relayUrl = Core.normalizeRelayUrl(val)
+                        ctrl.persistConfig()
+                        view.render()
+                    end
+                )
+            end,
+        },
+        {
+            title = tr("Save PIN", "Mã PIN lưu"),
+            desc = tr("Protects your character stored on a host", "Bảo vệ nhân vật bạn lưu trên máy chủ phòng"),
+            value = tr("CHANGE ****", "ĐỔI ****"),
+            onTap = function()
+                promptInput(tr("SAVE PIN", "MÃ PIN LƯU"), ctrl.pin,
+                    tr("Only you can load your saved character with this PIN", "Chỉ bạn tải được nhân vật đã lưu bằng mã PIN này"),
+                    function(val)
+                        local clean = sgsub(tostring(val or ""), "%s+", "")
+                        if clean ~= "" then
+                            ctrl.pin = ssub(clean, 1, 12)
+                            ctrl.persistConfig()
+                        end
+                        view.render()
+                    end)
+            end,
+        },
+        {
+            title = tr("Player ID", "Mã người chơi"),
+            desc = tr("How hosts recognise your saved character", "Để máy chủ phòng nhận ra nhân vật của bạn"),
+            value = ssub(tostring(ctrl.playerId), 1, 14),
+            mono = true,
+            onTap = function()
+                promptInput(tr("PLAYER ID", "MÃ NGƯỜI CHƠI"), ctrl.playerId,
+                    tr("Change only to reuse a character saved under another ID", "Chỉ đổi khi muốn dùng nhân vật đã lưu bằng mã khác"),
+                    function(val)
+                        ctrl.playerId = Core.sanitizeId(val, ctrl.playerId)
+                        ctrl.persistConfig()
+                        view.render()
+                    end)
+            end,
+        },
+        {
+            title = tr("Wi-Fi port", "Cổng Wi-Fi"),
+            desc = tr("Change only if another app uses it", "Chỉ đổi khi app khác đang dùng cổng này"),
+            value = tostring(ctrl.tcpPort),
+            mono = true,
+            onTap = function()
+                promptInput(tr("WI-FI / LAN PORT", "CỔNG WI-FI / LAN"), tostring(ctrl.tcpPort),
+                    tr("Default 47895. Use a number from 1024 to 65534.", "Mặc định 47895. Dùng số từ 1024 đến 65534."),
+                    function(val)
+                        local p = tonumber(val)
+                        if p and p >= 1024 and p <= 65534 then
+                            ctrl.tcpPort = floor(p)
+                            if not ctrl.isRelaySession then
+                                ctrl.roomCode = Core.encodeRoomCode(ctrl.localIp, ctrl.tcpPort) or ""
+                            end
+                            ctrl.persistConfig()
+                        end
+                        view.render()
+                    end)
+            end,
+        },
+        {
+            title = tr("Connection help", "Trợ giúp kết nối"),
+            desc = tr("4G, Tailscale and Radmin step by step", "4G, Tailscale và Radmin từng bước"),
+            value = tr("OPEN", "MỞ"),
+            tint = TINT_SOFT,
+            onTap = function()
+                ctrl.refreshAdapters(true)
+                view.activeTab = "p2p_guide"
                 view.render()
-            end)
-        end,
-    })
+            end,
+        },
+    }
 
-    makeButton(bodyGrp, 0, rowY1, bW, floor(36 * U), {
-        tint = { 0.94, 0.85, 0.66, 1 },
-        label = tr("DEVICE ID: ", "MÃ MÁY: ") .. tostring(ctrl.playerId),
-        fontSize = max(10, floor(12 * U)),
-        onTap = function()
-            promptInput(tr("SURVIVOR ACCOUNT ID", "MÃ ĐỊNH DANH NHÂN VẬT"), ctrl.playerId, tr("Used to recognize your saved character on a Host", "Dùng để nhận diện nhân vật đã lưu trên Chủ phòng"), function(val)
-                ctrl.playerId = Core.sanitizeId(val, ctrl.playerId)
-                ctrl.persistConfig()
-                view.render()
-            end)
-        end,
-    })
+    local gap = floor(12 * S)
+    local cellW = floor((bodyW - gap) * 0.5)
+    local cellH = floor(84 * S)
+    local rows = math.ceil(#cells / 2)
+    for i = 1, #cells do
+        local col = (i - 1) % 2
+        local row = floor((i - 1) / 2)
+        local cx = -bodyW * 0.5 + cellW * 0.5 + col * (cellW + gap)
+        local cy = -bodyH * 0.5 + cellH * 0.5 + row * (cellH + gap)
+        drawSettingCell(bodyGrp, cx, cy, cellW, cellH, S, cells[i])
+    end
 
-    makeButton(bodyGrp, bodyW * 0.5 - bW * 0.5, rowY1, bW, floor(36 * U), {
-        tint = { 0.94, 0.85, 0.66, 1 },
-        label = tr("SECRET PIN: ****", "MÃ PIN BẢO VỆ: ****"),
-        fontSize = max(10, floor(12 * U)),
-        onTap = function()
-            promptInput(tr("SURVIVOR 4-DIGIT PIN", "MÃ PIN BẢO VỆ (4 SỐ)"), ctrl.pin, tr("Protects your saved character on the Host", "Bảo vệ nhân vật đã lưu của bạn trên Chủ phòng"), function(val)
-                local clean = sgsub(tostring(val or ""), "%s+", "")
-                if clean ~= "" then
-                    ctrl.pin = ssub(clean, 1, 12)
-                    ctrl.persistConfig()
-                end
-                view.render()
-            end)
-        end,
-    })
+    local secTop = -bodyH * 0.5 + rows * (cellH + gap) + floor(8 * S)
+    sectionLabel(bodyGrp, -bodyW * 0.5 + floor(6 * S), secTop + floor(14 * S), bodyW * 0.5, S,
+        tr("CHARACTERS SAVED ON THE HOST", "NHÂN VẬT ĐÃ LƯU TRÊN MÁY CHỦ PHÒNG"))
+    local secHint = tr("Progress is backed up here automatically while you play together.",
+        "Tiến trình được tự động sao lưu tại đây khi chơi chung.")
+    addText(bodyGrp, secHint, -bodyW * 0.5 + floor(6 * S), secTop + floor(42 * S), bodyW - floor(12 * S),
+        fitFont(secHint, max(11, floor(17 * S)), bodyW - floor(12 * S), 10), { color = INK_MUTED })
 
-    -- Stored Host Profiles list
-    local listTop = rowY1 + 28 * U
-    local listH = max(floor(76 * U), bodyH * 0.5 - listTop)
+    local listTop = secTop + floor(62 * S)
+    local listH = max(floor(100 * S), bodyH * 0.5 - listTop)
     local listCy = listTop + listH * 0.5
-    buildLeatherSheet(bodyGrp, 0, listCy, bodyW, listH, U, { 0.96, 0.89, 0.77, 1 }, false)
+    buildLeatherSheet(bodyGrp, 0, listCy, bodyW, listH, S, PAPER, false)
 
     local profiles = (ctrl.mode == "client" and ctrl.clientHostInfo and ctrl.clientHostInfo.vaultProfiles)
         or Core.listHostVaultProfiles(view.ModAPI)
 
     if #profiles == 0 then
-        local info = display.newText({
-            parent = bodyGrp,
-            text = tr(
-                "Saved survivor profiles on the Host appear here automatically (~30 KB per player).",
-                "Hồ sơ nhân vật lưu trên máy Chủ phòng sẽ tự động hiện tại đây (~30 KB mỗi người)."
-            ),
-            x = 0,
-            y = listCy,
-            width = bodyW - 40 * U,
-            align = "center",
-            font = fontBody(),
-            fontSize = max(10, floor(12 * U)),
-        })
-        info:setFillColor(0.26, 0.17, 0.08)
+        addText(bodyGrp, tr("Nothing saved yet. When friends join your room, their characters appear here (about 30 KB each).",
+            "Chưa có gì. Khi bạn bè vào phòng của bạn, nhân vật của họ sẽ hiện ở đây (khoảng 30 KB mỗi người)."),
+            -bodyW * 0.5 + floor(40 * S), listCy, bodyW - floor(80 * S), max(12, floor(20 * S)), { align = "center", color = INK_MUTED })
         return
     end
 
-    local rowH = floor(38 * U)
-    local contentH = #profiles * (rowH + 5) + 8
-    local _, inner = makeVerticalScroller(bodyGrp, 0, listCy, bodyW - 14 * U, listH - 10 * U, contentH)
+    local rowH = floor(62 * S)
+    local rowGap = floor(6 * S)
+    local scrollerH = listH - floor(16 * S)
+    local scrollW = bodyW - floor(20 * S)
+    local _, inner = makeVerticalScroller(bodyGrp, 0, listCy, scrollW, scrollerH, #profiles * (rowH + rowGap) + floor(12 * S))
+    local rowW = scrollW - floor(24 * S)
+
     for i = 1, #profiles do
         local pf = profiles[i]
-        local ry = -(listH - 10 * U) * 0.5 + 6 + (i - 0.5) * (rowH + 5)
-        local rBg = display.newRect(inner, 0, ry, bodyW - 24 * U, rowH)
-        rBg:setFillColor(0.24, 0.16, 0.08, 0.12)
+        local ry = -scrollerH * 0.5 + floor(8 * S) + (i - 0.5) * (rowH + rowGap)
+        local rBg = display.newRect(inner, 0, ry, rowW, rowH)
+        rBg:setFillColor(0.24, 0.16, 0.08, 0.13)
 
+        local isMine = (pf.playerId == ctrl.playerId)
+        local canLoad = isMine and ctrl.mode ~= "idle"
+        local btnW = canLoad and floor(210 * S) or 0
+        local tw = rowW - btnW - floor(48 * S)
         local kb = (tonumber(pf.totalBytes) or 0) / 1024.0
-        local txt = display.newText({
-            parent = inner,
-            text = sformat("%s (%s)  |  Lv.%d  |  %.1f KB", tostring(pf.playerName or pf.playerId), tostring(pf.playerId), tonumber(pf.level) or 1, kb),
-            x = -bodyW * 0.08,
-            y = ry,
-            width = bodyW * 0.66,
-            align = "left",
-            font = fontBody(),
-            fontSize = max(10, floor(12 * U)),
-        })
-        txt:setFillColor(0.14, 0.09, 0.04)
+        local line = sformat("%s%s  |  Lv.%d  |  %.0f KB",
+            tostring(pf.playerName or pf.playerId), isMine and tr(" (you)", " (bạn)") or "", tonumber(pf.level) or 1, kb)
+        addText(inner, line, -rowW * 0.5 + floor(18 * S), ry, tw, fitFont(line, max(12, floor(21 * S)), tw, 10))
 
-        if pf.playerId == ctrl.playerId and ctrl.mode ~= "idle" then
-            makeButton(inner, bodyW * 0.5 - 64 * U, ry, floor(98 * U), floor(rowH * 0.76), {
-                tint = { 0.88, 0.80, 0.58, 1 },
-                label = tr("LOAD SAVE", "TẢI LƯU"),
-                fontSize = max(9, floor(11 * U)),
+        if canLoad then
+            makeButton(inner, rowW * 0.5 - btnW * 0.5 - floor(12 * S), ry, btnW, floor(rowH * 0.76), {
+                tint = TINT_NEUTRAL,
+                label = tr("LOAD MY SAVE", "TẢI BẢN LƯU"),
+                fontSize = max(12, floor(20 * S)),
                 onTap = function()
                     ctrl.pullSaveFromHost(ctrl.playerId)
                 end,
@@ -1109,33 +1536,57 @@ local function drawSettingsVaultView(view, bodyGrp, bodyW, bodyH, U, promptInput
     end
 end
 
--- 5) Cross-Platform Native + Touch Keypad Input Modal
+-- Content height each page actually needs (nil = use the full window, e.g. long item list).
+-- Mirrors the fixed sizes used by the draw functions above.
+local function preferredBodyH(view, tab, inSettings, S)
+    local ctrl = view.ctrl
+    local Core = view.Core
+    if tab == "trade" then
+        return nil
+    elseif tab == "p2p_guide" then
+        return floor(430 * S)
+    elseif inSettings then
+        local profiles = (ctrl.mode == "client" and ctrl.clientHostInfo and ctrl.clientHostInfo.vaultProfiles)
+            or (Core.listHostVaultProfilesCached and Core.listHostVaultProfilesCached(view.ModAPI, 5.0))
+            or Core.listHostVaultProfiles(view.ModAPI)
+        local rowsShown = clamp(#profiles, 1, 5)
+        return floor((3 * 96 + 70 + 28 + rowsShown * 68) * S)
+    elseif ctrl.mode == "idle" then
+        local hasSolo = Core.hasClientSoloBackup(view.ModAPI)
+        return floor((hasSolo and 500 or 470) * S)
+    end
+    local n = clamp(#(ctrl.squadRoster or {}), 1, 6)
+    local hasTip = (n <= 1 and ctrl.mode == "host") or (n >= 2 and n <= 4)
+    return floor((108 + 10 + 26 + n * 88 + (hasTip and 96 or 0) + 10 + 64) * S)
+end
+
+-- 5) Oversized Mobile-Friendly Native + Touch Keypad Input Modal
 local function drawInputModal(view, root, vp)
     local modal = view.inputModal
     if not modal then return end
-    local U = vp.U
-    local mw = min(vp.safeW - 20 * U, max(320, floor(520 * U)))
-    local mh = min(vp.safeH - 12, max(210, floor(320 * U)))
+    local S = vp.S
+    local mw = min(vp.safeW - floor(36 * S), max(420, floor(1240 * S)))
+    local mh = min(vp.safeH - floor(28 * S), max(320, floor(760 * S)))
 
-    local dim = display.newRect(root, vp.cx, vp.cy, vp.aw + 40, vp.ah + 40)
-    dim:setFillColor(0, 0, 0, 0.65)
+    local dim = display.newRect(root, vp.cx, vp.cy, vp.aw + 80, vp.ah + 80)
+    dim:setFillColor(0, 0, 0, 0.72)
     dim:addEventListener("touch", function() return true end)
     dim:addEventListener("tap", function() return true end)
 
     local mGrp = display.newGroup()
     root:insert(mGrp)
     mGrp.x, mGrp.y = vp.cx, vp.cy
-    buildLeatherSheet(mGrp, 0, 0, mw, mh, U, { 0.98, 0.91, 0.80, 1 }, true)
+    buildLeatherSheet(mGrp, 0, 0, mw, mh, S, { 0.98, 0.91, 0.80, 1 }, true)
 
     local ttl = display.newText({
         parent = mGrp,
         text = tostring(modal.title or "INPUT"),
         x = 0,
-        y = -mh * 0.5 + 24 * U,
-        width = mw - 36 * U,
+        y = -mh * 0.5 + floor(44 * S),
+        width = mw - floor(60 * S),
         align = "center",
         font = fontTitle(),
-        fontSize = max(13, floor(17 * U)),
+        fontSize = max(17, floor(32 * S)),
     })
     ttl:setFillColor(0.14, 0.09, 0.04)
 
@@ -1143,32 +1594,33 @@ local function drawInputModal(view, root, vp)
         parent = mGrp,
         text = tostring(modal.hint or ""),
         x = 0,
-        y = -mh * 0.5 + 48 * U,
-        width = mw - 36 * U,
+        y = -mh * 0.5 + floor(92 * S),
+        width = mw - floor(60 * S),
         align = "center",
         font = fontBody(),
-        fontSize = max(9, floor(11.5 * U)),
+        fontSize = max(12, floor(21 * S)),
     })
-    hint:setFillColor(0.28, 0.19, 0.10)
+    hint:setFillColor(0.26, 0.17, 0.08)
 
-    local valBoxY = -mh * 0.5 + 82 * U
-    local valBg = display.newRect(mGrp, 0, valBoxY, mw - 44 * U, floor(34 * U))
-    valBg:setFillColor(0.16, 0.11, 0.06, 0.88)
+    local valBoxH = floor(76 * S)
+    local valBoxY = -mh * 0.5 + floor(162 * S)
+    local valBg = display.newRect(mGrp, 0, valBoxY, mw - floor(72 * S), valBoxH)
+    valBg:setFillColor(0.15, 0.10, 0.05, 0.92)
 
     local valLbl = display.newText({
         parent = mGrp,
         text = tostring(modal.buffer or ""),
         x = 0,
         y = valBoxY,
-        width = mw - 56 * U,
+        width = mw - floor(96 * S),
         align = "center",
         font = fontMono(),
-        fontSize = max(12, floor(15 * U)),
+        fontSize = max(18, floor(34 * S)),
     })
-    valLbl:setFillColor(0.98, 0.92, 0.72)
+    valLbl:setFillColor(0.99, 0.91, 0.52)
 
     local function syncBuf(newStr)
-        modal.buffer = ssub(tostring(newStr or ""), 1, 48)
+        modal.buffer = ssub(tostring(newStr or ""), 1, 192)
         valLbl.text = modal.buffer
         if view.nativeField then
             pcall(function() view.nativeField.text = modal.buffer end)
@@ -1176,15 +1628,18 @@ local function drawInputModal(view, root, vp)
     end
 
     if type(native) == "table" and type(native.newTextField) == "function" then
-        local okNf, nf = pcall(native.newTextField, vp.cx, vp.cy + valBoxY, mw - 48 * U, floor(32 * U))
+        local okNf, nf = pcall(native.newTextField, vp.cx, vp.cy + valBoxY, mw - floor(80 * S), valBoxH - floor(6 * S))
         if okNf and nf then
             view.nativeField = nf
+            -- The native field draws its own text; showing the Lua label too left a
+            -- ghosted duplicate behind it on Android.
+            valLbl.isVisible = false
             pcall(function()
                 nf.text = modal.buffer
-                nf.size = max(12, floor(14 * U))
+                nf.size = max(16, floor(26 * S))
                 nf:addEventListener("userInput", function(ev)
                     if ev.phase == "editing" and ev.target then
-                        modal.buffer = ssub(tostring(ev.target.text or ""), 1, 48)
+                        modal.buffer = ssub(tostring(ev.target.text or ""), 1, 192)
                         valLbl.text = modal.buffer
                     elseif ev.phase == "submitted" then
                         local doneFn = modal.onConfirm
@@ -1202,21 +1657,28 @@ local function drawInputModal(view, root, vp)
         end
     end
 
-    -- Compact touch keypad fallback (great on Steam Deck / Gamepad / Android fullscreen)
-    local keyW = floor((mw - 52 * U) / 10)
-    local keyH = floor(26 * U)
-    local padStartY = valBoxY + 34 * U
+    -- Big thumb-sized keypad keys filling the modal body cleanly
+    local padTop = valBoxY + valBoxH * 0.5 + floor(18 * S)
+    local btnH = floor(78 * S)
+    local btnY = mh * 0.5 - btnH * 0.5 - floor(22 * S)
+    local padBot = btnY - btnH * 0.5 - floor(16 * S)
+    local padAvailH = max(floor(140 * S), padBot - padTop)
+    local keyGapY = floor(8 * S)
+    local keyH = floor((padAvailH - keyGapY * (#KEYPAD_ROWS_CODE - 1)) / #KEYPAD_ROWS_CODE)
+    local padW = mw - floor(72 * S)
+    local keyStepX = floor(padW / 10)
+
     for r = 1, #KEYPAD_ROWS_CODE do
         local row = KEYPAD_ROWS_CODE[r]
-        local ry = padStartY + (r - 1) * (keyH + 4 * U)
+        local ry = padTop + keyH * 0.5 + (r - 1) * (keyH + keyGapY)
         for c = 1, #row do
             local ch = row[c]
-            local kx = -(mw - 52 * U) * 0.5 + (c - 0.5) * keyW
-            makeButton(mGrp, kx, ry, keyW - 3, keyH, {
-                tint = { 0.92, 0.83, 0.65, 1 },
+            local kx = -padW * 0.5 + (c - 0.5) * keyStepX
+            makeButton(mGrp, kx, ry, keyStepX - floor(6 * S), keyH, {
+                tint = { 0.93, 0.84, 0.65, 1 },
                 label = ch,
                 font = fontMono(),
-                fontSize = max(9, floor(12 * U)),
+                fontSize = max(15, floor(28 * S)),
                 onTap = function()
                     syncBuf(modal.buffer .. ch)
                 end,
@@ -1224,32 +1686,41 @@ local function drawInputModal(view, root, vp)
         end
     end
 
-    local btnY = mh * 0.5 - 28 * U
-    local actW = floor((mw - 56 * U) / 3)
-    makeButton(mGrp, -actW - 6 * U, btnY, actW, floor(34 * U), {
-        tint = { 0.90, 0.72, 0.58, 1 },
-        label = tr("BACKSPACE", "XÓA KÝ TỰ"),
-        fontSize = max(10, floor(12 * U)),
+    local actGap = floor(12 * S)
+    local actW = floor((padW - actGap * 3) / 4)
+    local ax0 = -padW * 0.5 + actW * 0.5
+    makeButton(mGrp, ax0, btnY, actW, btnH, {
+        tint = { 0.90, 0.72, 0.56, 1 },
+        label = tr("DEL 1", "XÓA 1"),
+        fontSize = max(13, floor(23 * S)),
         onTap = function()
             if #modal.buffer > 0 then
                 syncBuf(ssub(modal.buffer, 1, #modal.buffer - 1))
             end
         end,
     })
-    makeButton(mGrp, 0, btnY, actW, floor(34 * U), {
+    makeButton(mGrp, ax0 + (actW + actGap), btnY, actW, btnH, {
+        tint = { 0.92, 0.60, 0.48, 1 },
+        label = tr("CLEAR ALL", "XÓA HẾT"),
+        fontSize = max(13, floor(23 * S)),
+        onTap = function()
+            syncBuf("")
+        end,
+    })
+    makeButton(mGrp, ax0 + (actW + actGap) * 2, btnY, actW, btnH, {
         tint = { 0.86, 0.80, 0.68, 1 },
-        label = tr("CANCEL", "HỦY"),
-        fontSize = max(10, floor(12 * U)),
+        label = tr("CANCEL", "HỦY BỎ"),
+        fontSize = max(13, floor(23 * S)),
         onTap = function()
             view.destroyNativeField()
             view.inputModal = nil
             view.render()
         end,
     })
-    makeButton(mGrp, actW + 6 * U, btnY, actW, floor(34 * U), {
-        tint = { 0.60, 0.88, 0.42, 1 },
+    makeButton(mGrp, ax0 + (actW + actGap) * 3, btnY, actW, btnH, {
+        tint = { 0.52, 0.88, 0.36, 1 },
         label = tr("CONFIRM", "ĐỒNG Ý"),
-        fontSize = max(10, floor(12 * U)),
+        fontSize = max(14, floor(25 * S)),
         onTap = function()
             local doneFn = modal.onConfirm
             local res = modal.buffer
@@ -1279,6 +1750,7 @@ function UI.create(ModAPI, Core, ctrl, Bridge)
         nativeField = nil,
         rootGroup = nil,
         hudGroup = nil,
+        _lastHudSig = nil,
         simW = nil,
         simH = nil,
         simNotch = 0,
@@ -1317,14 +1789,22 @@ function UI.create(ModAPI, Core, ctrl, Bridge)
             view.rootGroup = nil
         end
         if not view.isOpen then return end
+        activeOpenView = view
 
         local vp = computeViewport(view)
-        local U = vp.U
+        local S = vp.S
         local root = display.newGroup()
         view.rootGroup = root
+        -- Live in the mod loader's shared overlay layer (kept above the game HUD) so other
+        -- mods' HUD pills drawn there cannot cover this window; keepOnTop re-asserts order.
+        local overlay = (ModAPI and type(ModAPI.getOverlayLayer) == "function" and ModAPI.getOverlayLayer()) or nil
+        if overlay and type(overlay.insert) == "function" then
+            pcall(overlay.insert, overlay, root)
+        end
+        pcall(function() root:toFront() end)
 
-        local backdrop = display.newRect(root, vp.cx, vp.cy, vp.aw + 60, vp.ah + 60)
-        backdrop:setFillColor(0, 0, 0, 0.56)
+        local backdrop = display.newRect(root, vp.cx, vp.cy, vp.aw + 80, vp.ah + 80)
+        backdrop:setFillColor(0, 0, 0, 0.64)
         backdrop:addEventListener("touch", function() return true end)
         backdrop:addEventListener("tap", function()
             if not view.inputModal then
@@ -1333,55 +1813,101 @@ function UI.create(ModAPI, Core, ctrl, Bridge)
             return true
         end)
 
-        -- Compact centered popup sizing (wider ratio on 20:9 mobile & 4:3 compact tablets so header/cards never cramp)
-        local winW = vp.isCompact and floor(vp.safeW * 0.92) or clamp(floor(vp.safeW * 0.68), floor(680 * U), floor(960 * U))
-        local winH = vp.isCompact and floor(vp.safeH * 0.90) or clamp(floor(vp.safeH * 0.68), floor(420 * U), floor(580 * U))
-        winW = min(winW, vp.safeW - 14)
-        winH = min(winH, vp.safeH - 14)
+        local margin = vp.isMobile and floor(8 * S) or floor(20 * S)
+        local winW = min(vp.safeW - margin, floor(1820 * S))
+        local edge = floor(24 * S)
+        local hdrH = floor(64 * S)
+        local tab = view.activeTab
+        local inSettings = (tab == "settings" or tab == "vault")
+
+        -- Status line
+        local statusRaw = tostring(ctrl.statusText or "")
+        if ctrl.mode == "idle" and not ctrl.statusIsError and (
+            statusRaw == ""
+            or statusRaw == "Ready to host or join friends on Wi-Fi / LAN."
+            or statusRaw == "Sẵn sàng tạo phòng hoặc vào phòng bạn bè qua Wi-Fi / LAN."
+            or statusRaw == "Ready to host or join friends on Wi-Fi, 4G Online, or P2P."
+            or statusRaw == "Sẵn sàng tạo phòng hoặc vào phòng qua Wi-Fi, 4G Online, hoặc P2P."
+            or statusRaw == "Ready to play on 4G / Internet, Wi-Fi, or Tailscale P2P."
+            or statusRaw == "Sẵn sàng tạo phòng hoặc vào phòng bạn bè qua 4G Online, Wi-Fi, hoặc P2P."
+        ) then
+            statusRaw = (tab == "room" or tab == nil)
+                and tr("Not in a room. Host one on the left or join a friend on the right.",
+                    "Chưa vào phòng. Tạo phòng bên trái hoặc vào phòng bạn bè bên phải.")
+                or tr("Not in a room yet.", "Chưa vào phòng.")
+        end
+        local stW = winW - edge * 2
+        local isLongErr = (ctrl.statusIsError and visualCharLen(statusRaw) * floor(19 * S) * 0.6 > stW)
+        local statusH = floor((isLongErr and 56 or 36) * S)
+
+
+        -- Size the window to the page so short pages are not mostly empty parchment.
+        local maxWinH = min(vp.safeH - margin, floor(976 * S))
+        local chromeH = edge + hdrH + floor(20 * S) + statusH
+        local prefBodyH = preferredBodyH(view, tab, inSettings, S)
+        local winH = maxWinH
+        if prefBodyH then
+            winH = min(maxWinH, chromeH + prefBodyH)
+        end
 
         local winGrp = display.newGroup()
         root:insert(winGrp)
         winGrp.x, winGrp.y = vp.cx, vp.cy
+        buildLeatherSheet(winGrp, 0, 0, winW, winH, S, { 0.98, 0.90, 0.79, 1 }, true)
 
-        buildLeatherSheet(winGrp, 0, 0, winW, winH, U, { 0.98, 0.90, 0.79, 1 }, true)
+        local man = Core.buildModManifest(view.ModAPI)
+        view._manifest = man
 
-        -- Top Title Bar (collision-proof dynamic title width left of NAME / SETTINGS / X buttons)
-        local hdrH = max(28, floor(44 * U))
-        local hdrY = -winH * 0.5 + hdrH * 0.5 + 7 * U
-        local topBtnH = max(24, floor(32 * U))
-        local closeW = max(26, floor(34 * U))
-        local closeX = winW * 0.5 - 14 * U - closeW * 0.5
-        local setW = max(72, floor(94 * U))
-        local setX = closeX - closeW * 0.5 - 6 * U - setW * 0.5
-        local nameW = max(116, floor(166 * U))
-        local nameX = setX - setW * 0.5 - 6 * U - nameW * 0.5
+        local isSubPage = inSettings or tab == "trade" or tab == "p2p_guide"
+        local pageTitle = tr("PLAY WITH FRIENDS", "CHƠI CÙNG BẠN BÈ")
+        if inSettings then
+            pageTitle = tr("SETTINGS", "CÀI ĐẶT")
+        elseif tab == "trade" then
+            pageTitle = tr("SEND ITEMS", "GỬI ĐỒ")
+        elseif tab == "p2p_guide" then
+            pageTitle = tr("HOW TO CONNECT", "CÁCH KẾT NỐI")
+        end
 
-        local titleLeft = -winW * 0.5 + 18 * U
-        local titleMaxW = max(110, (nameX - nameW * 0.5 - 10 * U) - titleLeft)
-        local titleTxt = display.newText({
-            parent = winGrp,
-            text = (titleMaxW < 185)
-                and tr("LAN CO-OP", "CHƠI LAN")
-                or tr("PLAY WITH FRIENDS (LAN)", "CHƠI CÙNG BẠN BÈ (LAN)"),
-            x = titleLeft,
-            y = hdrY,
-            width = titleMaxW,
-            align = "left",
-            font = fontTitle(),
-            fontSize = clamp(floor(18.5 * U), 11, 20),
+        -- Header: [BACK] title ............ [NAME] [SETTINGS] [X]
+        local hdrY = -winH * 0.5 + edge * 0.5 + hdrH * 0.5
+        local btnH = floor(54 * S)
+        local gap = floor(10 * S)
+        local closeW = floor(64 * S)
+        local setW = floor(178 * S)
+        local nameW = floor(300 * S)
+        local right = winW * 0.5 - edge
+
+        makeButton(winGrp, right - closeW * 0.5, hdrY, closeW, btnH, {
+            tint = TINT_WARN,
+            label = "X",
+            fontSize = max(15, floor(27 * S)),
+            onTap = function()
+                UI.closeWindow(view)
+            end,
         })
-        pcall(function() titleTxt.anchorX = 0 end)
-        titleTxt:setFillColor(0.15, 0.09, 0.04)
-
-        makeButton(winGrp, nameX, hdrY, nameW, topBtnH, {
-            tint = { 0.94, 0.85, 0.66, 1 },
-            label = tr("NAME: ", "TÊN: ") .. ssub(ctrl.playerName, 1, 12),
-            fontSize = max(9, floor(11.5 * U)),
+        right = right - closeW - gap
+        if not inSettings then
+            makeButton(winGrp, right - setW * 0.5, hdrY, setW, btnH, {
+                tint = TINT_SOFT,
+                label = tr("SETTINGS", "CÀI ĐẶT"),
+                fontSize = max(13, floor(21 * S)),
+                onTap = function()
+                    view.activeTab = "settings"
+                    view.render()
+                end,
+            })
+            right = right - setW - gap
+        end
+        local nameLbl = tr("NAME: ", "TÊN: ") .. utf8Trim(ctrl.playerName, 16)
+        makeButton(winGrp, right - nameW * 0.5, hdrY, nameW, btnH, {
+            tint = TINT_NEUTRAL,
+            label = nameLbl,
+            fontSize = fitFont(nameLbl, max(13, floor(21 * S)), nameW - floor(22 * S), 11),
             onTap = function()
                 view.promptInput(
-                    tr("YOUR SURVIVOR NAME", "TÊN NHÂN VẬT CỦA BẠN"),
+                    tr("YOUR NAME", "TÊN CỦA BẠN"),
                     ctrl.playerName,
-                    tr("Shown above your character on friends' maps and in chat", "Hiển thị trên đầu nhân vật ở bản đồ và trong khung chat"),
+                    tr("Shown to friends on the map and in chat", "Hiện cho bạn bè trên bản đồ và trong chat"),
                     function(val)
                         ctrl.setPlayerName(val)
                         view.render()
@@ -1389,88 +1915,61 @@ function UI.create(ModAPI, Core, ctrl, Bridge)
                 )
             end,
         })
+        right = right - nameW - gap
 
-        local inSettings = (view.activeTab == "settings" or view.activeTab == "vault")
-        makeButton(winGrp, setX, hdrY, setW, topBtnH, {
-            tint = inSettings and { 0.66, 0.86, 0.48, 1 } or { 0.88, 0.79, 0.62, 1 },
-            label = tr("SETTINGS", "CÀI ĐẶT"),
-            fontSize = max(9, floor(11.5 * U)),
-            onTap = function()
-                view.activeTab = inSettings and "room" or "settings"
-                view.render()
-            end,
-        })
-
-        makeButton(winGrp, closeX, hdrY, closeW, topBtnH, {
-            tint = { 0.90, 0.54, 0.46, 1 },
-            label = "X",
-            fontSize = max(10, floor(14 * U)),
-            onTap = function()
-                UI.closeWindow(view)
-            end,
-        })
-
-        local div = display.newRect(winGrp, 0, hdrY + hdrH * 0.5, winW - 36 * U, max(2, floor(2.5 * U)))
-        div:setFillColor(0.24, 0.15, 0.07, 0.55)
-
-        -- Content Body Area
-        local statusRaw = tostring(ctrl.statusText or "")
-        if ctrl.mode == "idle" and not ctrl.statusIsError and (
-            statusRaw == ""
-            or statusRaw == "Ready to host or join friends on Wi-Fi / LAN."
-            or statusRaw == "Sẵn sàng tạo phòng hoặc vào phòng bạn bè qua Wi-Fi / LAN."
-        ) then
-            statusRaw = tr(
-                "Ready to host or join friends on Wi-Fi / LAN.",
-                "Sẵn sàng tạo phòng hoặc vào phòng bạn bè qua Wi-Fi / LAN."
-            )
-            ctrl.statusText = statusRaw
+        local left = -winW * 0.5 + edge
+        if isSubPage then
+            local backW = floor(150 * S)
+            makeButton(winGrp, left + backW * 0.5, hdrY, backW, btnH, {
+                tint = TINT_SOFT,
+                label = tr("< BACK", "< QUAY LẠI"),
+                fontSize = fitFont(tr("< BACK", "< QUAY LẠI"), max(13, floor(21 * S)), backW - floor(18 * S), 11),
+                onTap = function()
+                    view.activeTab = "room"
+                    view.render()
+                end,
+            })
+            left = left + backW + floor(16 * S)
         end
-        local isLongErr = (ctrl.statusIsError and visualCharLen(statusRaw) > 74)
-        local statusH = floor((isLongErr and 40 or 28) * U)
-        local bodyTop = hdrY + hdrH * 0.5 + 8 * U
-        local bodyBot = winH * 0.5 - statusH - 10 * U
-        local bodyH = max(floor(160 * U), bodyBot - bodyTop)
-        local bodyW = winW - 32 * U
+        local titleW = max(floor(120 * S), right - left - floor(8 * S))
+        addText(winGrp, pageTitle, left, hdrY, titleW, fitFont(pageTitle, max(16, floor(31 * S)), titleW, 13), { font = fontTitle() })
+
+        local div = display.newRect(winGrp, 0, hdrY + hdrH * 0.5 + floor(2 * S), winW - edge * 2, max(2, floor(3 * S)))
+        div:setFillColor(0.24, 0.15, 0.07, 0.50)
+
+        local bodyTop = hdrY + hdrH * 0.5 + floor(12 * S)
+        local bodyBot = winH * 0.5 - edge * 0.5 - statusH - floor(8 * S)
+        local bodyH = max(floor(240 * S), bodyBot - bodyTop)
+        local bodyW = winW - edge * 2
         local bodyGrp = display.newGroup()
         winGrp:insert(bodyGrp)
         bodyGrp.x, bodyGrp.y = 0, (bodyTop + bodyBot) * 0.5
 
-        if view.activeTab == "trade" then
-            drawQuickTradeView(view, bodyGrp, bodyW, bodyH, U)
+        if tab == "trade" then
+            drawQuickTradeView(view, bodyGrp, bodyW, bodyH, S)
+        elseif tab == "p2p_guide" then
+            drawP2pGuideView(view, bodyGrp, bodyW, bodyH, S)
         elseif inSettings then
-            drawSettingsVaultView(view, bodyGrp, bodyW, bodyH, U, view.promptInput)
+            drawSettingsVaultView(view, bodyGrp, bodyW, bodyH, S, view.promptInput)
         elseif ctrl.mode == "idle" then
-            drawOfflineView(view, bodyGrp, bodyW, bodyH, U, view.promptInput)
+            drawOfflineView(view, bodyGrp, bodyW, bodyH, S, view.promptInput)
         else
-            drawConnectedView(view, bodyGrp, bodyW, bodyH, U, view.promptInput)
+            drawConnectedView(view, bodyGrp, bodyW, bodyH, S, view.promptInput)
         end
 
-        -- Clean Bottom Status Strip (auto-expands to 2 lines for detailed Mod Parity Guard breakdowns)
-        local stY = winH * 0.5 - statusH * 0.5 - 8 * U
-        local stTxt = display.newText({
-            parent = winGrp,
-            text = statusRaw,
-            x = 0,
-            y = stY,
-            width = winW - 44 * U,
-            align = "center",
-            font = fontBody(),
-            fontSize = max(9, floor((isLongErr and 10.8 or 12) * U)),
-        })
-        if ctrl.statusIsError then
-            stTxt:setFillColor(0.68, 0.12, 0.08)
-        else
-            stTxt:setFillColor(0.22, 0.15, 0.08)
-        end
+        local stY = winH * 0.5 - edge * 0.5 - statusH * 0.5 - floor(4 * S)
+        addText(winGrp, statusRaw, -stW * 0.5, stY, stW,
+            isLongErr and max(11, floor(17 * S)) or fitFont(statusRaw, max(12, floor(19 * S)), stW, 11),
+            { align = "center", color = ctrl.statusIsError and { 0.72, 0.10, 0.06, 1 } or { 0.20, 0.13, 0.06, 1 } })
 
         if view.inputModal then
             drawInputModal(view, root, vp)
         end
+        pcall(function() root:toFront() end)
     end
 
-    ctrl.onChange = function()
-        if view.isOpen and not view.inputModal then
+    ctrl.onChange = function(kind)
+        if view.isOpen and not view.inputModal and kind ~= "telemetry" then
             view.render()
         end
         UI.updateHudAndMapOverlay(view)
@@ -1487,6 +1986,7 @@ function UI.openWindow(view, tabId)
     if tabId == "squad" then tabId = "room" end
     view.activeTab = tabId or view.activeTab or "room"
     view.isOpen = true
+    activeOpenView = view
     view.ctrl.autoScanEnabled = true
     if view.ctrl.mode == "idle" then
         view.ctrl.scanLanRooms()
@@ -1499,6 +1999,7 @@ function UI.closeWindow(view)
     view.destroyNativeField()
     view.inputModal = nil
     view.isOpen = false
+    if activeOpenView == view then activeOpenView = nil end
     view.ctrl.autoScanEnabled = false
     activeScrollTarget = nil
     if view.rootGroup then
@@ -1518,6 +2019,7 @@ function UI.setSimulatedViewport(view, w, h, notch)
     view.simW = tonumber(w)
     view.simH = tonumber(h)
     view.simNotch = tonumber(notch) or 0
+    view._lastHudSig = nil
     if view.isOpen then
         view.render()
     else
@@ -1525,52 +2027,80 @@ function UI.setSimulatedViewport(view, w, h, notch)
     end
 end
 
--- Lightweight HUD Toast + Subtle LAN Pill (native map chips & bottom HUD buttons are driven by lan_online_bridge.lua!)
+-- Big Readable Top-Right HUD Pill & Toast Banner
 function UI.updateHudAndMapOverlay(view)
     if view.Bridge and type(view.Bridge.maintainHudState) == "function" then
         view.Bridge.maintainHudState()
     end
 
-    if view.hudGroup then
-        pcall(function() view.hudGroup:removeSelf() end)
-        view.hudGroup = nil
+    local function clearHud()
+        if view.hudGroup then
+            pcall(function() view.hudGroup:removeSelf() end)
+            view.hudGroup = nil
+        end
+        view._lastHudSig = nil
     end
 
     local ctrl = view.ctrl
     local Core = view.Core
     if not Core.isInOfflineGame() or view.isOpen then
+        clearHud()
         return
     end
     local mainTbl = _G.main
     local isBattle = mainTbl and mainTbl.cache and mainTbl.cache.get and mainTbl.cache:get("isBattle")
-    if isBattle then return end
+    if isBattle then
+        clearHud()
+        return
+    end
     if view.Bridge and type(view.Bridge.hasBlockingModalOpen) == "function" and view.Bridge.hasBlockingModalOpen() then
+        clearHud()
+        return
+    end
+
+    local inboxCnt = #(ctrl.inboxParcels or {})
+    local squadCnt = max(1, #(ctrl.squadRoster or {}))
+    local toastStr = (type(ctrl.toastText) == "string" and ctrl.toastText) or ""
+    if ctrl.mode == "idle" and inboxCnt == 0 and toastStr == "" then
+        clearHud()
         return
     end
 
     local vp = computeViewport(view)
-    local U = vp.U
+    local hudSig = sformat("%s|%d|%d|%s|%s|%d|%d",
+        tostring(ctrl.mode), inboxCnt, squadCnt, toastStr, tostring(isViLang()), floor(vp.safeW), floor(vp.safeH))
+    if view.hudGroup and view._lastHudSig == hudSig then
+        return
+    end
+    if view.hudGroup then
+        pcall(function() view.hudGroup:removeSelf() end)
+        view.hudGroup = nil
+    end
+    view._lastHudSig = hudSig
+
+    local S = vp.hudS
     local hg = display.newGroup()
     view.hudGroup = hg
 
-    -- Compact top-right status pill ONLY when connected or holding unclaimed parcels (zero clutter when playing solo!)
-    local inboxCnt = #(ctrl.inboxParcels or {})
     if ctrl.mode ~= "idle" or inboxCnt > 0 then
-        local pillW = floor(136 * U)
-        local pillH = floor(30 * U)
-        local px = vp.safeX + vp.safeW - pillW * 0.5 - 12 * U
-        local py = vp.safeY + 148 * U
+        local plat = (type(system) == "table" and type(system.getInfo) == "function" and tostring(system.getInfo("platform") or "")) or ""
+        local isMobileHud = (plat == "android" or plat == "ios")
+        local pillW = floor(228 * S)
+        local pillH = floor(54 * S)
+        local px = vp.safeX + vp.safeW - pillW * 0.5 - floor(18 * S)
+        local py = vp.safeY + floor((isMobileHud and 338 or 174) * S)
         local label = (inboxCnt > 0)
             and sformat(tr("PARCEL (%d)", "BƯU KIỆN (%d)"), inboxCnt)
-            or sformat(tr("ONLINE: %d", "TRỰC TUYẾN: %d"), max(1, #(ctrl.squadRoster or {})))
-        local tint = (inboxCnt > 0) and { 0.98, 0.82, 0.34, 0.96 } or { 0.56, 0.88, 0.42, 0.94 }
+            or sformat(tr("ONLINE: %d", "TRỰC TUYẾN: %d"), squadCnt)
+        local tint = (inboxCnt > 0) and { 0.98, 0.82, 0.34, 0.97 } or { 0.52, 0.88, 0.38, 0.95 }
         makeButton(hg, px, py, pillW, pillH, {
             tint = tint,
             label = label,
-            fontSize = max(9, floor(11.5 * U)),
+            fontSize = max(14, floor(22 * S)),
             onTap = function()
                 if inboxCnt > 0 and view.Bridge then
                     view.Bridge.openNativeGifts()
+                    UI.updateHudAndMapOverlay(view)
                 else
                     UI.openWindow(view, "room")
                 end
@@ -1578,24 +2108,23 @@ function UI.updateHudAndMapOverlay(view)
         })
     end
 
-    -- Non-blocking top-center Toast notification when a friend joins or sends a parcel
-    if type(ctrl.toastText) == "string" and ctrl.toastText ~= "" then
-        local tw = min(vp.safeW - 40 * U, floor(440 * U))
-        local th = floor(34 * U)
-        local ty = vp.safeY + 56 * U
+    if toastStr ~= "" then
+        local tw = min(vp.safeW - floor(60 * S), floor(780 * S))
+        local th = floor(62 * S)
+        local ty = vp.safeY + floor(82 * S)
         local tBg = display.newRect(hg, vp.cx, ty, tw, th)
-        tBg:setFillColor(0.12, 0.09, 0.05, 0.88)
+        tBg:setFillColor(0.12, 0.09, 0.05, 0.92)
         local tLbl = display.newText({
             parent = hg,
-            text = ctrl.toastText,
+            text = toastStr,
             x = vp.cx,
             y = ty,
-            width = tw - 20 * U,
+            width = tw - floor(32 * S),
             align = "center",
             font = fontTitle(),
-            fontSize = max(10, floor(12.5 * U)),
+            fontSize = max(14, floor(23 * S)),
         })
-        tLbl:setFillColor(0.96, 0.88, 0.56)
+        tLbl:setFillColor(0.98, 0.90, 0.54)
     end
 end
 

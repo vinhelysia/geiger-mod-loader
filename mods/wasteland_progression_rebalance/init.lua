@@ -1,4 +1,4 @@
--- Wasteland Progression & Blueprint Rebalance v1.0.0
+-- Wasteland Progression & Blueprint Rebalance v1.0.1
 -- Standalone toggleable overhaul for 1.920.1.2+ (ModLoader v4.0, Lua 5.1).
 -- Zero custom inventory item IDs (100% save-safe to enable or disable at any time).
 
@@ -8,7 +8,7 @@ if not ModAPI or type(ModAPI.onModule) ~= "function" then
 end
 
 local MOD_ID = "wasteland_progression_rebalance"
-local MOD_VERSION = "1.0.0"
+local MOD_VERSION = "1.0.1"
 local floor = math.floor
 local max = math.max
 local min = math.min
@@ -1477,6 +1477,10 @@ end
 local function reapplyEconomyCuration()
     if STATE.retained.traderList then
         curateTraderList(STATE.retained.traderList)
+        if type(_G.__dayr_workbench_perf_v1) == "table"
+           and type(_G.__dayr_workbench_perf_v1.invalidateBlueprintCache) == "function" then
+            _G.__dayr_workbench_perf_v1.invalidateBlueprintCache()
+        end
     end
     if STATE.retained.shopList then
         scaleShopList(STATE.retained.shopList)
@@ -1535,16 +1539,27 @@ if ModAPI.events and type(ModAPI.events.on) == "function" then
     end)
 end
 
+local function extractCurationItemId(a, b)
+    if type(b) == "string" then return b end
+    if type(b) == "table" and type(b.id) == "string" then return b.id end
+    if type(a) == "string" then return a end
+    if type(a) == "table" and type(a.id) == "string" then return a.id end
+    return nil
+end
+
 local function wrapInventoryForCuration(inv)
     if type(inv) ~= "table" then return end
     for _, fn in ipairs({ "add", "putItemTo", "addItemInfo" }) do
         if type(inv[fn]) == "function" and not inv["_wprInv_" .. fn] then
             inv["_wprInv_" .. fn] = true
             local orig = inv[fn]
-            inv[fn] = function(...)
-                local a, b, c = orig(...)
-                reapplyEconomyCuration()
-                return a, b, c
+            inv[fn] = function(a, b, ...)
+                local r1, r2, r3 = orig(a, b, ...)
+                local itemId = extractCurationItemId(a, b)
+                if itemId == nil or CONFIG.weapons[itemId] ~= nil then
+                    reapplyEconomyCuration()
+                end
+                return r1, r2, r3
             end
         end
     end

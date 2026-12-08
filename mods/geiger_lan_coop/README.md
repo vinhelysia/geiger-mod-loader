@@ -1,15 +1,17 @@
-# Geiger LAN Co-op (v2.1.0)
+# Geiger Online & LAN Co-op (v2.2.4)
 
-Cross-platform Wi-Fi, Mobile Hotspot, and Virtual LAN multiplayer mod for **Day R Survival 1.920.1.2+** on **Windows, Android, macOS, and Linux** (ModLoader v4.0+).
+Cross-platform **4G/5G Online Relay**, **Tailscale / ZeroTier / Radmin Virtual P2P**, and **Wi-Fi / Mobile Hotspot LAN** multiplayer mod for **Day R Survival 1.920.1.2+** on **Windows, Android, macOS, and Linux** (ModLoader v4.0+).
 
-Built to look and play like official Day R Online while removing official server restrictions and keeping every player's save 100% offline-safe.
+Built to look and play like official Day R Online while removing official server restrictions, working cleanly across mobile CGNAT and residential ISP firewalls, and keeping every player's save 100% offline-safe.
 
 ## Features
 
-1. **Effortless Non-Technical Connection**:
+1. **Dual-Engine Cross-Network Multiplayer (4G Online + Virtual P2P + Wi-Fi LAN)**:
    - Tap the bottom-left **3-Survivors Social button** on the Day R HUD, click **PLAY WITH FRIENDS** on the Main Menu, or press **F7** on PC.
-   - **Host**: Click **START ROOM (HOST)**. Friends on the same Wi-Fi see your room automatically, or share the 9-character Room Code (for example `S4N2-5DS76`).
-   - **Join**: Tap your friend's room in the auto-discovered Wi-Fi list or paste their Room Code. No IP configuration or manual account setup required.
+   - **Engine 1 - Zero-App Online Room (4G / Internet)**: Click **ONLINE ROOM (4G / INTERNET)** to open an encrypted port-443 HTTPS Relay room with a **7-character Online Room Code** (for example `K7M-4P9Q`). Friends on 4G/5G mobile data or any different ISP join directly with zero VPN apps and zero port forwarding.
+   - **Engine 2 - Automatic Tailscale / ZeroTier / Radmin Virtual P2P & Wi-Fi LAN**: Click **WI-FI / P2P ROOM** for zero-server local Wi-Fi or permanent P2P fallback. Automatically detects `Tailscale` (`100.64.0.0/10`), `Radmin VPN` (`26.0.0.0/8`), `Hamachi` (`25.0.0.0/8`), `ZeroTier`, and `Phone Hotspot` adapters, encodes them into **9-character Room Codes** (for example `S4N2-5DS76`) with a 1-tap **SWITCH IP** button, and includes an in-game **P2P INFO** setup guide.
+   - **Single Unified Join Box + One-Paste Smart Invites**: Enter a 7-character Online Code, a 9-character Wi-Fi/P2P Code, or paste a self-hosted Smart Invite (`https://your-relay.workers.dev#K7M-4P9Q`) directly into the same box to auto-configure the private server and join in one tap.
+   - **Room Controls & Bilingual Guide**: Optional **Room Password** in Settings, self-hosted custom Relay URL override (`tools/geiger-online-relay/` 1-click Windows & Cloudflare Free 24/7 kit), Host **KICK** button, and complete Vietnamese + English player & troubleshooting manual in `PLAYER_GUIDE_VI_EN.md`.
 2. **Authentic Day R Online Map Icons**:
    - Renders connected teammates directly on `main.map.layer.online` using Day R's built-in `playerOnline` character chip, showing their real equipped armor sprite, smooth movement interpolation, green party highlight within 7.7 km, off-screen party direction arrows, live chat speech bubbles, and Global Map pins when zoomed out.
 3. **Separate World Loot & Unrestricted Ground-Drop Parcels**:

@@ -20,6 +20,12 @@ local MOD_ID = (type(modMeta) == "table" and type(modMeta.id) == "string" and mo
     or "mercenary_companion"
 
 local function loadModSibling(relFile)
+    if ModAPI and type(ModAPI.compileLuaFile) == "function" then
+        local cachedFn = ModAPI.compileLuaFile("mods/" .. MOD_ID .. "/" .. relFile)
+        if type(cachedFn) == "function" then
+            return cachedFn()
+        end
+    end
     local tried = {}
     if debug and type(debug.getinfo) == "function" then
         local info = debug.getinfo(1, "S")
@@ -151,7 +157,7 @@ if type(Runtime) == "table" and type(Runtime.addEventListener) == "function" the
 end
 
 local api = {
-    version = "1.1.0",
+    version = "1.1.1",
     Roster = Roster,
     Orders = Orders,
     Battle = Battle,

@@ -1198,7 +1198,7 @@ where
     })
 }
 
-pub const APP_VERSION: &str = "1.7.1";
+pub const APP_VERSION: &str = "1.7.2";
 pub const GITHUB_LATEST_RELEASE_API: &str =
     "https://api.github.com/repos/vinhelysia/geiger-mod-loader/releases/latest";
 pub const GITHUB_RELEASES_URL: &str = "https://github.com/vinhelysia/geiger-mod-loader/releases";
@@ -1909,7 +1909,7 @@ mod tests {
         assert!(is_version_newer(APP_VERSION, "1.5.7.1"));
         assert!(!is_version_newer(APP_VERSION, APP_VERSION));
         assert!(!is_version_newer("1.5.7.1", APP_VERSION));
-        assert!(is_version_newer("1.7.2", "1.7.1"));
+        assert!(is_version_newer("1.7.3", "1.7.2"));
         assert!(is_version_newer("99.0.0", APP_VERSION));
     }
 

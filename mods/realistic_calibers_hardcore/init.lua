@@ -1,5 +1,5 @@
 -- =============================================================================
--- Realistic Calibers: Hardcore Ammo Tiers & Ballistics (`realistic_calibers_hardcore` v1.0.0)
+-- Realistic Calibers: Hardcore Ammo Tiers & Ballistics (`realistic_calibers_hardcore` v1.0.2)
 -- Add-on for `realistic_calibers` (>= 1.0.0) on 1.920.1.2+ (Windows PC & Geiger Offline, ModLoader v4.0, Lua 5.1)
 -- Author: VinhElysia
 -- =============================================================================
@@ -15,7 +15,7 @@ local max = math.max
 local min = math.min
 
 local MOD_ID = "realistic_calibers_hardcore"
-local MOD_VERSION = "1.0.1"
+local MOD_VERSION = "1.0.2"
 
 -- =============================================================================
 -- 1. REAL-WORLD & EFT-VERIFIED TIERED AMMUNITION DEFINITIONS (44 New Cartridges)
@@ -890,10 +890,43 @@ do
         return famActive, ammoActive, shellActive
     end
 
+    local function buildHardcoreSyncSignature(ammoActive, shellActive)
+        local keys = {}
+        for _, d in ipairs(NEW_AMMO_DEFS) do
+            if ammoActive[d.id] then keys[#keys + 1] = d.id end
+        end
+        for sid, v in pairs(shellActive) do
+            if v then keys[#keys + 1] = "s:" .. tostring(sid) end
+        end
+        table.sort(keys)
+        local r = HC.retained
+        local m = _G.main
+        local mask = table.concat({
+            r.ammoList and "1" or "0",
+            r.recipeList and "1" or "0",
+            r.benchList and "1" or "0",
+            r.traderList and "1" or "0",
+            r.shopList and "1" or "0",
+            r.minilocLootList and "1" or "0",
+            r.lootboxList and "1" or "0",
+            (type(m) == "table" and type(m.itemlist) == "table") and "1" or "0",
+            (type(m) == "table" and type(m.recipe) == "table") and "1" or "0",
+            (type(m) == "table" and type(m.camp) == "table") and "1" or "0",
+        })
+        return table.concat(keys, ","), mask
+    end
+
     reconcileHardcoreVisibility = function(reason)
         local famActive, ammoActive, shellActive = computeActiveFamiliesAndAmmos()
+        local activeSig, retainedSig = buildHardcoreSyncSignature(ammoActive, shellActive)
+        if reason ~= "manual" and HC.lastActiveSig == activeSig and HC.lastRetainedSig == retainedSig then
+            return
+        end
         HC.activeFamilies = famActive
         HC.activeAmmoIds = ammoActive
+        HC.activeShellIds = shellActive
+        HC.lastActiveSig = activeSig
+        HC.lastRetainedSig = retainedSig
         local hidden = {}
 
         -- 1. Retained ammo table
@@ -1111,6 +1144,11 @@ do
                     end
                 end
             end
+        end
+
+        if type(_G.__dayr_workbench_perf_v1) == "table"
+           and type(_G.__dayr_workbench_perf_v1.invalidateBlueprintCache) == "function" then
+            _G.__dayr_workbench_perf_v1.invalidateBlueprintCache()
         end
 
         if reason then
@@ -2280,16 +2318,47 @@ do
         end)
     end
 
+    local function extractMutatedItemId(a, b)
+        if type(b) == "string" then return b end
+        if type(b) == "table" and type(b.id) == "string" then return b.id end
+        if type(a) == "string" then return a end
+        if type(a) == "table" and type(a.id) == "string" then return a.id end
+        return nil
+    end
+
+    local function shouldReconcileForItem(itemId)
+        if type(itemId) ~= "string" or itemId == "" then
+            return true
+        end
+        if AMMO_TO_FAMILY[itemId] then
+            return not (HC.activeAmmoIds and HC.activeAmmoIds[itemId])
+        end
+        if string.find(itemId, "^shell_") or string.find(itemId, "_shell$") then
+            return not (HC.activeShellIds and HC.activeShellIds[itemId])
+        end
+        local m = _G.main
+        if type(m) == "table" and type(m.itemlist) == "table" and type(m.itemlist.get) == "function" then
+            local ok, obj = pcall(m.itemlist.get, m.itemlist, itemId)
+            if ok and type(obj) == "table" and obj.ammo ~= nil then
+                return true
+            end
+        end
+        return false
+    end
+
     local function wrapInvTable(inv)
         if type(inv) ~= "table" then return end
         for _, fn in ipairs({ "add", "putItemTo", "addItemInfo" }) do
             if type(inv[fn]) == "function" and not inv["__rc_hc_inv_" .. fn] then
                 inv["__rc_hc_inv_" .. fn] = true
                 local orig = inv[fn]
-                inv[fn] = function(...)
-                    local a, b, c = orig(...)
-                    reconcileHardcoreVisibility(nil)
-                    return a, b, c
+                inv[fn] = function(a, b, ...)
+                    local r1, r2, r3 = orig(a, b, ...)
+                    local itemId = extractMutatedItemId(a, b)
+                    if shouldReconcileForItem(itemId) then
+                        reconcileHardcoreVisibility(nil)
+                    end
+                    return r1, r2, r3
                 end
             end
         end
@@ -2301,10 +2370,13 @@ do
             if type(im[fn]) == "function" and not im["__rc_hc_im_" .. fn] then
                 im["__rc_hc_im_" .. fn] = true
                 local orig = im[fn]
-                im[fn] = function(...)
-                    local a, b, c = orig(...)
-                    reconcileHardcoreVisibility(nil)
-                    return a, b, c
+                im[fn] = function(selfObj, ...)
+                    local r1, r2, r3 = orig(selfObj, ...)
+                    local itemId = type(selfObj) == "table" and selfObj.id or nil
+                    if shouldReconcileForItem(itemId) then
+                        reconcileHardcoreVisibility(nil)
+                    end
+                    return r1, r2, r3
                 end
             end
         end

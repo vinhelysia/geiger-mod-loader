@@ -11,10 +11,15 @@ local sbyte, schar, sfind, sformat, sgmatch, sgsub, slower, ssub, supper =
     string.byte, string.char, string.find, string.format, string.gmatch, string.gsub, string.lower, string.sub, string.upper
 local tconcat, tremove, tsort = table.concat, table.remove, table.sort
 
-M.VERSION = "2.1.0"
+M.VERSION = "2.2.4"
 M.PROTOCOL_VERSION = 2
 M.DEFAULT_TCP_PORT = 47895
 M.DEFAULT_UDP_PORT = 47896
+M.DEFAULT_RELAY_URL = "https://geiger-online-relay.geigervinhelysia.workers.dev"
+
+local LEGACY_DEV_RELAYS = {
+    ["https://seventh-album-using-tears.trycloudflare.com"] = true,
+}
 M.MAX_FRAME_BYTES = 8 * 1024 * 1024
 M.MAX_PEERS = 16
 M.MAX_CHAT_HISTORY = 120
@@ -82,6 +87,13 @@ function M.isVietnamese()
     if type(mainTbl) == "table" and type(mainTbl.setting) == "table" and type(mainTbl.setting.get) == "function" then
         local okL, lang = pcall(mainTbl.setting.get, mainTbl.setting, "language")
         if okL and lang == "vi" then
+            return true
+        end
+    end
+    local viMod = _G.DayRVietnamese
+    if type(viMod) == "table" and type(viMod.isActive) == "function" then
+        local okV, active = pcall(viMod.isActive)
+        if okV and active == true then
             return true
         end
     end
@@ -305,28 +317,369 @@ function M.parseEndpoint(inputStr, defaultPort)
     return M.decodeRoomCode(s)
 end
 
-function M.detectLocalLanIp()
-    if not socketLib or type(socketLib.udp) ~= "function" then
-        return "127.0.0.1"
+function M.normalizeRelayUrl(rawUrl)
+    local s = sgsub(tostring(rawUrl or ""), "^%s+", "")
+    s = sgsub(s, "%s+$", "")
+    s = sgsub(s, "/+$", "")
+    if s == "" then
+        return M.DEFAULT_RELAY_URL
     end
-    local probeTargets = { "192.168.1.1", "10.0.0.1", "172.16.0.1" }
-    for i = 1, #probeTargets do
-        local okU, u = pcall(socketLib.udp)
-        if okU and u then
-            pcall(function() u:settimeout(0) end)
-            local okPeer = pcall(function() u:setpeername(probeTargets[i], 80) end)
-            if okPeer then
-                local okName, ip = pcall(function() return u:getsockname() end)
-                pcall(function() u:close() end)
-                if okName and type(ip) == "string" and ip ~= "" and ip ~= "0.0.0.0" and ip ~= "127.0.0.1" then
-                    return ip
+    if not s:match("^https?://") then
+        s = "https://" .. s
+    end
+    return s
+end
+
+function M.isOnlineRelayCode(inputStr)
+    if type(inputStr) ~= "string" then return false, nil end
+    local trimmed = sgsub(sgsub(inputStr, "^%s+", ""), "%s+$", "")
+    if trimmed:find("%.") or trimmed:find(":") or trimmed:find("/") or trimmed:find("#") then
+        return false, nil
+    end
+    local clean = supper(sgsub(trimmed, "[%s%-_]", ""))
+    if #clean ~= 7 then
+        return false, nil
+    end
+    for i = 1, 7 do
+        if RC_MAP[sbyte(clean, i)] == nil then
+            return false, nil
+        end
+    end
+    return true, ssub(clean, 1, 3) .. "-" .. ssub(clean, 4, 7)
+end
+
+-- Parses 1-paste Smart Invites ("https://my-relay.workers.dev#K7M-4P9Q",
+-- "https://xxxx.trycloudflare.com/K7M-4P9Q", server-only URLs, 7-char Online codes,
+-- or 9-char LAN/P2P codes & IP:Port endpoints).
+function M.parseSmartInvite(rawInput)
+    local trimmed = sgsub(sgsub(tostring(rawInput or ""), "^%s+", ""), "%s+$", "")
+    if trimmed == "" then
+        return { kind = "empty" }
+    end
+
+    local okPlain7, code7 = M.isOnlineRelayCode(trimmed)
+    if okPlain7 then
+        return { kind = "relay_code", roomCode = code7 }
+    end
+
+    -- Check for URL + trailing 7-char Room Code separated by #, ?, /, |, or space
+    local hasHttp = (trimmed:match("^https?://") ~= nil)
+    local looksLikeDomain = hasHttp or (trimmed:match("^[%w%-]+%.[%a][%w%.%-]*") ~= nil and not trimmed:match("^%d+%.%d+%.%d+%.%d+"))
+    if looksLikeDomain then
+        -- 1) Explicit #CODE or ?code=CODE or ?room=CODE or whitespace/pipe CODE
+        local urlBase, tailCode = trimmed:match("^(.-)[#%s|]+([%w%-_]+)$")
+        if not urlBase then
+            urlBase, tailCode = trimmed:match("^(.-)[%?&]code=([%w%-_]+)$")
+        end
+        if not urlBase then
+            urlBase, tailCode = trimmed:match("^(.-)[%?&]room=([%w%-_]+)$")
+        end
+        if not urlBase then
+            -- Trailing /XXX-XXXX path segment
+            local uPath, pCode = trimmed:match("^(https?://[^/]+.-)/+([%w%-_]+)$")
+            if not uPath and not hasHttp then
+                uPath, pCode = trimmed:match("^([^/]+)/+([%w%-_]+)$")
+            end
+            if uPath and pCode then
+                local okP, fmtP = M.isOnlineRelayCode(pCode)
+                if okP then
+                    urlBase, tailCode = uPath, fmtP
                 end
-            else
-                pcall(function() u:close() end)
+            end
+        end
+        if urlBase and tailCode and urlBase ~= "" then
+            local okT, fmtT = M.isOnlineRelayCode(tailCode)
+            if okT then
+                return {
+                    kind = "relay_invite",
+                    relayUrl = M.normalizeRelayUrl(urlBase),
+                    roomCode = fmtT,
+                }
+            end
+        end
+
+        -- 2) Server-only URL (e.g. player pasted https://my-relay.workers.dev into code box)
+        if hasHttp or trimmed:find("%.workers%.dev") or trimmed:find("%.trycloudflare%.com") or trimmed:find("%.pages%.dev") or trimmed:find("%.onrender%.com") then
+            return {
+                kind = "relay_url_only",
+                relayUrl = M.normalizeRelayUrl(trimmed),
+            }
+        end
+    end
+
+    return { kind = "lan", target = trimmed }
+end
+
+function M.formatShareableInvite(roomCode, relayUrl, isRelaySession)
+    local codeStr = tostring(roomCode or "")
+    if isRelaySession and codeStr ~= "" and codeStr ~= "..." then
+        local norm = M.normalizeRelayUrl(relayUrl)
+        if norm ~= M.DEFAULT_RELAY_URL then
+            return norm .. "#" .. codeStr, true
+        end
+    end
+    return codeStr, false
+end
+
+function M.describeRelayError(errOrCode)
+    local raw = tostring(errOrCode or "network error")
+    local low = slower(raw)
+    if sfind(low, "429", 1, true) or sfind(low, "1027", 1, true) or sfind(low, "quota", 1, true) or sfind(low, "exceeded", 1, true) then
+        return M.tr(
+            "4G Server reached today's free limit. Use OPEN WI-FI / P2P (Tailscale) or set your own free Server in SETTINGS -> SERVER.",
+            "Máy chủ 4G chung đã hết lượt miễn phí hôm nay. Hãy bấm MỞ WI-FI / P2P (Tailscale) hoặc cài Máy chủ riêng miễn phí trong CÀI ĐẶT -> MÁY CHỦ."
+        )
+    end
+    if sfind(low, "530", 1, true) or sfind(low, "1033", 1, true) or sfind(low, "502", 1, true) or sfind(low, "504", 1, true) then
+        return M.tr(
+            "4G Server tunnel is offline (" .. raw .. "). Ask Host for a fresh invite or reset SETTINGS -> SERVER to Default.",
+            "Máy chủ 4G đang tắt hoặc đã đổi link mới (" .. raw .. "). Hãy xin lại Mã mời mới hoặc vào CÀI ĐẶT -> MÁY CHỦ xóa trắng về Mặc định."
+        )
+    end
+    return raw
+end
+
+function M.hashRoomPassword(rawPw)
+    local clean = sgsub(tostring(rawPw or ""), "^%s+", "")
+    clean = sgsub(clean, "%s+$", "")
+    if clean == "" then return "" end
+    return M.wireHash("geiger_room_pw_v1:" .. clean)
+end
+
+local function isUsableIpv4(ip)
+    if type(ip) ~= "string" then return false end
+    local a, b, c, d = ip:match("^(%d+)%.(%d+)%.(%d+)%.(%d+)$")
+    a, b, c, d = tonumber(a), tonumber(b), tonumber(c), tonumber(d)
+    if not (a and b and c and d and a <= 255 and b <= 255 and c <= 255 and d <= 255) then
+        return false
+    end
+    if a == 0 or a == 127 then return false end
+    if a == 169 and b == 254 then return false end
+    return true, a, b, c, d
+end
+
+local function probeRouteIp(destIp, destPort)
+    if not socketLib or type(socketLib.udp) ~= "function" then return nil end
+    local okU, u = pcall(socketLib.udp)
+    if not (okU and u) then return nil end
+    pcall(function() u:settimeout(0) end)
+    local okPeer = pcall(function() u:setpeername(destIp, destPort or 80) end)
+    local outIp = nil
+    if okPeer then
+        local okName, ip = pcall(function() return u:getsockname() end)
+        if okName and isUsableIpv4(ip) then
+            outIp = ip
+        end
+    end
+    pcall(function() u:close() end)
+    return outIp
+end
+
+local function classifyAdapterIp(ip, isDefaultRoute)
+    local ok, a, b, c = isUsableIpv4(ip)
+    if not ok then return nil end
+    if a == 100 and b >= 64 and b <= 127 then
+        -- 100.64.0.0/10 is shared by Tailscale and carrier-grade NAT. On the
+        -- default route it is the phone's 4G/5G carrier address, which no
+        -- friend can reach; Tailscale shows up via the 100.100.100.100 probe.
+        if isDefaultRoute then
+            return "cgnat", "Mobile Data (use ONLINE ROOM)", "Dữ liệu di động (dùng PHÒNG ONLINE)", false
+        end
+        return "tailscale", "Tailscale P2P", "Tailscale P2P", true
+    elseif a == 26 then
+        return "radmin", "Radmin VPN", "Radmin VPN", true
+    elseif a == 25 then
+        return "hamachi", "Hamachi VPN", "Hamachi VPN", true
+    elseif a == 192 and b == 168 and (c == 43 or c == 137) then
+        return "hotspot", "Phone Hotspot", "Điểm phát sóng", false
+    elseif not isDefaultRoute then
+        return "zerotier", "ZeroTier / Virtual P2P", "ZeroTier / P2P ảo", true
+    end
+    return "lan", "Wi-Fi / LAN", "Wi-Fi / Mạng LAN", false
+end
+
+function M.detectNetworkAdapters(tcpPort)
+    local port = tonumber(tcpPort) or M.DEFAULT_TCP_PORT
+    local out = {}
+    local seen = {}
+
+    local function addCandidate(ip, isDef)
+        if not isUsableIpv4(ip) or seen[ip] then return end
+        local kind, enLbl, viLbl, isP2P = classifyAdapterIp(ip, isDef)
+        if not kind then return end
+        seen[ip] = true
+        out[#out + 1] = {
+            kind = kind,
+            labelEn = enLbl,
+            labelVi = viLbl,
+            ip = ip,
+            roomCode = M.encodeRoomCode(ip, port) or "",
+            isP2P = (isP2P == true),
+        }
+    end
+
+    local defaultIp = probeRouteIp("8.8.8.8", 53)
+        or probeRouteIp("192.168.1.1", 80)
+        or probeRouteIp("10.0.0.1", 80)
+        or probeRouteIp("172.16.0.1", 80)
+    if defaultIp then
+        addCandidate(defaultIp, true)
+    end
+
+    local virtualProbes = {
+        "100.100.100.100",
+        "26.0.0.1",
+        "25.0.0.1",
+        "10.147.17.1",
+        "10.147.20.1",
+        "10.244.0.1",
+        "192.168.191.1",
+        "192.168.192.1",
+        "192.168.195.1",
+        "192.168.196.1",
+        "172.22.0.1",
+        "172.25.0.1",
+        "172.28.0.1",
+        "172.30.0.1",
+        "192.168.43.1",
+        "192.168.137.1",
+    }
+    for i = 1, #virtualProbes do
+        local cand = probeRouteIp(virtualProbes[i], 80)
+        if cand and cand ~= defaultIp then
+            addCandidate(cand, false)
+        end
+    end
+
+    if socketLib and type(socketLib.dns) == "table"
+        and type(socketLib.dns.gethostname) == "function"
+        and type(socketLib.dns.toip) == "function" then
+        local okH, hname = pcall(socketLib.dns.gethostname)
+        if okH and type(hname) == "string" and hname ~= "" then
+            local okIp, primaryIp, details = pcall(socketLib.dns.toip, hname)
+            if okIp then
+                if isUsableIpv4(primaryIp) then
+                    addCandidate(primaryIp, primaryIp == defaultIp)
+                end
+                if type(details) == "table" and type(details.ip) == "table" then
+                    for i = 1, #details.ip do
+                        local dip = details.ip[i]
+                        addCandidate(dip, dip == defaultIp)
+                    end
+                end
             end
         end
     end
-    return "127.0.0.1"
+
+    if #out == 0 then
+        out[1] = {
+            kind = "loopback",
+            labelEn = "Local Device",
+            labelVi = "Máy cục bộ",
+            ip = "127.0.0.1",
+            roomCode = M.encodeRoomCode("127.0.0.1", port) or "",
+            isP2P = false,
+        }
+    end
+    return out
+end
+
+function M.detectLocalLanIp()
+    local list = M.detectNetworkAdapters(M.DEFAULT_TCP_PORT)
+    return (list[1] and list[1].ip) or "127.0.0.1"
+end
+
+function M.httpJsonRequest(method, url, payloadTbl, callback)
+    if type(callback) ~= "function" then return false end
+    if not jsonLib then
+        callback(false, "json unavailable", nil)
+        return false
+    end
+    local bodyStr = nil
+    if method == "POST" then
+        local okE, enc = pcall(jsonLib.encode, payloadTbl or {})
+        if not okE or type(enc) ~= "string" then
+            callback(false, "json encode failed", nil)
+            return false
+        end
+        bodyStr = enc
+    end
+
+    if type(_G.network) == "table" and type(_G.network.request) == "function" then
+        local params = {
+            timeout = 10,
+            headers = {
+                ["Content-Type"] = "application/json; charset=utf-8",
+                ["Accept"] = "application/json",
+            },
+            body = bodyStr,
+        }
+        local okReq, reqId = pcall(_G.network.request, url, method, function(ev)
+            if type(ev) ~= "table" then
+                callback(false, "empty network event", nil)
+                return
+            end
+            if ev.isError then
+                callback(false, tostring(ev.errorMessage or "network error"), nil)
+                return
+            end
+            local status = tonumber(ev.status) or 200
+            local respText = tostring(ev.response or "")
+            local okD, dec = pcall(jsonLib.decode, respText)
+            if not okD or type(dec) ~= "table" then
+                callback(false, "HTTP " .. tostring(status) .. " invalid JSON", nil)
+                return
+            end
+            if status >= 400 or dec.ok == false then
+                callback(false, tostring(dec.err or ("HTTP " .. tostring(status))), dec)
+                return
+            end
+            callback(true, status, dec)
+        end, params)
+        if okReq and reqId ~= nil then
+            return true
+        end
+    end
+
+    local okHttp, httpLib = pcall(require, "socket.http")
+    local okLtn, ltn12 = pcall(require, "ltn12")
+    if okHttp and okLtn and type(httpLib) == "table" and url:match("^http://") then
+        local chunks = {}
+        httpLib.TIMEOUT = 4
+        local hdrs = { ["Accept"] = "application/json" }
+        local src = nil
+        if bodyStr then
+            hdrs["Content-Type"] = "application/json"
+            hdrs["Content-Length"] = tostring(#bodyStr)
+            src = ltn12.source.string(bodyStr)
+        end
+        local okC, _, code = pcall(httpLib.request, {
+            url = url,
+            method = method,
+            headers = hdrs,
+            source = src,
+            sink = ltn12.sink.table(chunks),
+        })
+        if not okC then
+            callback(false, tostring(code or "http request failed"), nil)
+            return false
+        end
+        local st = tonumber(code) or 0
+        local okD, dec = pcall(jsonLib.decode, tconcat(chunks))
+        if not okD or type(dec) ~= "table" then
+            callback(false, "HTTP " .. tostring(st) .. " invalid response", nil)
+            return false
+        end
+        if st >= 400 or dec.ok == false then
+            callback(false, tostring(dec.err or ("HTTP " .. tostring(st))), dec)
+            return false
+        end
+        callback(true, st, dec)
+        return true
+    end
+
+    callback(false, "HTTPS network client unavailable", nil)
+    return false
 end
 
 -- ============================================================================
@@ -629,7 +982,7 @@ function M.readLocalTelemetry(playerId, playerName)
     return out
 end
 
-function M.telemetryNeedsSend(prev, curr, now, lastSentAt)
+function M.telemetryNeedsSend(prev, curr, now, lastSentAt, idleIntervalSec)
     if not prev then return true end
     if prev.sig ~= curr.sig or prev.name ~= curr.name or prev.inBattle ~= curr.inBattle then
         return true
@@ -639,7 +992,7 @@ function M.telemetryNeedsSend(prev, curr, now, lastSentAt)
     if dx > 0.00003 or dy > 0.00003 then
         return (now - (lastSentAt or 0)) >= 0.22
     end
-    return (now - (lastSentAt or 0)) >= 5.0
+    return (now - (lastSentAt or 0)) >= (tonumber(idleIntervalSec) or 5.0)
 end
 
 -- World distance in Day R map tile units (0.015 = ~7.7 km party range)
@@ -1991,6 +2344,7 @@ function M.captureLocalSaveBundle(ModAPI, playerId, playerName, seq, skipFlush)
 end
 
 function M.saveBundleToHostVault(ModAPI, bundle, pinHash, allowOlderSeq)
+    M._vaultProfilesCache = nil
     if type(bundle) ~= "table" then return false, "invalid bundle" end
     local docsRoot = M.resolveDocsRoot(ModAPI)
     if not docsRoot then return false, "DocumentsDirectory unavailable" end
@@ -2132,6 +2486,20 @@ function M.listHostVaultProfiles(ModAPI)
         return (tonumber(a.updatedAt) or 0) > (tonumber(b.updatedAt) or 0)
     end)
     return out
+end
+
+-- Roster rebuilds run every 0.25s while anyone moves; rescanning the vault
+-- folder each time hitches the frame on Android. saveBundleToHostVault clears
+-- the cache, the TTL covers anything else touching the folder.
+function M.listHostVaultProfilesCached(ModAPI, ttlSec)
+    local now = nowClock()
+    local cache = M._vaultProfilesCache
+    if cache and (now - cache.at) < (tonumber(ttlSec) or 10.0) then
+        return cache.list
+    end
+    local list = M.listHostVaultProfiles(ModAPI)
+    M._vaultProfilesCache = { at = now, list = list }
+    return list
 end
 
 function M.backupClientSoloSaveOnce(ModAPI, forceBackup)
@@ -2368,8 +2736,58 @@ local function checkPeerConnectReady(peer)
     return true
 end
 
+local function createRelayPeer(relayPeerId, onUrgentEnqueue)
+    local now = nowClock()
+    return {
+        isRelay = true,
+        relayPeerId = tostring(relayPeerId or "relay"),
+        relayInbox = {},
+        relayOutbox = {},
+        onRelayEnqueue = onUrgentEnqueue,
+        sock = nil,
+        ip = "relay:" .. tostring(relayPeerId or "peer"),
+        port = 443,
+        connecting = false,
+        createdAt = now,
+        authed = false,
+        modMatch = false,
+        playerId = nil,
+        playerName = nil,
+        pinHash = nil,
+        lastSeen = now,
+        telemetry = nil,
+        closed = false,
+    }
+end
+
 local function enqueuePeerPacket(peer, pkt)
     if not peer or peer.closed then return false end
+    if peer.isRelay then
+        local pt = type(pkt) == "table" and pkt.t or nil
+        local box = peer.relayOutbox
+        -- roster/telem are full snapshots: keep only the newest one queued so a
+        -- 0.8s relay batch never carries stale copies or crowds out chat/saves.
+        local isSnapshot = (pt == "roster" or pt == "telem")
+        local replaced = false
+        if isSnapshot then
+            for k = #box, 1, -1 do
+                if type(box[k]) == "table" and box[k].t == pt then
+                    box[k] = pkt
+                    replaced = true
+                    break
+                end
+            end
+        end
+        if not replaced and #box < 96 then
+            box[#box + 1] = pkt
+        end
+        -- Snapshots ride the normal poll cadence; flagging them urgent made the
+        -- host poll the relay back-to-back whenever anyone moved.
+        if not isSnapshot and pt ~= "ping" and pt ~= "pong" and type(peer.onRelayEnqueue) == "function" then
+            peer.onRelayEnqueue()
+        end
+        return true
+    end
     local framed = M.packFrame(pkt)
     if not framed then return false end
     peer.txQueue[#peer.txQueue + 1] = framed
@@ -2377,7 +2795,11 @@ local function enqueuePeerPacket(peer, pkt)
 end
 
 local function flushPeerWrites(peer)
-    if not peer or peer.closed or not peer.sock then return false end
+    if not peer or peer.closed then return false end
+    if peer.isRelay then
+        return true
+    end
+    if not peer.sock then return false end
     if not checkPeerConnectReady(peer) then return true end
     local q = peer.txQueue
     while #q > 0 do
@@ -2410,9 +2832,21 @@ end
 
 -- Cursor-indexed frame reader: avoids O(N) string slicing on every incoming packet
 local function drainPeerFrames(peer, maxFrames)
-    if not peer or peer.closed or not peer.sock then return nil end
-    if not checkPeerConnectReady(peer) then return {} end
+    if not peer or peer.closed then return nil end
     maxFrames = maxFrames or 32
+    if peer.isRelay then
+        local out = {}
+        local q = peer.relayInbox
+        while #q > 0 and #out < maxFrames do
+            out[#out + 1] = tremove(q, 1)
+        end
+        if #out > 0 then
+            peer.lastSeen = nowClock()
+        end
+        return out
+    end
+    if not peer.sock then return nil end
+    if not checkPeerConnectReady(peer) then return {} end
     local chunks = nil
     for _ = 1, 8 do
         local chunk, err, partial = peer.sock:receive(32768)
@@ -2514,6 +2948,11 @@ function M.createController(ModAPI, savedCfg)
         initPin = autoId.pin
     end
 
+    local initRelayRaw = tostring(savedCfg.relayUrl or "")
+    if LEGACY_DEV_RELAYS[slower(sgsub(initRelayRaw, "/+$", ""))] then
+        initRelayRaw = ""
+    end
+
     local ctrl = {
         ModAPI = ModAPI,
         mode = "idle",
@@ -2521,14 +2960,28 @@ function M.createController(ModAPI, savedCfg)
         playerName = ssub(tostring(initName), 1, 24),
         pin = tostring(initPin),
         roomName = tostring(savedCfg.roomName or (ssub(tostring(initName), 1, 16) .. "'s Room")),
+        roomPassword = tostring(savedCfg.roomPassword or ""),
+        relayUrl = M.normalizeRelayUrl(initRelayRaw),
         tcpPort = clamp(floor(tonumber(savedCfg.tcpPort) or M.DEFAULT_TCP_PORT), 1024, 65534),
         connectInput = tostring(savedCfg.connectInput or ""),
         autoSyncSaves = (savedCfg.autoSyncSaves ~= false),
         autoLoadVaultOnConnect = (savedCfg.autoLoadVaultOnConnect ~= false),
         autoScanEnabled = false,
-        localIp = M.detectLocalLanIp(),
+        adapters = {},
+        selectedAdapterIdx = 1,
+        localIp = "127.0.0.1",
         roomCode = "",
-        statusText = M.tr("Ready to host or join friends on Wi-Fi / LAN.", "Sẵn sàng tạo phòng hoặc vào phòng bạn bè qua Wi-Fi / LAN."),
+        isRelaySession = false,
+        relayOpening = false,
+        relayInFlight = false,
+        relayUrgent = false,
+        relayHostToken = nil,
+        relayPeerId = nil,
+        relayPeerToken = nil,
+        relayCloseQueue = {},
+        lastRelaySyncAt = 0,
+        relayFailStreak = 0,
+        statusText = M.tr("Ready to host or join friends on Wi-Fi, 4G Online, or P2P.", "Sẵn sàng tạo phòng hoặc vào phòng qua Wi-Fi, 4G Online, hoặc P2P."),
         statusIsError = false,
         toastText = nil,
         toastExpireAt = 0,
@@ -2536,6 +2989,9 @@ function M.createController(ModAPI, savedCfg)
         modParityNote = M.tr("Mods Ready", "Mod đồng bộ"),
         lastParityDiff = nil,
         saveSeq = tonumber(savedCfg.saveSeq) or 1,
+        saveDirty = false,
+        lastAutoSavePushAt = 0,
+        lastRosterIdsSig = "",
         suppressAutoPush = false,
         hostServer = nil,
         hostUdp = nil,
@@ -2568,19 +3024,39 @@ function M.createController(ModAPI, savedCfg)
         onParcelsChanged = nil,
         onRosterChanged = nil,
     }
+    ctrl.adapters = M.detectNetworkAdapters(ctrl.tcpPort)
+    for i = 1, #ctrl.adapters do
+        if ctrl.adapters[i].isP2P then
+            ctrl.selectedAdapterIdx = i
+            break
+        end
+    end
+    ctrl.localIp = (ctrl.adapters[ctrl.selectedAdapterIdx] and ctrl.adapters[ctrl.selectedAdapterIdx].ip) or "127.0.0.1"
     ctrl.roomCode = M.encodeRoomCode(ctrl.localIp, ctrl.tcpPort) or ""
 
-    local function notifyUi()
+    local function notifyUi(kind)
         if type(ctrl.onChange) == "function" then
-            pcall(ctrl.onChange)
+            pcall(ctrl.onChange, kind or "state")
         end
+    end
+
+    local function computeRosterMembersSig(list)
+        local ids = {}
+        for i = 1, #(list or {}) do
+            local r = list[i]
+            ids[i] = tostring(r.id or "") .. ":" .. tostring(r.name or "") .. ":" .. tostring(r.level or 1)
+        end
+        return tconcat(ids, "|")
     end
 
     local function notifyRoster()
         if type(ctrl.onRosterChanged) == "function" then
             pcall(ctrl.onRosterChanged, ctrl.squadRoster)
         end
-        notifyUi()
+        local memSig = computeRosterMembersSig(ctrl.squadRoster)
+        local kind = (memSig ~= ctrl.lastRosterIdsSig) and "state" or "telemetry"
+        ctrl.lastRosterIdsSig = memSig
+        notifyUi(kind)
     end
 
     local function notifyChat(newEntry)
@@ -2630,6 +3106,17 @@ function M.createController(ModAPI, savedCfg)
 
     function ctrl.appendChatEntry(opts)
         opts = type(opts) == "table" and opts or {}
+        if opts.id ~= nil then
+            local wantId = tonumber(opts.id)
+            local wantSender = tostring(opts.senderId or "")
+            local startIdx = max(1, #ctrl.chatLog - 24)
+            for i = startIdx, #ctrl.chatLog do
+                local ex = ctrl.chatLog[i]
+                if ex and ex.id == wantId and tostring(ex.senderId or "") == wantSender then
+                    return ex
+                end
+            end
+        end
         ctrl.chatSeq = ctrl.chatSeq + 1
         local ch = tostring(opts.channel or "common")
         if ch ~= "common" and ch ~= "trade" and ch ~= "clan" and ch ~= "personal" and ch ~= "premium" then
@@ -2670,6 +3157,8 @@ function M.createController(ModAPI, savedCfg)
                 playerName = ctrl.playerName,
                 pin = ctrl.pin,
                 roomName = ctrl.roomName,
+                roomPassword = ctrl.roomPassword,
+                relayUrl = (ctrl.relayUrl ~= M.DEFAULT_RELAY_URL) and ctrl.relayUrl or "",
                 tcpPort = ctrl.tcpPort,
                 connectInput = ctrl.connectInput,
                 autoSyncSaves = ctrl.autoSyncSaves,
@@ -2677,6 +3166,73 @@ function M.createController(ModAPI, savedCfg)
                 saveSeq = ctrl.saveSeq,
             })
         end
+    end
+
+    function ctrl.refreshAdapters(preferP2P)
+        local prevKind = ctrl.adapters[ctrl.selectedAdapterIdx] and ctrl.adapters[ctrl.selectedAdapterIdx].kind or nil
+        ctrl.adapters = M.detectNetworkAdapters(ctrl.tcpPort)
+        local pick = 1
+        if preferP2P then
+            for i = 1, #ctrl.adapters do
+                if ctrl.adapters[i].isP2P then pick = i; break end
+            end
+        elseif prevKind then
+            for i = 1, #ctrl.adapters do
+                if ctrl.adapters[i].kind == prevKind then pick = i; break end
+            end
+        end
+        ctrl.selectedAdapterIdx = pick
+        local cur = ctrl.adapters[pick]
+        ctrl.localIp = (cur and cur.ip) or "127.0.0.1"
+        if not ctrl.isRelaySession then
+            ctrl.roomCode = M.encodeRoomCode(ctrl.localIp, ctrl.tcpPort) or ""
+        end
+        notifyUi()
+        return cur
+    end
+
+    function ctrl.cycleAdapterCode()
+        ctrl.adapters = M.detectNetworkAdapters(ctrl.tcpPort)
+        if #ctrl.adapters <= 1 then
+            return ctrl.adapters[1]
+        end
+        ctrl.selectedAdapterIdx = (ctrl.selectedAdapterIdx % #ctrl.adapters) + 1
+        local cur = ctrl.adapters[ctrl.selectedAdapterIdx]
+        ctrl.localIp = cur.ip
+        if not ctrl.isRelaySession then
+            ctrl.roomCode = cur.roomCode
+        end
+        notifyUi()
+        return cur
+    end
+
+    function ctrl.getActiveAdapter()
+        if #ctrl.adapters == 0 then
+            ctrl.adapters = M.detectNetworkAdapters(ctrl.tcpPort)
+        end
+        return ctrl.adapters[ctrl.selectedAdapterIdx] or ctrl.adapters[1]
+    end
+
+    function ctrl.kickPeer(targetPlayerId)
+        if ctrl.mode ~= "host" then return false end
+        local want = M.sanitizeId(targetPlayerId, "")
+        if want == "" or want == ctrl.playerId then return false end
+        for i = 1, #ctrl.hostPeers do
+            local p = ctrl.hostPeers[i]
+            if p.playerId == want and not p.closed then
+                local kickedName = tostring(p.playerName or want)
+                enqueuePeerPacket(p, {
+                    t = "reject",
+                    code = "kicked",
+                    reason = M.tr("Removed from the room by Host.", "Chủ phòng đã mời bạn rời khỏi phòng."),
+                })
+                p.closeAfterFlush = true
+                flushPeerWrites(p)
+                ctrl.setStatus(M.tr("Removed ", "Đã mời rời phòng: ") .. kickedName, false)
+                return true
+            end
+        end
+        return false
     end
 
     local function buildParcelsFor(targetId)
@@ -2750,14 +3306,17 @@ function M.createController(ModAPI, savedCfg)
 
         local now = nowClock()
         local newSig = computeRosterSig(list)
-        if forceSend or newSig ~= ctrl.lastHostRosterSig or (now - ctrl.lastHostRosterAt) >= 3.0 then
+        local heartbeatInterval = ctrl.isRelaySession and 12.0 or 3.0
+        if forceSend or newSig ~= ctrl.lastHostRosterSig or (now - ctrl.lastHostRosterAt) >= heartbeatInterval then
             ctrl.lastHostRosterSig = newSig
             ctrl.lastHostRosterAt = now
-            broadcastFromHost({
-                t = "roster",
-                roster = list,
-                vaultProfiles = M.listHostVaultProfiles(ModAPI),
-            }, nil)
+            if #ctrl.hostPeers > 0 then
+                broadcastFromHost({
+                    t = "roster",
+                    roster = list,
+                    vaultProfiles = M.listHostVaultProfilesCached(ModAPI, 10.0),
+                }, nil)
+            end
             notifyRoster()
         end
     end
@@ -2843,6 +3402,21 @@ function M.createController(ModAPI, savedCfg)
                 peer.closeAfterFlush = true
                 return
             end
+            if ctrl.roomPassword ~= "" then
+                local wantPw = M.hashRoomPassword(ctrl.roomPassword)
+                if tostring(pkt.roomPassHash or "") ~= wantPw then
+                    enqueuePeerPacket(peer, {
+                        t = "reject",
+                        code = "wrong_password",
+                        reason = M.tr(
+                            "Wrong Room Password (tap SETTINGS to enter the Host's Room Password)",
+                            "Sai Mật khẩu phòng (hãy bấm CÀI ĐẶT để nhập Mật khẩu phòng của Chủ phòng)"
+                        ),
+                    })
+                    peer.closeAfterFlush = true
+                    return
+                end
+            end
             local hostMan = M.buildModManifest(ModAPI)
             local clientMan = type(pkt.manifest) == "table"
                 and pkt.manifest
@@ -2877,7 +3451,10 @@ function M.createController(ModAPI, savedCfg)
                 local other = ctrl.hostPeers[i]
                 if other ~= peer and other.playerId == pid then
                     other.closed = true
-                    pcall(function() other.sock:close() end)
+                    if other.isRelay and other.relayPeerId then
+                        ctrl.relayCloseQueue[#ctrl.relayCloseQueue + 1] = other.relayPeerId
+                    end
+                    if other.sock then pcall(function() other.sock:close() end) end
                 end
             end
 
@@ -3135,13 +3712,14 @@ function M.createController(ModAPI, savedCfg)
                 if okApply then
                     ctrl.saveSeq = max(ctrl.saveSeq, (tonumber(pkt.savedBundle.seq) or 1) + 1)
                     ctrl.persistConfig()
-                    ctrl.setStatus("Joined " .. tostring(pkt.roomName) .. ". Your saved survivor was loaded automatically.", false)
-                    ctrl.pushToast("Joined " .. tostring(pkt.roomName) .. " (progress synced)", 3.5)
+                    ctrl.setStatus(M.tr("Joined ", "Đã vào phòng ") .. tostring(pkt.roomName) .. M.tr(". Your saved survivor was loaded automatically.", ". Nhân vật đã lưu của bạn được tải tự động."), false)
+                    ctrl.pushToast(M.tr("Joined ", "Đã vào ") .. tostring(pkt.roomName) .. M.tr(" (progress synced)", " (đã đồng bộ lưu)"), 3.5)
                     return
                 end
             elseif not pkt.hasSavedProfile and ctrl.autoSyncSaves and M.isInOfflineGame() then
-                -- First join on this Host: keep Client's own separate world loot and back it up to Host Vault
-                ctrl.pushSaveToHost(true)
+                -- Defer initial backup by a few seconds so joining feels instant with zero frame hitch
+                ctrl.saveDirty = true
+                ctrl.lastAutoSavePushAt = nowClock() - (ctrl.isRelaySession and 85.0 or 40.0)
             end
             ctrl.setStatus(M.tr("Connected to ", "Đã kết nối phòng ") .. tostring(pkt.roomName) .. M.tr(". Progress saves automatically.", ". Tiến trình tự động lưu."), false)
             ctrl.pushToast(M.tr("Connected to ", "Đã vào phòng ") .. tostring(pkt.roomName), 3.2)
@@ -3172,9 +3750,9 @@ function M.createController(ModAPI, savedCfg)
                         ctrl.clientHostInfo.vaultProfiles = pkt.vaultProfiles
                     end
                 end
-                ctrl.setStatus("Progress auto-saved on Host.", false)
+                ctrl.setStatus(M.tr("Progress auto-saved on Host.", "Đã tự động lưu tiến trình lên Chủ phòng."), false)
             else
-                ctrl.setStatus("Host save error: " .. tostring(pkt.err), true)
+                ctrl.setStatus(M.tr("Host save error: ", "Lỗi lưu trên Chủ phòng: ") .. tostring(pkt.err), true)
             end
         elseif t == "save_pull_res" then
             if pkt.ok and type(pkt.bundle) == "table" then
@@ -3182,7 +3760,7 @@ function M.createController(ModAPI, savedCfg)
                 if okApply then
                     ctrl.saveSeq = max(ctrl.saveSeq, (tonumber(pkt.bundle.seq) or 1) + 1)
                     ctrl.persistConfig()
-                    ctrl.setStatus("Loaded your saved survivor from Host.", false)
+                    ctrl.setStatus(M.tr("Loaded your saved survivor from Host.", "Đã tải nhân vật đã lưu từ Chủ phòng."), false)
                 else
                     ctrl.setStatus("Could not apply Host save: " .. tostring(errApply), true)
                 end
@@ -3244,6 +3822,18 @@ function M.createController(ModAPI, savedCfg)
     end
 
     function ctrl.stopAll(customMsg, isErr)
+        if ctrl.isRelaySession and ctrl.roomCode ~= "" then
+            local closePayload = { roomCode = ctrl.roomCode }
+            if ctrl.relayHostToken then
+                closePayload.hostToken = ctrl.relayHostToken
+            elseif ctrl.relayPeerId and ctrl.relayPeerToken then
+                closePayload.peerId = ctrl.relayPeerId
+                closePayload.peerToken = ctrl.relayPeerToken
+            end
+            if closePayload.hostToken or closePayload.peerToken then
+                pcall(M.httpJsonRequest, "POST", M.normalizeRelayUrl(ctrl.relayUrl) .. "/v1/close", closePayload, function() end)
+            end
+        end
         for i = #ctrl.loopbackPeers, 1, -1 do
             local lp = ctrl.loopbackPeers[i]
             if lp.peer and lp.peer.sock then pcall(function() lp.peer.sock:close() end) end
@@ -3268,13 +3858,27 @@ function M.createController(ModAPI, savedCfg)
         ctrl.clientPeer = nil
         ctrl.clientConnecting = false
         ctrl.clientHostInfo = nil
+        ctrl.isRelaySession = false
+        ctrl.relayOpening = false
+        ctrl.relayInFlight = false
+        ctrl.relayUrgent = false
+        ctrl.relayHostToken = nil
+        ctrl.relayPeerId = nil
+        ctrl.relayPeerToken = nil
+        ctrl.relayCloseQueue = {}
+        ctrl.relayFailStreak = 0
         ctrl.mode = "idle"
         ctrl.squadRoster = {}
+        ctrl.lastRosterIdsSig = ""
+        ctrl.saveDirty = false
         ctrl.lastSentTelem = nil
         ctrl.lastHostRosterSig = ""
         ctrl.pendingBattleCallbacks = {}
+        local ad = ctrl.getActiveAdapter()
+        ctrl.localIp = (ad and ad.ip) or "127.0.0.1"
+        ctrl.roomCode = M.encodeRoomCode(ctrl.localIp, ctrl.tcpPort) or ""
         notifyRoster()
-        ctrl.setStatus(customMsg or "Disconnected from LAN room.", isErr == true)
+        ctrl.setStatus(customMsg or M.tr("Disconnected from room.", "Đã ngắt kết nối phòng."), isErr == true)
     end
 
     function ctrl.startHost(portOverride)
@@ -3307,7 +3911,9 @@ function M.createController(ModAPI, savedCfg)
         ctrl.tcpPort = port
         ctrl.hostServer = srv
         ctrl.mode = "host"
-        ctrl.localIp = M.detectLocalLanIp()
+        ctrl.isRelaySession = false
+        local activeAd = ctrl.refreshAdapters(true)
+        ctrl.localIp = (activeAd and activeAd.ip) or M.detectLocalLanIp()
         ctrl.roomCode = M.encodeRoomCode(ctrl.localIp, ctrl.tcpPort) or ""
         ctrl.hostParcels = M.loadHostParcels(ModAPI)
         ctrl.parcelSeq = #ctrl.hostParcels + 1
@@ -3335,26 +3941,175 @@ function M.createController(ModAPI, savedCfg)
         ctrl.persistConfig()
         rebuildHostRosterAndBroadcast(true)
         notifyParcels(false)
+        local adLabel = (activeAd and (M.isVietnamese() and activeAd.labelVi or activeAd.labelEn)) or "Wi-Fi / LAN"
         ctrl.appendChatEntry({
             channel = "common",
             sender = "SYSTEM",
             text = M.isVietnamese()
-                and sformat("Phòng '%s' đã mở! Mã phòng chia sẻ: %s", ctrl.roomName, ctrl.roomCode)
-                or sformat("Room '%s' is live! Share Room Code: %s", ctrl.roomName, ctrl.roomCode),
+                and sformat("Phòng '%s' đã mở (%s)! Mã phòng: %s", ctrl.roomName, adLabel, ctrl.roomCode)
+                or sformat("Room '%s' is live (%s)! Share Room Code: %s", ctrl.roomName, adLabel, ctrl.roomCode),
             system = true,
         })
         ctrl.setStatus(M.isVietnamese()
-            and sformat("Đang mở phòng. Mã phòng: %s (cùng Wi-Fi sẽ tự thấy phòng)", ctrl.roomCode)
-            or sformat("Hosting room. Share Code: %s (same Wi-Fi sees it automatically)", ctrl.roomCode), false)
+            and sformat("Đang mở phòng (%s). Mã phòng: %s", adLabel, ctrl.roomCode)
+            or sformat("Hosting room (%s). Share Code: %s", adLabel, ctrl.roomCode), false)
         return true, nil
     end
 
+    function ctrl.startOnlineHost(relayUrlOverride)
+        if relayUrlOverride and relayUrlOverride ~= "" then
+            ctrl.relayUrl = M.normalizeRelayUrl(relayUrlOverride)
+        else
+            ctrl.relayUrl = M.normalizeRelayUrl(ctrl.relayUrl)
+        end
+        ctrl.stopAll(M.tr("Opening Online Room (4G / Internet)...", "Đang mở Phòng Online Xuyên Mạng (4G / Internet)..."), false)
+        ctrl.mode = "host"
+        ctrl.isRelaySession = true
+        ctrl.relayOpening = true
+        ctrl.roomCode = "..."
+        ctrl.hostParcels = M.loadHostParcels(ModAPI)
+        ctrl.parcelSeq = #ctrl.hostParcels + 1
+
+        local hostBundle = M.captureLocalSaveBundle(ModAPI, ctrl.playerId, ctrl.playerName, ctrl.saveSeq, false)
+        if hostBundle then
+            M.saveBundleToHostVault(ModAPI, hostBundle, M.hashPin(ctrl.playerId, ctrl.pin), true)
+        end
+        ctrl.persistConfig()
+        rebuildHostRosterAndBroadcast(true)
+        notifyParcels(false)
+
+        local man = M.buildModManifest(ModAPI)
+        local openReq = {
+            roomName = ctrl.roomName,
+            hostName = ctrl.playerName,
+            modHash = ssub(man.hash, 1, 12),
+            modCount = man.gameplayModCount or #man.entries,
+            worldId = man.worldId,
+            gameVersion = man.gameVersion,
+            hasPassword = (ctrl.roomPassword ~= ""),
+            isPublic = true,
+        }
+        local sessionRef = {}
+        ctrl._relaySessionRef = sessionRef
+        M.httpJsonRequest("POST", ctrl.relayUrl .. "/v1/host_open", openReq, function(ok, errOrCode, res)
+            if ctrl._relaySessionRef ~= sessionRef or ctrl.mode ~= "host" or not ctrl.isRelaySession then
+                return
+            end
+            ctrl.relayOpening = false
+            if not ok or type(res) ~= "table" or type(res.roomCode) ~= "string" or type(res.hostToken) ~= "string" then
+                ctrl.stopAll(M.describeRelayError(errOrCode), true)
+                return
+            end
+            ctrl.roomCode = res.roomCode
+            ctrl.relayHostToken = res.hostToken
+            ctrl.relayHotUntil = nowClock() + 3.0
+            ctrl.lastRelaySyncAt = 0
+            ctrl.appendChatEntry({
+                channel = "common",
+                sender = "SYSTEM",
+                text = M.isVietnamese()
+                    and sformat("Phòng Online 4G/Internet '%s' đã mở! Mã Online 7 ký tự: %s", ctrl.roomName, ctrl.roomCode)
+                    or sformat("Online 4G/Internet Room '%s' is live! 7-char Online Code: %s", ctrl.roomName, ctrl.roomCode),
+                system = true,
+            })
+            ctrl.setStatus(M.isVietnamese()
+                and sformat("Phòng Online 4G/Wi-Fi đang mở! Gửi Mã Online: %s", ctrl.roomCode)
+                or sformat("Online 4G/Wi-Fi Room live! Share Online Code: %s", ctrl.roomCode), false)
+            notifyUi()
+        end)
+        return true, nil
+    end
+
+    function ctrl.connectOnlineRelay(rawCode, relayUrlOverride)
+        local isR, formattedCode = M.isOnlineRelayCode(rawCode)
+        if not isR then
+            ctrl.setStatus(M.tr("Invalid 7-character Online Room Code.", "Mã Phòng Online 7 ký tự không hợp lệ."), true)
+            return false, "invalid online code"
+        end
+        if relayUrlOverride and relayUrlOverride ~= "" then
+            ctrl.relayUrl = M.normalizeRelayUrl(relayUrlOverride)
+        else
+            ctrl.relayUrl = M.normalizeRelayUrl(ctrl.relayUrl)
+        end
+        ctrl.connectInput = formattedCode
+        ctrl.stopAll(M.tr("Joining Online Room ", "Đang vào Phòng Online ") .. formattedCode .. "...", false)
+
+        ctrl.mode = "client"
+        ctrl.isRelaySession = true
+        ctrl.clientConnecting = true
+        ctrl.clientConnectDeadline = nowClock() + 12.0
+        ctrl.roomCode = formattedCode
+        ctrl.persistConfig()
+
+        local man = M.buildModManifest(ModAPI)
+        local telem = M.readLocalTelemetry(ctrl.playerId, ctrl.playerName)
+        ctrl.lastSentTelem = telem
+        ctrl.lastSentTelemAt = nowClock()
+        local helloPkt = {
+            t = "hello",
+            proto = M.PROTOCOL_VERSION,
+            playerId = ctrl.playerId,
+            playerName = ctrl.playerName,
+            pinHash = M.hashPin(ctrl.playerId, ctrl.pin),
+            roomPassHash = M.hashRoomPassword(ctrl.roomPassword),
+            mods = man.entries,
+            manifest = man,
+            telemetry = telem,
+        }
+
+        local sessionRef = {}
+        ctrl._relaySessionRef = sessionRef
+        M.httpJsonRequest("POST", ctrl.relayUrl .. "/v1/peer_join", {
+            roomCode = formattedCode,
+            outbox = { helloPkt },
+        }, function(ok, errOrCode, res)
+            if ctrl._relaySessionRef ~= sessionRef or ctrl.mode ~= "client" or not ctrl.isRelaySession then
+                return
+            end
+            if not ok or type(res) ~= "table" or type(res.peerId) ~= "string" or type(res.peerToken) ~= "string" then
+                ctrl.stopAll(M.tr("Could not join Online Room: ", "Không thể vào Phòng Online: ") .. M.describeRelayError(errOrCode), true)
+                return
+            end
+            ctrl.relayPeerId = res.peerId
+            ctrl.relayPeerToken = res.peerToken
+            ctrl.clientConnecting = false
+            ctrl.clientPeer = createRelayPeer(res.peerId, function()
+                ctrl.relayUrgent = true
+            end)
+            ctrl.relayUrgent = true
+            ctrl.relayHotUntil = nowClock() + 3.5
+            ctrl.lastRelaySyncAt = 0
+            notifyUi()
+        end)
+        return true, nil
+    end
+
+    function ctrl.buildShareableInvite()
+        return M.formatShareableInvite(ctrl.roomCode, ctrl.relayUrl, ctrl.isRelaySession)
+    end
+
     function ctrl.connectToHost(endpointStr)
+        local rawTarget = tostring(endpointStr or ctrl.connectInput or "")
+        local smart = M.parseSmartInvite(rawTarget)
+        if smart.kind == "relay_invite" then
+            return ctrl.connectOnlineRelay(smart.roomCode, smart.relayUrl)
+        elseif smart.kind == "relay_url_only" then
+            ctrl.relayUrl = smart.relayUrl
+            ctrl.connectInput = ""
+            ctrl.persistConfig()
+            ctrl.setStatus(M.tr(
+                "Saved custom 4G Server (" .. smart.relayUrl .. ")! Now enter the 7-letter Code or tap OPEN 4G ROOM.",
+                "Đã lưu Máy chủ 4G riêng (" .. smart.relayUrl .. ")! Giờ hãy nhập Mã 7 ký tự hoặc bấm MỞ PHÒNG ONLINE."
+            ), false)
+            return true, nil
+        elseif smart.kind == "relay_code" then
+            return ctrl.connectOnlineRelay(smart.roomCode)
+        end
         if not socketLib then
             ctrl.setStatus("Network socket library unavailable.", true)
             return false, "no socket"
         end
-        local ip, port, parseErr = M.parseEndpoint(endpointStr or ctrl.connectInput, ctrl.tcpPort)
+        local ip, port, parseErr = M.parseEndpoint(rawTarget, ctrl.tcpPort)
         if not ip then
             ctrl.setStatus(tostring(parseErr), true)
             return false, parseErr
@@ -3376,6 +4131,7 @@ function M.createController(ModAPI, savedCfg)
         end
 
         ctrl.mode = "client"
+        ctrl.isRelaySession = false
         ctrl.clientPeer = createStreamPeer(sock, ip, port, not okConn)
         ctrl.clientConnecting = (not okConn)
         ctrl.clientConnectDeadline = nowClock() + 4.5
@@ -3391,6 +4147,7 @@ function M.createController(ModAPI, savedCfg)
             playerId = ctrl.playerId,
             playerName = ctrl.playerName,
             pinHash = M.hashPin(ctrl.playerId, ctrl.pin),
+            roomPassHash = M.hashRoomPassword(ctrl.roomPassword),
             mods = man.entries,
             manifest = man,
             telemetry = telem,
@@ -3432,11 +4189,23 @@ function M.createController(ModAPI, savedCfg)
         return true
     end
 
-    function ctrl.pushSaveToHost(skipGameFlush)
+    function ctrl.onLocalGameSaved()
+        if ctrl.mode == "idle" or not ctrl.autoSyncSaves or ctrl.suppressAutoPush then
+            return false
+        end
+        ctrl.saveDirty = true
+        return true
+    end
+
+    function ctrl.pushSaveToHost(skipGameFlush, isQuietBackground)
         if ctrl.suppressAutoPush then return false, "suppressed" end
+        ctrl.saveDirty = false
+        ctrl.lastAutoSavePushAt = nowClock()
         local bundle, errB = M.captureLocalSaveBundle(ModAPI, ctrl.playerId, ctrl.playerName, ctrl.saveSeq, skipGameFlush == true)
         if not bundle then
-            ctrl.setStatus("Could not save yet: " .. tostring(errB), true)
+            if not isQuietBackground then
+                ctrl.setStatus("Could not save yet: " .. tostring(errB), true)
+            end
             return false, errB
         end
         if ctrl.mode == "host" then
@@ -3445,7 +4214,9 @@ function M.createController(ModAPI, savedCfg)
                 ctrl.saveSeq = metaOrErr.seq + 1
                 ctrl.persistConfig()
                 rebuildHostRosterAndBroadcast(true)
-                ctrl.setStatus("Progress saved on Host.", false)
+                if not isQuietBackground then
+                    ctrl.setStatus(M.tr("Progress saved on Host.", "Đã lưu tiến trình trên Chủ phòng."), false)
+                end
                 return true, metaOrErr
             end
             ctrl.setStatus("Save error: " .. tostring(metaOrErr), true)
@@ -3453,10 +4224,14 @@ function M.createController(ModAPI, savedCfg)
         elseif ctrl.mode == "client" and ctrl.clientPeer and not ctrl.clientPeer.closed then
             enqueuePeerPacket(ctrl.clientPeer, { t = "save_push", bundle = bundle })
             flushPeerWrites(ctrl.clientPeer)
-            ctrl.setStatus("Saving progress to Host...", false)
+            if not isQuietBackground then
+                ctrl.setStatus(M.tr("Saving progress to Host...", "Đang đồng bộ lưu về Chủ phòng..."), false)
+            end
             return true, nil
         end
-        ctrl.setStatus("Host or join a room first.", true)
+        if not isQuietBackground then
+            ctrl.setStatus(M.tr("Host or join a room first.", "Hãy mở phòng hoặc vào phòng trước."), true)
+        end
         return false, "not connected"
     end
 
@@ -3779,6 +4554,7 @@ function M.createController(ModAPI, savedCfg)
             playerId = pid,
             playerName = pname,
             pinHash = M.hashPin(pid, pin),
+            roomPassHash = M.hashRoomPassword(opts.roomPassword or ctrl.roomPassword),
             mods = opts.overrideMods or (peerManifest and peerManifest.entries) or man.entries,
             manifest = peerManifest,
             telemetry = bot.telemetry,
@@ -3868,11 +4644,258 @@ function M.createController(ModAPI, savedCfg)
         if changed then notifyUi() end
     end
 
+    local function processHostPeersTick(now)
+        local removedAny = false
+        for i = #ctrl.hostPeers, 1, -1 do
+            local p = ctrl.hostPeers[i]
+            local frames = drainPeerFrames(p, 32)
+            if frames then
+                for f = 1, #frames do
+                    handleHostPeerFrame(p, frames[f])
+                end
+            end
+            flushPeerWrites(p)
+            local authTimeout = p.isRelay and 18.0 or 6.0
+            if not p.authed and (now - p.lastSeen) > authTimeout then
+                p.closed = true
+                if p.isRelay and p.relayPeerId then
+                    ctrl.relayCloseQueue[#ctrl.relayCloseQueue + 1] = p.relayPeerId
+                end
+            end
+            if p.closed then
+                if p.sock then pcall(function() p.sock:close() end) end
+                if p.authed then
+                    local leftName = tostring(p.playerName or p.playerId)
+                    ctrl.pushToast(leftName .. M.tr(" left the room", " đã rời phòng"), 3.0)
+                    ctrl.appendChatEntry({
+                        channel = "common",
+                        sender = "SYSTEM",
+                        text = leftName .. M.tr(" left the room.", " đã rời phòng."),
+                        system = true,
+                    })
+                end
+                tremove(ctrl.hostPeers, i)
+                removedAny = true
+            end
+        end
+
+        if removedAny or (now - ctrl.lastSentTelemAt >= 0.25) then
+            ctrl.lastSentTelemAt = now
+            rebuildHostRosterAndBroadcast(removedAny)
+        end
+    end
+
+    local function tickRelayHost(now)
+        if ctrl.relayOpening or ctrl.relayInFlight or not ctrl.relayHostToken then
+            return
+        end
+        local interval
+        if ctrl.relayUrgent then
+            interval = 0.03
+            ctrl.relayHotUntil = max(ctrl.relayHotUntil or 0, now + 2.6)
+        elseif now < (ctrl.relayHotUntil or 0) then
+            interval = 0.22
+        elseif #ctrl.hostPeers == 0 then
+            interval = 1.45
+        else
+            interval = 0.80
+        end
+        if (now - ctrl.lastRelaySyncAt) < interval then
+            return
+        end
+        ctrl.relayUrgent = false
+        ctrl.relayInFlight = true
+        ctrl.lastRelaySyncAt = now
+
+        local toPeer = {}
+        local closePeers = {}
+        for i = 1, #ctrl.relayCloseQueue do
+            closePeers[#closePeers + 1] = ctrl.relayCloseQueue[i]
+        end
+        ctrl.relayCloseQueue = {}
+
+        for i = 1, #ctrl.hostPeers do
+            local p = ctrl.hostPeers[i]
+            if p.isRelay and p.relayPeerId then
+                if #p.relayOutbox > 0 then
+                    local batch = {}
+                    for k = 1, #p.relayOutbox do
+                        batch[k] = p.relayOutbox[k]
+                    end
+                    p.relayOutbox = {}
+                    toPeer[p.relayPeerId] = batch
+                end
+                if p.closeAfterFlush then
+                    closePeers[#closePeers + 1] = p.relayPeerId
+                    p.closed = true
+                end
+            end
+        end
+
+        local sessionRef = ctrl._relaySessionRef
+        M.httpJsonRequest("POST", ctrl.relayUrl .. "/v1/host_sync", {
+            roomCode = ctrl.roomCode,
+            hostToken = ctrl.relayHostToken,
+            toPeer = toPeer,
+            closePeers = closePeers,
+        }, function(ok, errOrCode, res)
+            ctrl.relayInFlight = false
+            if ctrl._relaySessionRef ~= sessionRef or ctrl.mode ~= "host" or not ctrl.isRelaySession then
+                return
+            end
+            if not ok or type(res) ~= "table" then
+                ctrl.relayFailStreak = ctrl.relayFailStreak + 1
+                if (type(res) == "table" and res.closed == true) or ctrl.relayFailStreak >= 12 then
+                    ctrl.stopAll(M.tr("Online Relay connection lost: ", "Mất kết nối Phòng Online: ") .. M.describeRelayError(errOrCode), true)
+                end
+                return
+            end
+            ctrl.relayFailStreak = 0
+
+            local gotActivity = false
+            local byRelayId = {}
+            for i = 1, #ctrl.hostPeers do
+                local hp = ctrl.hostPeers[i]
+                if hp.isRelay and hp.relayPeerId then
+                    byRelayId[hp.relayPeerId] = hp
+                end
+            end
+
+            if type(res.joins) == "table" then
+                if #res.joins > 0 then gotActivity = true end
+                for i = 1, #res.joins do
+                    local pid = tostring(res.joins[i] or "")
+                    if pid ~= "" and not byRelayId[pid] and #ctrl.hostPeers < M.MAX_PEERS then
+                        local rp = createRelayPeer(pid, function()
+                            ctrl.relayUrgent = true
+                        end)
+                        ctrl.hostPeers[#ctrl.hostPeers + 1] = rp
+                        byRelayId[pid] = rp
+                    end
+                end
+            end
+
+            if type(res.fromPeer) == "table" then
+                for pid, frames in pairs(res.fromPeer) do
+                    gotActivity = true
+                    local rp = byRelayId[tostring(pid)]
+                    if not rp and #ctrl.hostPeers < M.MAX_PEERS then
+                        rp = createRelayPeer(tostring(pid), function()
+                            ctrl.relayUrgent = true
+                        end)
+                        ctrl.hostPeers[#ctrl.hostPeers + 1] = rp
+                        byRelayId[tostring(pid)] = rp
+                    end
+                    if rp and type(frames) == "table" then
+                        for f = 1, #frames do
+                            local obj = frames[f]
+                            if type(obj) == "table" and type(obj.t) == "string" then
+                                rp.relayInbox[#rp.relayInbox + 1] = obj
+                            end
+                        end
+                        rp.lastSeen = nowClock()
+                    end
+                end
+            end
+
+            if type(res.leaves) == "table" then
+                if #res.leaves > 0 then gotActivity = true end
+                for i = 1, #res.leaves do
+                    local rp = byRelayId[tostring(res.leaves[i] or "")]
+                    if rp then
+                        rp.closed = true
+                    end
+                end
+            end
+            if gotActivity then
+                ctrl.relayHotUntil = max(ctrl.relayHotUntil or 0, nowClock() + 2.6)
+            end
+
+            processHostPeersTick(nowClock())
+        end)
+    end
+
+    local function tickRelayClient(now, cp)
+        if ctrl.relayInFlight or not ctrl.relayPeerToken or not ctrl.relayPeerId then
+            return
+        end
+        local interval
+        if ctrl.relayUrgent then
+            interval = 0.03
+            ctrl.relayHotUntil = max(ctrl.relayHotUntil or 0, now + 2.6)
+        elseif now < (ctrl.relayHotUntil or 0) then
+            interval = 0.22
+        else
+            interval = 0.80
+        end
+        if (now - ctrl.lastRelaySyncAt) < interval then
+            return
+        end
+        ctrl.relayUrgent = false
+        ctrl.relayInFlight = true
+        ctrl.lastRelaySyncAt = now
+
+        local outbox = {}
+        for i = 1, #cp.relayOutbox do
+            outbox[i] = cp.relayOutbox[i]
+        end
+        cp.relayOutbox = {}
+
+        local sessionRef = ctrl._relaySessionRef
+        M.httpJsonRequest("POST", ctrl.relayUrl .. "/v1/peer_sync", {
+            roomCode = ctrl.roomCode,
+            peerId = ctrl.relayPeerId,
+            peerToken = ctrl.relayPeerToken,
+            outbox = outbox,
+        }, function(ok, errOrCode, res)
+            ctrl.relayInFlight = false
+            if ctrl._relaySessionRef ~= sessionRef or ctrl.mode ~= "client" or not ctrl.isRelaySession then
+                return
+            end
+            if not ok or type(res) ~= "table" then
+                ctrl.relayFailStreak = ctrl.relayFailStreak + 1
+                if ctrl.relayFailStreak >= 12 then
+                    ctrl.stopAll(M.tr("Online Relay connection lost: ", "Mất kết nối Phòng Online: ") .. M.describeRelayError(errOrCode), true)
+                end
+                return
+            end
+            ctrl.relayFailStreak = 0
+
+            if type(res.inbox) == "table" and #res.inbox > 0 then
+                ctrl.relayHotUntil = max(ctrl.relayHotUntil or 0, nowClock() + 2.6)
+                for i = 1, #res.inbox do
+                    local obj = res.inbox[i]
+                    if type(obj) == "table" and type(obj.t) == "string" then
+                        handleClientFrame(obj)
+                        if ctrl.mode ~= "client" then
+                            return
+                        end
+                    end
+                end
+            end
+
+            if res.closed == true then
+                local closeMsg = (type(res.reason) == "string" and res.reason ~= "" and res.reason)
+                    or M.tr("Host closed the online room.", "Chủ phòng đã đóng phòng Online.")
+                ctrl.stopAll(closeMsg, true)
+            end
+        end)
+    end
+
     function ctrl.tick()
+        if ctrl.mode == "idle" and not ctrl.autoScanEnabled and not ctrl.toastText and not ctrl.scanUdp and #ctrl.loopbackPeers == 0 then
+            return
+        end
         local now = nowClock()
         if ctrl.toastText and now >= ctrl.toastExpireAt then
             ctrl.toastText = nil
-            notifyUi()
+            notifyUi("state")
+        end
+        if ctrl.saveDirty and ctrl.mode ~= "idle" and ctrl.autoSyncSaves and not ctrl.suppressAutoPush then
+            local minSaveInterval = ctrl.isRelaySession and 90.0 or 45.0
+            if (now - ctrl.lastAutoSavePushAt) >= minSaveInterval and M.isInOfflineGame() then
+                ctrl.pushSaveToHost(true, true)
+            end
         end
         tickScanUdp(now)
 
@@ -3931,7 +4954,10 @@ function M.createController(ModAPI, savedCfg)
             end
         end
 
-        if ctrl.mode == "host" and ctrl.hostServer then
+        if ctrl.mode == "host" and ctrl.isRelaySession then
+            tickRelayHost(now)
+            processHostPeersTick(now)
+        elseif ctrl.mode == "host" and ctrl.hostServer then
             tickHostUdp(now)
             for _ = 1, 4 do
                 local clientSock = ctrl.hostServer:accept()
@@ -3944,40 +4970,27 @@ function M.createController(ModAPI, savedCfg)
                     ctrl.hostPeers[#ctrl.hostPeers + 1] = createStreamPeer(clientSock, cip, cport)
                 end
             end
-
-            local removedAny = false
-            for i = #ctrl.hostPeers, 1, -1 do
-                local p = ctrl.hostPeers[i]
-                local frames = drainPeerFrames(p, 32)
-                if frames then
-                    for f = 1, #frames do
-                        handleHostPeerFrame(p, frames[f])
-                    end
+            processHostPeersTick(now)
+        elseif ctrl.mode == "client" and ctrl.isRelaySession then
+            if ctrl.clientConnecting then
+                if now > ctrl.clientConnectDeadline then
+                    ctrl.stopAll(M.tr("Online Room join timed out. Check Room Code or Relay URL.", "Quá thời gian kết nối Phòng Online. Kiểm tra Mã Phòng hoặc URL Relay."), true)
+                    return
                 end
-                flushPeerWrites(p)
-                if not p.authed and (now - p.lastSeen) > 6.0 then
-                    p.closed = true
-                end
-                if p.closed then
-                    pcall(function() p.sock:close() end)
-                    if p.authed then
-                        local leftName = tostring(p.playerName or p.playerId)
-                        ctrl.pushToast(leftName .. " left the room", 3.0)
-                        ctrl.appendChatEntry({
-                            channel = "common",
-                            sender = "SYSTEM",
-                            text = leftName .. " left the room.",
-                            system = true,
+            elseif ctrl.clientPeer then
+                local cp = ctrl.clientPeer
+                if now - ctrl.lastSentTelemAt >= 0.24 then
+                    local curTelem = M.readLocalTelemetry(ctrl.playerId, ctrl.playerName)
+                    if M.telemetryNeedsSend(ctrl.lastSentTelem, curTelem, now, ctrl.lastSentTelemAt, 12.0) then
+                        ctrl.lastSentTelem = curTelem
+                        ctrl.lastSentTelemAt = now
+                        enqueuePeerPacket(cp, {
+                            t = "telem",
+                            data = curTelem,
                         })
                     end
-                    tremove(ctrl.hostPeers, i)
-                    removedAny = true
                 end
-            end
-
-            if removedAny or (now - ctrl.lastSentTelemAt >= 0.25) then
-                ctrl.lastSentTelemAt = now
-                rebuildHostRosterAndBroadcast(removedAny)
+                tickRelayClient(now, cp)
             end
         elseif ctrl.mode == "client" and ctrl.clientPeer then
             local cp = ctrl.clientPeer
