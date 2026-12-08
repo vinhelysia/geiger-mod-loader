@@ -1,4 +1,4 @@
--- Geiger Online & LAN Co-op (geiger_lan_coop v2.3.0)
+-- Geiger Online & LAN Co-op (geiger_lan_coop v2.3.1)
 -- Authentic Day R Online mechanics over 4G/5G HTTPS Relay, Tailscale/ZeroTier/Radmin P2P, and Wi-Fi / LAN across Windows, Android, macOS, and Linux.
 -- Features:
 --   - Exact vanilla Day R Online map player icons (playerOnline + green party range + speech bubbles + Global Map pins)
@@ -126,6 +126,7 @@ end
 
 if ModAPI and type(ModAPI.onGameBoot) == "function" then
     ModAPI.onGameBoot(function()
+        pcall(ctrl.syncOfflineCharacterName, true)
         syncMenuButtonLanguage()
         if ctrl.mode == "idle" then
             ctrl.statusText = Core.tr("Ready to host or join friends on Wi-Fi, 4G Online, or P2P.", "Sẵn sàng tạo phòng hoặc vào phòng qua Wi-Fi, 4G Online, hoặc P2P.")
@@ -152,6 +153,12 @@ if ModAPI and type(ModAPI.events) == "table" and type(ModAPI.events.on) == "func
     ModAPI.events.on("battle:round:begin", function(ev)
         ctrl.onBattleRoundBegin(ev)
     end, { id = "geiger_lan_battle_aid" })
+
+    ModAPI.events.on("character:name:changed", function(ev)
+        if not ctrl._syncingCharName and type(ev) == "table" and type(ev.name) == "string" and ev.name ~= "" then
+            ctrl.setPlayerName(ev.name, true)
+        end
+    end, { id = "geiger_lan_char_name_sync" })
 end
 
 local frameCounter = 0

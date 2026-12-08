@@ -1,4 +1,4 @@
--- Geiger LAN Co-op Core Engine (geiger_lan_coop v2.3.0)
+-- Geiger LAN Co-op Core Engine (geiger_lan_coop v2.3.1)
 -- Cross-platform Lua 5.1 non-blocking TCP/UDP transport, zero-config auto-identity,
 -- mod parity check, dedicated Online/Co-op Save isolation & Host-approved Offline Save import,
 -- separate per-player loot & atomic Host Vault sync,
@@ -12,7 +12,7 @@ local sbyte, schar, sfind, sformat, sgmatch, sgsub, slower, ssub, supper =
     string.byte, string.char, string.find, string.format, string.gmatch, string.gsub, string.lower, string.sub, string.upper
 local tconcat, tremove, tsort = table.concat, table.remove, table.sort
 
-M.VERSION = "2.3.0"
+M.VERSION = "2.3.1"
 M.PROTOCOL_VERSION = 2
 M.DEFAULT_TCP_PORT = 47895
 M.DEFAULT_UDP_PORT = 47896
@@ -711,6 +711,80 @@ function M.resolveDocsRoot(ModAPI)
     return nil
 end
 
+local function truncateUtf8Name(str, maxChars)
+    if type(str) ~= "string" then return "" end
+    local limit = maxChars or 24
+    local count = 0
+    local i = 1
+    local len = #str
+    while i <= len do
+        local b = sbyte(str, i)
+        local charLen = 1
+        if b >= 0xF0 then
+            charLen = 4
+        elseif b >= 0xE0 then
+            charLen = 3
+        elseif b >= 0xC0 then
+            charLen = 2
+        end
+        if count + 1 > limit or (i + charLen - 1) > len then
+            return ssub(str, 1, i - 1)
+        end
+        count = count + 1
+        i = i + charLen
+    end
+    return str
+end
+
+function M.sanitizeCharacterName(raw, maxChars)
+    if raw == nil then return nil end
+    local s = sgsub(tostring(raw), "[%z\1-\31\127]", " ")
+    s = sgsub(s, "%s+", " ")
+    s = sgsub(s, "^%s+", "")
+    s = sgsub(s, "%s+$", "")
+    if s == "" or s == "nil" then
+        return nil
+    end
+    s = truncateUtf8Name(s, maxChars or 24)
+    s = sgsub(s, "%s+$", "")
+    if s == "" then return nil end
+    return s
+end
+
+function M.isGenericAutoName(name)
+    local s = M.sanitizeCharacterName(name, 32)
+    if not s then return true end
+    if s == "Survivor" or s == "Offline" then return true end
+    if s:match("^Survivor %x%x%x$") ~= nil then return true end
+    return false
+end
+
+function M.resolveOfflineCharacterName(ModAPI)
+    if type(ModAPI) == "table" and type(ModAPI.getCharacterName) == "function" then
+        local okG, n = pcall(ModAPI.getCharacterName)
+        if okG then
+            local clean = M.sanitizeCharacterName(n, 24)
+            if clean then return clean end
+        end
+    end
+    local mainTbl = _G.main
+    if type(mainTbl) == "table" then
+        local ct = type(mainTbl.character) == "table" and mainTbl.character.table
+        if type(ct) == "table" then
+            local cleanC = M.sanitizeCharacterName(ct.geigerPlayerName, 24)
+            if cleanC then return cleanC end
+        end
+        if type(mainTbl.profile) == "table" and type(mainTbl.profile.get) == "function" then
+            local okN, n = pcall(mainTbl.profile.get, mainTbl.profile, "nameOnline")
+            if okN then
+                local cleanP = M.sanitizeCharacterName(n, 24)
+                if cleanP then return cleanP end
+            end
+        end
+    end
+    return nil
+end
+
 function M.generateDefaultIdentity(ModAPI)
     local seedParts = { tostring(M.resolveDocsRoot(ModAPI) or "docs") }
     if type(system) == "table" and type(system.getInfo) == "function" then
@@ -725,14 +799,7 @@ function M.generateDefaultIdentity(ModAPI)
     local h = M.wireHash(tconcat(seedParts, "|"))
     local shortHex = ssub(h, 1, 6)
     local pinNum = (tonumber(ssub(h, 7, 12), 16) or 4821) % 9000 + 1000
-    local defName = nil
-    local mainTbl = _G.main
-    if type(mainTbl) == "table" and type(mainTbl.profile) == "table" and type(mainTbl.profile.get) == "function" then
-        local okN, n = pcall(mainTbl.profile.get, mainTbl.profile, "nameOnline")
-        if okN and type(n) == "string" and n ~= "" and n ~= "nil" then
-            defName = ssub(n, 1, 22)
-        end
-    end
+    local defName = M.resolveOfflineCharacterName(ModAPI)
     if not defName or defName == "" then
         defName = "Survivor " .. supper(ssub(shortHex, 1, 3))
     end
@@ -2663,6 +2730,9 @@ function M.applySaveBundleToLocal(ModAPI, state, bundle, skipSoloBackup)
         end
     end
     state.suppressAutoPush = false
+    if state and type(state.syncOfflineCharacterName) == "function" and state.mode == "idle" then
+        pcall(state.syncOfflineCharacterName, true)
+    end
     return true, nil
 end
 
@@ -2974,6 +3044,9 @@ function M.startFreshCoopCharacter(ModAPI, state, hardId)
         end
         if mainTbl.character and mainTbl.character.table then
             mainTbl.character.table.online = nil
+            if state and type(state.playerName) == "string" and not M.isGenericAutoName(state.playerName) then
+                mainTbl.character.table.geigerPlayerName = state.playerName
+            end
         end
         if type(mainTbl.inventory) == "table" then
             if type(mainTbl.inventory.clearMatrix) == "function" then pcall(mainTbl.inventory.clearMatrix) end
@@ -3013,6 +3086,9 @@ function M.startFreshCoopCharacter(ModAPI, state, hardId)
         })
         if mainTbl.character and mainTbl.character.table then
             mainTbl.character.table.online = nil
+            if state and type(state.playerName) == "string" and not M.isGenericAutoName(state.playerName) then
+                mainTbl.character.table.geigerPlayerName = state.playerName
+            end
         end
         if type(mainTbl.game.save) == "function" then
             pcall(mainTbl.game.save, mainTbl.game)
@@ -3482,20 +3558,53 @@ function M.createController(ModAPI, savedCfg)
         notifyUi()
     end
 
-    function ctrl.setPlayerName(newName)
-        local clean = sgsub(tostring(newName or ""), "^%s+", "")
-        clean = sgsub(clean, "%s+$", "")
-        if clean == "" then return false end
-        ctrl.playerName = ssub(clean, 1, 24)
+    local rebuildHostRosterAndBroadcast
+
+    function ctrl.setPlayerName(newName, fromOfflineSync)
+        local clean = M.sanitizeCharacterName(newName, 24)
+        if not clean then return false end
+        ctrl.playerName = clean
         if ctrl.roomName:match("'s Room$") or ctrl.roomName == "Geiger LAN Room" then
-            ctrl.roomName = ssub(ctrl.playerName, 1, 16) .. "'s Room"
+            ctrl.roomName = truncateUtf8Name(ctrl.playerName, 16) .. "'s Room"
         end
         if _G.main and _G.main.server and type(_G.main.server.edit) == "function" then
             pcall(_G.main.server.edit, _G.main.server, "name", ctrl.playerName)
         end
+        if not fromOfflineSync and not ctrl._syncingCharName
+            and ModAPI and type(ModAPI.setCharacterName) == "function" then
+            ctrl._syncingCharName = true
+            pcall(ModAPI.setCharacterName, ctrl.playerName, nil, {
+                skipGameSave = (ctrl.coopSessionActive == true),
+            })
+            ctrl._syncingCharName = false
+        end
         ctrl.persistConfig()
+        if ctrl.mode == "host" and type(rebuildHostRosterAndBroadcast) == "function" then
+            pcall(rebuildHostRosterAndBroadcast, true)
+        end
         notifyUi()
         return true
+    end
+
+    function ctrl.syncOfflineCharacterName(preferOffline)
+        if ctrl._syncingCharName then
+            return false, "busy"
+        end
+        local offName = M.resolveOfflineCharacterName(ModAPI)
+        if offName and offName ~= "" and not M.isGenericAutoName(offName) then
+            if preferOffline == true or M.isGenericAutoName(ctrl.playerName) or ctrl.playerName ~= offName then
+                ctrl.setPlayerName(offName, true)
+                return true, "merged_from_offline"
+            end
+            return false, "already_matched"
+        elseif not M.isGenericAutoName(ctrl.playerName)
+            and ModAPI and type(ModAPI.setCharacterName) == "function" then
+            ctrl._syncingCharName = true
+            pcall(ModAPI.setCharacterName, ctrl.playerName)
+            ctrl._syncingCharName = false
+            return true, "seeded_to_offline"
+        end
+        return false, "no_custom_name"
     end
 
     function ctrl.appendChatEntry(opts)
@@ -3715,7 +3824,7 @@ function M.createController(ModAPI, savedCfg)
         return tconcat(parts, "|")
     end
 
-    local function rebuildHostRosterAndBroadcast(forceSend)
+    rebuildHostRosterAndBroadcast = function(forceSend)
         local list = {}
         local hostTelem = M.readLocalTelemetry(ctrl.playerId, ctrl.playerName)
         hostTelem.role = "HOST"

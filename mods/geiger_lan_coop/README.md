@@ -1,4 +1,4 @@
-# Geiger Online & LAN Co-op (v2.3.0)
+# Geiger Online & LAN Co-op (v2.3.1)
 
 Cross-platform **4G/5G Online Relay**, **Tailscale / ZeroTier / Radmin Virtual P2P**, and **Wi-Fi / Mobile Hotspot LAN** multiplayer mod for **Day R Survival 1.920.1.2+** on **Windows, Android, macOS, and Linux** (ModLoader v4.0+).
 
@@ -37,7 +37,10 @@ Built to look and play like official Day R Online while removing official server
      5. Live in-game `main.itemlist` item registry count & fingerprint, plus atomic pre-flight item existence checks on received parcels
    - Discovered Wi-Fi rooms display `[MODS OK]` or `[DIFF MODS]` before joining, and any mismatch prints an exact English or Vietnamese list of which mod to install, update, reinstall, or disable.
    - Pure client-side UI localization (`vietnamese_translation`) is safely allowed to differ so English and Vietnamese players can play together seamlessly.
-8. **Seamless Native Language Integration (`English` & `Tiếng Việt`)**:
+8. **Automatic Two-Way Offline Character Name Merge (New in v2.3.1)**:
+   - Automatically merges your built-in Offline Character Name (set in Day R's Main Menu -> Profile -> Change Name or the in-game Character / Equipment top header plate, even with 0 mods enabled) into Co-op on boot, save reload, and live rename.
+   - Renaming your character inside Co-op also updates your Offline save slot name automatically, and starting a Separate Online Save preserves your character name.
+9. **Seamless Native Language Integration (`English` & `Tiếng Việt`)**:
    - Follows Day R's built-in Game Settings flag automatically (renders 100% in `Tiếng Việt` with `freemono_bold.ttf` diacritics when the Vietnam flag `vi` is selected via `vietnamese_translation` v2.1.0+, and switches live to English when `en` is selected).
 
 ## Installation

@@ -1,4 +1,4 @@
-# GEIGER ONLINE & LAN CO-OP (v2.3.0) - HƯỚNG DẪN NGƯỜI CHƠI & XỬ LÝ LỖI (TIẾNG VIỆT + ENGLISH)
+# GEIGER ONLINE & LAN CO-OP (v2.3.1) - HƯỚNG DẪN NGƯỜI CHƠI & XỬ LÝ LỖI (TIẾNG VIỆT + ENGLISH)
 
 Tài liệu này gồm 2 phần:
 - **PHẦN 1 (TIẾNG VIỆT)**: Hướng dẫn chơi chung 4G / Wi-Fi / P2P, cách tự tạo Máy chủ 4G riêng miễn phí và cách sửa mọi lỗi thường gặp.
@@ -70,6 +70,7 @@ Phù hợp cho nhóm toàn bộ đều chơi bằng Điện thoại hoặc muố
 
 ## 3. Cách Dùng Các Tính Năng Chơi Chung Trong Phòng
 
+- **Tự Động Đồng Bộ Tên Nhân Vật Offline (Mới Từ v2.3.1)**: Tên nhân vật bạn đặt sẵn trong chế độ Offline (ở Menu chính -> Hồ sơ -> **Đổi tên** hoặc bấm trực tiếp thanh tên trên đầu màn hình **Nhân vật / Trang bị**) sẽ tự động gộp vào tên Co-op ngay khi cài Mod; đổi tên trong Co-op cũng tự cập nhật ngược lại vào ô lưu Offline.
 - **Nhìn bạn bè di chuyển trực tiếp trên Bản Đồ**: Sau khi vào phòng, bấm nút đỏ **`X`** đóng bảng lại để ra bản đồ sinh tồn — bạn sẽ thấy icon nhân vật của bạn bè di chuyển theo thời gian thực kèm khung chat thu gọn góc dưới trái. Muốn tìm bạn đang ở đâu trên bản đồ rộng, mở bảng phòng bấm **VỊ TRÍ**.
 - **Gửi BẤT KỲ vật phẩm nào (kể cả Siêu xe tải BelAZ, đồ nhiệm vụ và súng/giáp Mod)**:
   - *Cách nhanh trong bảng*: Bấm nút **TẶNG ĐỒ** ngay cạnh tên bạn bè (hoặc nút **GỬI ĐỒ NHANH** ở thanh dưới), chọn số lượng `x1 / x5 / x25 / x100` rồi bấm **GỬI**.
@@ -130,7 +131,8 @@ Best when friends are in different homes, on **4G/5G Mobile Data**, or on differ
 1. **Host**: Tap the green **ONLINE ROOM (4G / INTERNET)** button on the left card, pick your Online save mode (see Section 1b below), and share the **7-character Room Code** (for example `K7M-4P9Q`).
 2. **Friend**: On the right card (`2. JOIN A FRIEND`), tap **[ TAP TO ENTER CODE ]**, enter that `7`-character Code, and tap **CONFIRM**.
 
-## 1b. Dedicated Online Save Mode & Host-Approved Offline Save Import (New in v2.3.0)
+## 1b. Dedicated Online Save Mode, Host-Approved Import & Offline Name Sync (v2.3.1)
+- **Automatic Offline Character Name Merge**: Any survivor name set in base Offline mode (Main Menu -> Profile -> **Change Name** or the top header name plate inside the in-game **Equipment / Character** window) automatically merges into Co-op when `geiger_lan_coop` is installed; renaming inside Co-op writes back to your Offline slot automatically.
 Online / Co-op mode runs on its own **separate save slot** completely isolated from your Offline single-player save:
 - **Offline Save Always Protected**: The moment you host or join a room, your Offline single-player save (including all other mods' `moddata_*.json`) is safely parked in `Documents/geiger_lan/offline_parked/` and automatically restored as soon as you tap **LEAVE** (or automatically on next launch if the app crashed mid-session).
 - **Host Choice When Opening a Room**:

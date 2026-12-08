@@ -7620,6 +7620,830 @@ do
         return perf
     end
 
+    -- Built-in Offline Character Naming Engine (v1, works with 0 mods enabled, PC + Android)
+    local function installOfflineCharacterNameHooks()
+        if _G.__geiger_offline_char_name_v1 then
+            return _G.__geiger_offline_char_name_v1
+        end
+
+        local state = {
+            version = "1.0",
+            cachedSlotNames = {},
+            hooks = {},
+        }
+        _G.__geiger_offline_char_name_v1 = state
+
+        local function isViLang()
+            local mainTbl = _G.main
+            if type(mainTbl) == "table" and type(mainTbl.setting) == "table" and type(mainTbl.setting.get) == "function" then
+                local okL, lang = pcall(mainTbl.setting.get, mainTbl.setting, "language")
+                if okL and lang == "vi" then
+                    return true
+                end
+            end
+            local viMod = _G.DayRVietnamese
+            if type(viMod) == "table" and type(viMod.isActive) == "function" then
+                local okV, active = pcall(viMod.isActive)
+                if okV and active == true then
+                    return true
+                end
+            end
+            return false
+        end
+
+        local function trOfflineName(enText, viText)
+            if isViLang() then
+                return viText
+            end
+            return enText
+        end
+
+        local function isOnlineAuthorized()
+            local mainTbl = _G.main
+            local hero = type(mainTbl) == "table" and type(mainTbl.multiplayer) == "table" and mainTbl.multiplayer.hero
+            if type(hero) == "table" and type(hero.IsAuthorized) == "function" then
+                local okA, authed = pcall(hero.IsAuthorized, hero)
+                if okA and authed == true then
+                    return true
+                end
+            end
+            return false
+        end
+
+        local function getActiveSlotNum(slotOverride)
+            local n = tonumber(slotOverride)
+            if not n then
+                local mainTbl = _G.main
+                if type(mainTbl) == "table" and type(mainTbl.setting) == "table" and type(mainTbl.setting.get) == "function" then
+                    local okS, sv = pcall(mainTbl.setting.get, mainTbl.setting, "slot")
+                    if okS then n = tonumber(sv) end
+                end
+                if not n and type(mainTbl) == "table" and type(mainTbl.profile) == "table" and type(mainTbl.profile.table) == "table" then
+                    n = tonumber(mainTbl.profile.table.slotId)
+                end
+            end
+            n = math.floor(n or 1)
+            if n < 1 then n = 1 end
+            if n > 3 then n = 3 end
+            return n
+        end
+
+        local function truncateUtf8Chars(str, maxChars)
+            if type(str) ~= "string" then return "" end
+            local limit = maxChars or 24
+            local count = 0
+            local i = 1
+            local len = #str
+            while i <= len do
+                local b = string.byte(str, i)
+                local charLen = 1
+                if b >= 0xF0 then
+                    charLen = 4
+                elseif b >= 0xE0 then
+                    charLen = 3
+                elseif b >= 0xC0 then
+                    charLen = 2
+                end
+                if count + 1 > limit then
+                    return string.sub(str, 1, i - 1)
+                end
+                if i + charLen - 1 > len then
+                    return string.sub(str, 1, i - 1)
+                end
+                count = count + 1
+                i = i + charLen
+            end
+            return str
+        end
+
+        local function sanitizeCharacterName(raw)
+            if raw == nil then return nil end
+            local s = tostring(raw)
+            s = string.gsub(s, "[%z\1-\31\127]", " ")
+            s = string.gsub(s, "%s+", " ")
+            s = string.gsub(s, "^%s+", "")
+            s = string.gsub(s, "%s+$", "")
+            if s == "" or s == "nil" then
+                return nil
+            end
+            s = truncateUtf8Chars(s, 24)
+            s = string.gsub(s, "%s+$", "")
+            if s == "" then
+                return nil
+            end
+            return s
+        end
+
+        local function isInLoadedGame()
+            local mainTbl = _G.main
+            local ct = type(mainTbl) == "table" and type(mainTbl.character) == "table" and mainTbl.character.table
+            return type(ct) == "table" and next(ct) ~= nil and ct.level ~= nil
+        end
+
+        local function ensureSlotNamesTable()
+            local mainTbl = _G.main
+            local pt = type(mainTbl) == "table" and type(mainTbl.profile) == "table" and mainTbl.profile.table
+            if type(pt) ~= "table" then
+                return nil
+            end
+            if type(pt.geigerSlotNames) ~= "table" then
+                pt.geigerSlotNames = {}
+            end
+            return pt.geigerSlotNames
+        end
+
+        local syncEquipmentNamePlate
+        local refreshCharacterNameUi
+
+        function ModAPI.getCharacterName(slotOverride, slotDataOverride)
+            local activeSlot = getActiveSlotNum(nil)
+            local slot = getActiveSlotNum(slotOverride)
+            local isActiveSlot = (slotOverride == nil or slot == activeSlot)
+
+            if type(slotDataOverride) == "table" then
+                local fromData = sanitizeCharacterName(slotDataOverride.geigerPlayerName)
+                if fromData then
+                    return fromData
+                end
+            end
+
+            local mainTbl = _G.main
+            if isActiveSlot and isInLoadedGame() then
+                local fromChar = sanitizeCharacterName(mainTbl.character.table.geigerPlayerName)
+                if fromChar then
+                    return fromChar
+                end
+            end
+
+            local pt = type(mainTbl) == "table" and type(mainTbl.profile) == "table" and mainTbl.profile.table
+            if type(pt) == "table" then
+                if type(pt.geigerSlotNames) == "table" then
+                    local fromSlot = sanitizeCharacterName(pt.geigerSlotNames[tostring(slot)])
+                    if fromSlot then
+                        return fromSlot
+                    end
+                end
+                if isActiveSlot then
+                    local fromOnline = sanitizeCharacterName(pt.nameOnline)
+                    if fromOnline then
+                        return fromOnline
+                    end
+                end
+            end
+
+            local cached = sanitizeCharacterName(state.cachedSlotNames[slot])
+            if cached then
+                return cached
+            end
+            return nil
+        end
+
+        function ModAPI.setCharacterName(newName, slotOverride, opts)
+            opts = type(opts) == "table" and opts or {}
+            local clean = sanitizeCharacterName(newName)
+            if not clean then
+                return false, "empty name"
+            end
+
+            local activeSlot = getActiveSlotNum(nil)
+            local slot = getActiveSlotNum(slotOverride)
+            local isActiveSlot = (slotOverride == nil or slot == activeSlot)
+
+            state.cachedSlotNames[slot] = clean
+
+            local mainTbl = _G.main
+            local slotNames = ensureSlotNamesTable()
+            if slotNames then
+                slotNames[tostring(slot)] = clean
+            end
+
+            if isActiveSlot and type(mainTbl) == "table" then
+                if type(mainTbl.profile) == "table" and type(mainTbl.profile.table) == "table" then
+                    mainTbl.profile.table.nameOnline = clean
+                end
+                if type(mainTbl.character) == "table" and type(mainTbl.character.table) == "table" then
+                    mainTbl.character.table.geigerPlayerName = clean
+                end
+                if not isOnlineAuthorized() and type(mainTbl.multiplayer) == "table" and type(mainTbl.multiplayer.hero) == "table" then
+                    local hero = mainTbl.multiplayer.hero
+                    if type(hero.setUserName) == "function" then
+                        pcall(hero.setUserName, hero, clean)
+                    end
+                end
+                if type(mainTbl.server) == "table" and type(mainTbl.server.edit) == "function" then
+                    pcall(mainTbl.server.edit, mainTbl.server, "name", clean)
+                end
+            end
+
+            if opts.skipSave ~= true and type(mainTbl) == "table" then
+                if type(mainTbl.profile) == "table" and type(mainTbl.profile.save) == "function" then
+                    pcall(mainTbl.profile.save, mainTbl.profile)
+                end
+                if isActiveSlot and isInLoadedGame() and opts.skipGameSave ~= true
+                    and type(mainTbl.game) == "table" and type(mainTbl.game.save) == "function" then
+                    pcall(mainTbl.game.save, mainTbl.game)
+                end
+            end
+
+            if type(refreshCharacterNameUi) == "function" then
+                pcall(refreshCharacterNameUi)
+            end
+
+            if opts.silentEvent ~= true and type(ModAPI.events) == "table" and type(ModAPI.events.emit) == "function" then
+                pcall(ModAPI.events.emit, "character:name:changed", {
+                    name = clean,
+                    slot = slot,
+                })
+            end
+
+            return true, clean
+        end
+
+        function ModAPI.promptCharacterRename(slotOverride, onDone)
+            local mainTbl = _G.main
+            if type(mainTbl) ~= "table" or type(mainTbl.interface) ~= "table" or type(mainTbl.interface.open) ~= "function" then
+                return false, "interface unavailable"
+            end
+            local curName = ModAPI.getCharacterName(slotOverride) or ""
+            local okOpen, errOpen = pcall(mainTbl.interface.open, mainTbl.interface, {
+                id = "input_dialog",
+                title = trOfflineName("CHARACTER NAME", "ĐỔI TÊN NHÂN VẬT"),
+                text = trOfflineName(
+                    "Enter your survivor name for this save slot (up to 24 characters):",
+                    "Nhập tên nhân vật cho ô lưu này (tối đa 24 ký tự):"
+                ),
+                nativeText = curName,
+                actionConfirm = function(ev)
+                    local typed = (type(ev) == "table" and ev.text) or ev
+                    local okSet, res = ModAPI.setCharacterName(typed, slotOverride)
+                    if type(onDone) == "function" then
+                        pcall(onDone, okSet, res)
+                    end
+                end,
+            })
+            return okOpen == true, errOpen
+        end
+
+        syncEquipmentNamePlate = function(eqUi)
+            if type(eqUi) ~= "table" or type(display) ~= "table" or type(display.newGroup) ~= "function" then
+                return
+            end
+            local parentGrp = (type(eqUi.statButton) == "table" and eqUi.statButton.parent) or eqUi.group
+            if type(parentGrp) ~= "table" or type(parentGrp.insert) ~= "function" then
+                return
+            end
+
+            local shk = (type(_G.SHK) == "number" and _G.SHK) or 720
+            local headerY = (type(eqUi.statButton) == "table" and type(eqUi.statButton.y) == "number" and eqUi.statButton.y)
+                or (-(tonumber(eqUi.height) or (shk * 0.85)) * 0.43)
+            local leftX = (type(eqUi.statButton) == "table" and type(eqUi.statButton.x) == "number" and eqUi.statButton.x)
+                or (-(tonumber(eqUi.width) or (shk * 0.6)) * 0.40)
+            local rightX = (type(eqUi.buttonClose) == "table" and type(eqUi.buttonClose.x) == "number" and eqUi.buttonClose.x)
+                or ((tonumber(eqUi.width) or (shk * 0.6)) * 0.40)
+            local centerX = (leftX + rightX) * 0.5
+            local availSpan = math.abs(rightX - leftX) - shk * 0.095
+            local plateW = math.max(shk * 0.16, math.min(availSpan, shk * 0.36))
+            local plateH = math.max(24, shk * 0.052)
+
+            local plate = eqUi._geigerNamePlate
+            if type(plate) ~= "table" or plate.removeSelf == nil or plate.parent ~= parentGrp then
+                if type(plate) == "table" and type(plate.removeSelf) == "function" then
+                    pcall(plate.removeSelf, plate)
+                end
+                plate = display.newGroup()
+                parentGrp:insert(plate)
+                plate.x = centerX
+                plate.y = headerY
+
+                local bg = display.newRoundedRect(plate, 0, 0, plateW, plateH, math.max(4, shk * 0.009))
+                bg:setFillColor(0.14, 0.11, 0.09, 0.90)
+                bg.strokeWidth = math.max(1, shk * 0.0022)
+                bg:setStrokeColor(0.62, 0.52, 0.36, 0.88)
+                plate._bg = bg
+
+                local baseFontSize = math.max(11, math.floor(shk * 0.022 + 0.5))
+                local font = (type(native) == "table" and native.systemFontBold) or nil
+                local lbl = display.newText({
+                    parent = plate,
+                    text = "",
+                    x = 0,
+                    y = 0,
+                    font = font,
+                    fontSize = baseFontSize,
+                })
+                lbl:setFillColor(0.95, 0.89, 0.74, 1)
+                plate._lbl = lbl
+                plate._baseFontSize = baseFontSize
+                plate._plateW = plateW
+
+                local lastTapMs = 0
+                local function triggerRename()
+                    local nowMs = (type(system) == "table" and type(system.getTimer) == "function" and system.getTimer()) or 0
+                    if nowMs > 0 and (nowMs - lastTapMs) < 250 then
+                        return true
+                    end
+                    lastTapMs = nowMs
+                    local mainTbl = _G.main
+                    if type(mainTbl) == "table" and type(mainTbl.sound) == "table" and type(mainTbl.sound.play) == "function" then
+                        pcall(mainTbl.sound.play, mainTbl.sound, "button_interface")
+                    end
+                    ModAPI.promptCharacterRename(nil, function()
+                        pcall(syncEquipmentNamePlate, eqUi)
+                    end)
+                    return true
+                end
+
+                bg:addEventListener("tap", function()
+                    return triggerRename()
+                end)
+                bg:addEventListener("touch", function(ev)
+                    if ev and ev.phase == "began" then
+                        bg:setFillColor(0.22, 0.17, 0.13, 0.96)
+                        return true
+                    elseif ev and (ev.phase == "ended" or ev.phase == "cancelled") then
+                        bg:setFillColor(0.14, 0.11, 0.09, 0.90)
+                        if ev.phase == "ended" then
+                            return triggerRename()
+                        end
+                        return true
+                    end
+                    return true
+                end)
+
+                eqUi._geigerNamePlate = plate
+            else
+                plate.x = centerX
+                plate.y = headerY
+                if type(plate.toFront) == "function" then
+                    pcall(plate.toFront, plate)
+                end
+            end
+
+            local lbl = plate._lbl
+            if type(lbl) == "table" then
+                local cname = ModAPI.getCharacterName()
+                local editTag = trOfflineName(" [Edit]", " [Sửa]")
+                local fullText = cname and (cname .. editTag) or trOfflineName("Name Survivor [Edit]", "Đặt tên [Sửa]")
+                local maxTextW = (plate._plateW or plateW) - shk * 0.022
+                lbl.size = plate._baseFontSize or math.max(11, math.floor(shk * 0.022 + 0.5))
+                lbl.text = fullText
+                if type(lbl.width) == "number" and lbl.width > maxTextW and cname then
+                    lbl.text = cname
+                end
+                if type(lbl.width) == "number" and lbl.width > maxTextW then
+                    local ratio = maxTextW / math.max(1, lbl.width)
+                    lbl.size = math.max(9, math.floor((lbl.size or 12) * ratio))
+                end
+            end
+        end
+
+        refreshCharacterNameUi = function()
+            local mainTbl = _G.main
+            local iface = type(mainTbl) == "table" and mainTbl.interface
+            if type(iface) ~= "table" then
+                return
+            end
+            local function getLiveUi(wid)
+                if type(iface.getObj) == "function" then
+                    local okG, obj = pcall(iface.getObj, iface, wid)
+                    if okG and type(obj) == "table" then
+                        return obj
+                    end
+                end
+                if type(iface.table) == "table" and type(iface.table[wid]) == "table" then
+                    return iface.table[wid]
+                end
+                return nil
+            end
+            local pm = getLiveUi("profile_menu")
+            if type(pm) == "table" and pm.isOpen and type(pm.update) == "function" then
+                pcall(pm.update, pm)
+            end
+            local eq = getLiveUi("equipment")
+            if type(eq) == "table" and eq.isOpen then
+                pcall(syncEquipmentNamePlate, eq)
+            end
+        end
+
+        local function patchHeroModule(hero)
+            if type(hero) ~= "table" or hero.__geigerCharNameHooked then
+                return hero
+            end
+            hero.__geigerCharNameHooked = true
+            if type(hero.getUserName) == "function" then
+                local origGet = hero.getUserName
+                hero.getUserName = function(selfObj, ...)
+                    local res = origGet(selfObj, ...)
+                    if (type(res) ~= "string" or res == "") and not isOnlineAuthorized() then
+                        local off = ModAPI.getCharacterName()
+                        if off and off ~= "" then
+                            return off
+                        end
+                    end
+                    return res
+                end
+            end
+            return hero
+        end
+
+        local function syncProfileAfterChange(profObj)
+            if type(profObj) ~= "table" or type(profObj.table) ~= "table" then
+                return
+            end
+            local pt = profObj.table
+            if type(pt.geigerSlotNames) ~= "table" then
+                pt.geigerSlotNames = {}
+            end
+            local slot = getActiveSlotNum(nil)
+            local slotKey = tostring(slot)
+            local existingSlot = sanitizeCharacterName(pt.geigerSlotNames[slotKey])
+            local existingOnline = sanitizeCharacterName(pt.nameOnline)
+            if not existingSlot and existingOnline then
+                pt.geigerSlotNames[slotKey] = existingOnline
+                existingSlot = existingOnline
+            end
+            if not isOnlineAuthorized() then
+                local activeName = ModAPI.getCharacterName(slot) or existingSlot
+                if activeName and activeName ~= "" then
+                    pt.geigerSlotNames[slotKey] = activeName
+                    pt.nameOnline = activeName
+                    state.cachedSlotNames[slot] = activeName
+                    local mainTbl = _G.main
+                    local hero = type(mainTbl) == "table" and type(mainTbl.multiplayer) == "table" and mainTbl.multiplayer.hero
+                    if type(hero) == "table" and type(hero.setUserName) == "function" then
+                        pcall(hero.setUserName, hero, activeName)
+                    end
+                end
+            end
+        end
+
+        local function patchProfileModule(prof)
+            if type(prof) ~= "table" or prof.__geigerCharNameHooked then
+                return prof
+            end
+            prof.__geigerCharNameHooked = true
+            if type(prof.loadProfileFile) == "function" then
+                local origLoad = prof.loadProfileFile
+                prof.loadProfileFile = function(selfObj, ...)
+                    local res = origLoad(selfObj, ...)
+                    pcall(syncProfileAfterChange, selfObj)
+                    return res
+                end
+            end
+            if type(prof.update) == "function" then
+                local origUpdate = prof.update
+                prof.update = function(selfObj, ...)
+                    local res = origUpdate(selfObj, ...)
+                    pcall(syncProfileAfterChange, selfObj)
+                    return res
+                end
+            end
+            pcall(syncProfileAfterChange, prof)
+            return prof
+        end
+
+        local function syncGameCharacterName()
+            local mainTbl = _G.main
+            local charTbl = type(mainTbl) == "table" and type(mainTbl.character) == "table" and mainTbl.character.table
+            if type(charTbl) ~= "table" then
+                return
+            end
+            local slot = getActiveSlotNum(nil)
+            local slotKey = tostring(slot)
+            local cName = sanitizeCharacterName(charTbl.geigerPlayerName)
+            local sName = ModAPI.getCharacterName(slot)
+            local slotNames = ensureSlotNamesTable()
+            if cName then
+                state.cachedSlotNames[slot] = cName
+                if slotNames then slotNames[slotKey] = cName end
+                if type(mainTbl.profile) == "table" and type(mainTbl.profile.table) == "table" then
+                    mainTbl.profile.table.nameOnline = cName
+                end
+                if not isOnlineAuthorized() and type(mainTbl.multiplayer) == "table" and type(mainTbl.multiplayer.hero) == "table" then
+                    local hero = mainTbl.multiplayer.hero
+                    if type(hero.setUserName) == "function" then
+                        pcall(hero.setUserName, hero, cName)
+                    end
+                end
+            elseif sName then
+                charTbl.geigerPlayerName = sName
+                state.cachedSlotNames[slot] = sName
+                if not isOnlineAuthorized() and type(mainTbl.multiplayer) == "table" and type(mainTbl.multiplayer.hero) == "table" then
+                    local hero = mainTbl.multiplayer.hero
+                    if type(hero.setUserName) == "function" then
+                        pcall(hero.setUserName, hero, sName)
+                    end
+                end
+            end
+        end
+
+        local function patchGameModule(gameMod)
+            if type(gameMod) ~= "table" or gameMod.__geigerCharNameHooked then
+                return gameMod
+            end
+            gameMod.__geigerCharNameHooked = true
+            if type(gameMod.load) == "function" then
+                local origLoad = gameMod.load
+                gameMod.load = function(selfObj, ...)
+                    local res = origLoad(selfObj, ...)
+                    pcall(syncGameCharacterName)
+                    return res
+                end
+            end
+            if type(gameMod.start) == "function" then
+                local origStart = gameMod.start
+                gameMod.start = function(selfObj, ...)
+                    local res = origStart(selfObj, ...)
+                    pcall(syncGameCharacterName)
+                    return res
+                end
+            end
+            return gameMod
+        end
+
+        local function patchChangeNameModule(cnMod)
+            if type(cnMod) ~= "table" or cnMod.__geigerCharNameHooked then
+                return cnMod
+            end
+            cnMod.__geigerCharNameHooked = true
+            if type(cnMod.changeName) == "function" then
+                local origChange = cnMod.changeName
+                cnMod.changeName = function(selfObj, params, ...)
+                    if not isOnlineAuthorized() then
+                        local raw = (type(params) == "table" and params.name) or params
+                        local okSet = ModAPI.setCharacterName(raw)
+                        local mainTbl = _G.main
+                        if type(mainTbl) == "table" and type(mainTbl.interface) == "table" and type(mainTbl.interface.close) == "function" then
+                            pcall(mainTbl.interface.close, mainTbl.interface, "input_dialog")
+                            pcall(mainTbl.interface.close, mainTbl.interface, "online_set_name")
+                        end
+                        pcall(refreshCharacterNameUi)
+                        return okSet
+                    end
+                    return origChange(selfObj, params, ...)
+                end
+            end
+            return cnMod
+        end
+
+        local function patchCharacterModule(charMod)
+            if type(charMod) ~= "table" or charMod.__geigerCharNameHooked then
+                return charMod
+            end
+            charMod.__geigerCharNameHooked = true
+            if type(charMod.getStatisticsText) == "function" then
+                local origStats = charMod.getStatisticsText
+                charMod.getStatisticsText = function(selfObj, ...)
+                    local res = origStats(selfObj, ...)
+                    local cname = ModAPI.getCharacterName()
+                    if cname and cname ~= "" then
+                        local line = trOfflineName("Survivor: ", "Tên nhân vật: ") .. cname
+                        if type(res) == "table" then
+                            local first = tostring(res[1] or "")
+                            if not string.find(first, cname, 1, true) then
+                                local out = { line }
+                                for i = 1, #res do
+                                    out[i + 1] = res[i]
+                                end
+                                return out
+                            end
+                        elseif type(res) == "string" and not string.find(res, cname, 1, true) then
+                            return line .. "\n" .. res
+                        end
+                    end
+                    return res
+                end
+            end
+            return charMod
+        end
+
+        local function wrapProfileChangeNameButton()
+            local mainTbl = _G.main
+            local btnTbl = type(mainTbl) == "table" and type(mainTbl.button) == "table" and mainTbl.button.table
+            local btnDef = type(btnTbl) == "table" and btnTbl["profile_change_name"]
+            if type(btnDef) == "table" and type(btnDef.action) == "function" and not btnDef.__geigerCharNameWrapped then
+                btnDef.__geigerCharNameWrapped = true
+                local origAct = btnDef.action
+                btnDef.action = function(ev, ...)
+                    if not isOnlineAuthorized() then
+                        ModAPI.promptCharacterRename(nil, function()
+                            pcall(refreshCharacterNameUi)
+                        end)
+                        return true
+                    end
+                    return origAct(ev, ...)
+                end
+            end
+        end
+
+        local function wrapProfilePanels(profileUi)
+            if type(profileUi) ~= "table" or type(profileUi.panelTable) ~= "table" then
+                return false
+            end
+            local newlyWrapped = false
+            for idx, panel in ipairs(profileUi.panelTable) do
+                if type(panel) == "table" and type(panel.text) == "table" and type(panel.text.setText) == "function" then
+                    if not panel.text.__geigerSlotWrapped then
+                        panel.text.__geigerSlotWrapped = true
+                        newlyWrapped = true
+                        local origSetText = panel.text.setText
+                        panel.text.setText = function(txtObj, rawStr, ...)
+                            local s = tostring(rawStr or "")
+                            panel._geigerLastRawText = s
+                            if type(panel.data) == "table" then
+                                local slotNum = tonumber(panel.slot) or idx
+                                local slotName = ModAPI.getCharacterName(slotNum, panel.data)
+                                if slotName and slotName ~= "" and not string.find(s, slotName, 1, true) then
+                                    s = slotName .. " - " .. s
+                                end
+                            end
+                            return origSetText(txtObj, s, ...)
+                        end
+                    end
+                end
+            end
+            return newlyWrapped
+        end
+
+        local function applyProfileMenuOfflineOverlay(profileUi)
+            if type(profileUi) ~= "table" then
+                return
+            end
+            wrapProfileChangeNameButton()
+            local newlyWrapped = wrapProfilePanels(profileUi)
+            if newlyWrapped and type(profileUi.panelTable) == "table" then
+                for _, panel in ipairs(profileUi.panelTable) do
+                    if type(panel) == "table" and type(panel.update) == "function" then
+                        pcall(panel.update, panel)
+                    end
+                end
+            end
+            if not isOnlineAuthorized() and type(profileUi.text) == "table" and type(profileUi.text.setText) == "function" then
+                local activeSlot = getActiveSlotNum(nil)
+                local activeName = ModAPI.getCharacterName(activeSlot)
+                if activeName and activeName ~= "" then
+                    profileUi.text:setText(
+                        trOfflineName("Survivor: ", "Nhân vật: ") .. activeName
+                        .. trOfflineName("  (Slot ", "  (Ô lưu ") .. tostring(activeSlot) .. ")"
+                    )
+                else
+                    profileUi.text:setText(
+                        trOfflineName(
+                            "Survivor: Unnamed - Tap Change Name below",
+                            "Nhân vật: Chưa đặt tên - Bấm Đổi tên bên dưới"
+                        )
+                    )
+                end
+            end
+        end
+
+        local function patchProfileMenuDef(def)
+            if type(def) ~= "table" or def.__geigerCharNamePatched then
+                return
+            end
+            def.__geigerCharNamePatched = true
+
+            if type(def.obj) == "table" then
+                local hasBtn = false
+                local closeIdx = nil
+                for i = 1, #def.obj do
+                    local item = def.obj[i]
+                    if type(item) == "table" then
+                        if item.button == "profile_change_name" or item.id == "buttonChangeName" then
+                            hasBtn = true
+                        end
+                        if item.id == "buttonClose" or item.button == "profile_close" then
+                            closeIdx = i
+                        end
+                    end
+                end
+                if not hasBtn then
+                    local sh = (type(_G.SH) == "number" and _G.SH) or 1080
+                    local shk = (type(_G.SHK) == "number" and _G.SHK) or 1080
+                    local btnSpec = {
+                        id = "buttonChangeName",
+                        button = "profile_change_name",
+                        x = 0,
+                        y = sh * 0.5 - shk * 0.08,
+                    }
+                    if closeIdx then
+                        table.insert(def.obj, closeIdx, btnSpec)
+                    else
+                        def.obj[#def.obj + 1] = btnSpec
+                    end
+                end
+            end
+
+            if type(def.update) == "function" then
+                local origUpdate = def.update
+                def.update = function(selfUi, ...)
+                    wrapProfilePanels(selfUi)
+                    local res = origUpdate(selfUi, ...)
+                    pcall(applyProfileMenuOfflineOverlay, selfUi)
+                    return res
+                end
+            end
+            if type(def.updateAfterOpen) == "function" then
+                local origAfter = def.updateAfterOpen
+                def.updateAfterOpen = function(selfUi, ...)
+                    wrapProfilePanels(selfUi)
+                    local res = origAfter(selfUi, ...)
+                    pcall(applyProfileMenuOfflineOverlay, selfUi)
+                    return res
+                end
+            end
+        end
+
+        local function patchEquipmentDef(def)
+            if type(def) ~= "table" or def.__geigerCharNamePatched then
+                return
+            end
+            def.__geigerCharNamePatched = true
+
+            if type(def.create) == "function" then
+                local origCreate = def.create
+                def.create = function(selfUi, ...)
+                    local res = origCreate(selfUi, ...)
+                    pcall(syncEquipmentNamePlate, selfUi)
+                    return res
+                end
+            end
+            if type(def.updateAfterOpen) == "function" then
+                local origAfter = def.updateAfterOpen
+                def.updateAfterOpen = function(selfUi, ...)
+                    local res = origAfter(selfUi, ...)
+                    pcall(syncEquipmentNamePlate, selfUi)
+                    return res
+                end
+            end
+            if type(def.update) == "function" then
+                local origUpdate = def.update
+                def.update = function(selfUi, ...)
+                    local res = origUpdate(selfUi, ...)
+                    pcall(syncEquipmentNamePlate, selfUi)
+                    return res
+                end
+            end
+            if type(def.close) == "function" then
+                local origClose = def.close
+                def.close = function(selfUi, ...)
+                    if type(selfUi) == "table" and type(selfUi._geigerNamePlate) == "table" then
+                        if type(selfUi._geigerNamePlate.removeSelf) == "function" then
+                            pcall(selfUi._geigerNamePlate.removeSelf, selfUi._geigerNamePlate)
+                        end
+                        selfUi._geigerNamePlate = nil
+                    end
+                    return origClose(selfUi, ...)
+                end
+            end
+        end
+
+        ModAPI.onModule("lib.multiplayer.hero", patchHeroModule)
+        ModAPI.onModule("lib.profile", patchProfileModule)
+        ModAPI.onModule("lib.game", patchGameModule)
+        ModAPI.onModule("lib.multiplayer.server.change_name", patchChangeNameModule)
+        ModAPI.onModule("lib.character", patchCharacterModule)
+
+        ModAPI.onModule("lib.interface.ui_logic", function(uiLogic)
+            if type(uiLogic) ~= "table" or type(uiLogic.init) ~= "function" or uiLogic.__geigerCharNameUiHooked then
+                return uiLogic
+            end
+            uiLogic.__geigerCharNameUiHooked = true
+            local origInit = uiLogic.init
+            uiLogic.init = function(selfObj, def, ...)
+                if type(def) == "table" then
+                    if def.id == "profile_menu" then
+                        patchProfileMenuDef(def)
+                    elseif def.id == "equipment" then
+                        patchEquipmentDef(def)
+                    end
+                end
+                return origInit(selfObj, def, ...)
+            end
+            return uiLogic
+        end)
+
+        if type(_G.main) == "table" then
+            if type(_G.main.multiplayer) == "table" then
+                patchHeroModule(_G.main.multiplayer.hero)
+            end
+            patchProfileModule(_G.main.profile)
+            patchGameModule(_G.main.game)
+            if type(_G.main.server) == "table" then
+                patchChangeNameModule(_G.main.server.name)
+            end
+            patchCharacterModule(_G.main.character)
+            if type(_G.main.interface) == "table" and type(_G.main.interface.table) == "table" then
+                patchProfileMenuDef(_G.main.interface.table["profile_menu"])
+                patchEquipmentDef(_G.main.interface.table["equipment"])
+            end
+        end
+
+        writeModLog("offline_char_name: installed built-in Offline Character Naming (profile_menu, equipment nameplate, stats, per-slot persistence)")
+        return state
+    end
+
+    installOfflineCharacterNameHooks()
     installShopV2PerformanceHooks()
     installSandboxHooks()
 end
@@ -9363,6 +10187,9 @@ mod tests {
         assert!(MODLOADER_LUA.contains("function ModAPI.clearRegistry("));
         assert!(MODLOADER_LUA.contains("function ModAPI.registerSaveData("));
         assert!(MODLOADER_LUA.contains("function ModAPI.getSaveData("));
+        assert!(MODLOADER_LUA.contains("function ModAPI.getCharacterName("));
+        assert!(MODLOADER_LUA.contains("function ModAPI.setCharacterName("));
+        assert!(MODLOADER_LUA.contains("function ModAPI.promptCharacterRename("));
 
         let android_main = render_android_main_lua(true);
         assert!(android_main.contains("_loadOverrideOrVirtual"));
