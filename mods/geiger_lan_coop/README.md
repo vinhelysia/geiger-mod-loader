@@ -1,4 +1,4 @@
-# Geiger Online & LAN Co-op (v2.3.1)
+# Geiger Online & LAN Co-op (v2.3.2)
 
 Cross-platform **4G/5G Online Relay**, **Tailscale / ZeroTier / Radmin Virtual P2P**, and **Wi-Fi / Mobile Hotspot LAN** multiplayer mod for **Day R Survival 1.920.1.2+** on **Windows, Android, macOS, and Linux** (ModLoader v4.0+).
 
@@ -47,3 +47,7 @@ Built to look and play like official Day R Online while removing official server
 
 1. Install `geiger_lan_coop.zip` in **Geiger Launcher** (Windows, macOS, Linux) or **Geiger Mod Manager** (Android).
 2. Make sure all players in the same room enable the exact same set of gameplay mods (the 5-layer Mod Parity Guard verifies every mod version, script checksum, and item registry automatically on connect).
+
+## Changelog
+
+- **v2.3.2**: Cached mod manifest (`Core.getCachedModManifest` / `Core.invalidateModManifest`) invalidated on host/join session start, and moved `tickHostUdp` manifest lookup lazily inside `getBeacon()` plus UI renders to eliminate per-frame `main.itemlist` hashing while hosting.

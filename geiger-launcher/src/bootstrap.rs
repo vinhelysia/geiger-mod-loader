@@ -492,6 +492,12 @@ local ModAPI = {
     _assetMap = {},
     _assetSource = {},
     _loadingSource = nil,
+    _loadingModId = nil,
+    _hookOwner = setmetatable({}, { __mode = "k" }),
+    _modBootMs = {},
+    _modHookMs = {},
+    _lastResumeDiagMs = nil,
+    _lastResumeDiagSec = nil,
     _assetResolveCache = {},
     _assetOverlayInstalled = false,
     highRamMode = false,
@@ -524,6 +530,13 @@ local ModAPI = {
     _sandboxSelectPage = 1,
     _sandboxUiRegistered = false,
 }
+
+local function nowTimerMs()
+    if system and type(system.getTimer) == "function" then
+        return system.getTimer()
+    end
+    return os.clock() * 1000
+end
 
 local function openOrRotateModLog(path)
     local rf = io.open(path, "rb")
@@ -662,13 +675,20 @@ do
     local objIdCache = setmetatable({}, { __mode = "k" })
     local locIndexCache = setmetatable({}, { __mode = "k" })
 
-    local function registerRawHook(modName, fn)
+    local function registerRawHook(modName, fn, explicitOwner)
         local hooks = ModAPI._moduleHooks[modName]
         if not hooks then
             hooks = {}
             ModAPI._moduleHooks[modName] = hooks
         end
         hooks[#hooks + 1] = fn
+        local owner = explicitOwner
+        if owner == nil then
+            owner = ModAPI._loadingModId
+        end
+        if owner then
+            ModAPI._hookOwner[fn] = owner
+        end
     end
 
     function ModAPI.onModule(modName, fn)
@@ -791,7 +811,7 @@ do
                 end
             end
             return tbl
-        end)
+        end, false)
         return batch
     end
 
@@ -993,7 +1013,7 @@ do
                     end
                 end
                 return tbl
-            end)
+            end, false)
         end
         batch[#batch + 1] = pairsList
     end
@@ -2704,7 +2724,19 @@ function ModAPI._applyHooks(modName, res)
         ModAPI._hooksFired[modName] = (ModAPI._hooksFired[modName] or 0) + 1
         writeModLog("hook fired: " .. tostring(modName) .. " (" .. tostring(#hooks) .. " hook(s))")
         for i = 1, #hooks do
-            local ok, out = pcall(hooks[i], current, modName)
+            local hookFn = hooks[i]
+            local ownerId = ModAPI._hookOwner[hookFn]
+            local prevLoadingId = ModAPI._loadingModId
+            local tHook0 = nil
+            if ownerId then
+                ModAPI._loadingModId = ownerId
+                tHook0 = nowTimerMs()
+            end
+            local ok, out = pcall(hookFn, current, modName)
+            if tHook0 then
+                ModAPI._modHookMs[ownerId] = (ModAPI._modHookMs[ownerId] or 0) + math.max(0, nowTimerMs() - tHook0)
+                ModAPI._loadingModId = prevLoadingId
+            end
             if ok then
                 if out ~= nil then
                     current = out
@@ -2730,6 +2762,17 @@ function ModAPI._sendDiagReport(stage, opts)
         else
             return false
         end
+    end
+    if stage == "resume" then
+        local nowMs = nowTimerMs()
+        local nowSec = os.time()
+        local lastMs = ModAPI._lastResumeDiagMs
+        local lastSec = ModAPI._lastResumeDiagSec
+        if lastMs ~= nil and (nowMs - lastMs) < 30000 and (lastSec == nil or (nowSec >= lastSec and (nowSec - lastSec) < 30)) then
+            return false
+        end
+        ModAPI._lastResumeDiagMs = nowMs
+        ModAPI._lastResumeDiagSec = nowSec
     end
     local okSock, socket = pcall(require, "socket")
     if not okSock or not socket or type(socket.tcp) ~= "function" then
@@ -2767,7 +2810,7 @@ function ModAPI._sendDiagReport(stage, opts)
     if not tcp then
         return false
     end
-    tcp:settimeout(0.45)
+    tcp:settimeout(0.15)
     local okConn = tcp:connect(host, port)
     if not okConn then
         pcall(function() tcp:close() end)
@@ -2778,7 +2821,6 @@ function ModAPI._sendDiagReport(stage, opts)
         .. "\r\nContent-Type: text/plain\r\nConnection: close\r\n\r\n"
         .. reportBody
     pcall(function() tcp:send(req) end)
-    pcall(function() tcp:receive(256) end)
     pcall(function() tcp:close() end)
     return true
 end
@@ -3872,6 +3914,7 @@ do
             end
 
             ModAPI._loadingSource = mod.source
+            ModAPI._loadingModId = mod.id
             if hasDeclarativePayload(mod.payload) then ModAPI._applyJsonPayload(mod.payload, mod.label) end
             pendingFrameworks = {}
             if mod.script then
@@ -3920,6 +3963,7 @@ do
                     scriptCode, scriptPath = readFileBytes(mod.script, mod.base)
                 end
                 if scriptCode ~= nil or mod.explicit or not mod.payload then
+                    local tScript0 = nowTimerMs()
                     local ok, err, compiledFn = loadLuaScript(mod.script, mod.base, mod.meta, scriptCode, scriptPath)
                     if not ok and usedBytecode then
                         -- Safety fallback: if cached bytecode ever fails, reload fresh Lua source directly
@@ -3927,16 +3971,20 @@ do
                         local fallbackCode, fallbackPath = readFileBytes(mod.script, mod.base)
                         if fallbackCode ~= nil then
                             scriptPath = fallbackPath
+                            tScript0 = nowTimerMs()
                             ok, err, compiledFn = loadLuaScript(mod.script, mod.base, mod.meta, fallbackCode, fallbackPath)
                         end
                     end
+                    local scriptElapsedMs = math.max(0, nowTimerMs() - tScript0)
                     if not ok then
                         ModAPI._loadingSource = nil
+                        ModAPI._loadingModId = nil
                         pendingFrameworks = nil
                         mod.state = "failed"
                         writeModLog("error running `" .. mod.id .. "`: " .. tostring(err), true)
                         return
                     end
+                    ModAPI._modBootMs[mod.id] = (ModAPI._modBootMs[mod.id] or 0) + scriptElapsedMs
                     if not usedBytecode and type(compiledFn) == "function" then
                         local srcForCache = (type(scriptPath) == "string" and scriptPath ~= "" and scriptPath) or candAbs
                         local wroteCentral = writeCentralBytecode(safeCacheKey, srcForCache, compiledFn)
@@ -3963,10 +4011,11 @@ do
                             end
                         end
                     end
-                    writeModLog("loaded Lua mod `" .. tostring(mod.meta.name or mod.id) .. "` (" .. mod.id .. ")" .. (usedBytecode and " [luac-cached]" or ""))
+                    writeModLog("loaded Lua mod `" .. tostring(mod.meta.name or mod.id) .. "` (" .. mod.id .. ")" .. (usedBytecode and " [luac-cached]" or "") .. string.format(" in %.1f ms", scriptElapsedMs))
                 end
             end
             ModAPI._loadingSource = nil
+            ModAPI._loadingModId = nil
             for id, entry in pairs(pendingFrameworks) do ModAPI._frameworks[id] = entry end
             pendingFrameworks = nil
             mod.state = "loaded"
@@ -3983,6 +4032,29 @@ do
         local tEnd = (system and type(system.getTimer) == "function" and system.getTimer()) or (os.clock() * 1000)
         local elapsedMs = math.max(0, tEnd - tStart)
         writeModLog(string.format("ready: loaded %d mod(s) in %.1f ms (bytecode_hits=%d)", #ModAPI.loadedMods, elapsedMs, ModAPI._bytecodeCacheHits or 0))
+        if #ModAPI.loadedMods > 0 then
+            local ranked = {}
+            for i = 1, #ModAPI.loadedMods do
+                local m = ModAPI.loadedMods[i]
+                local mid = tostring(m.id)
+                local lMs = ModAPI._modBootMs[mid] or 0
+                local hMs = ModAPI._modHookMs[mid] or 0
+                ranked[#ranked + 1] = { id = mid, loadMs = lMs, hookMs = hMs, totalMs = lMs + hMs }
+            end
+            table.sort(ranked, function(a, b)
+                if a.totalMs ~= b.totalMs then
+                    return a.totalMs > b.totalMs
+                end
+                return a.id < b.id
+            end)
+            local topParts = {}
+            local limit = math.min(8, #ranked)
+            for i = 1, limit do
+                local r = ranked[i]
+                topParts[i] = string.format("%s %.1fms (+hooks %.1fms)", r.id, r.loadMs, r.hookMs)
+            end
+            writeModLog("boot_top: " .. table.concat(topParts, ", "))
+        end
         ModAPI._flushLogs()
         pcall(ModAPI._sendDiagReport, "discover", opts)
     end
@@ -4268,6 +4340,10 @@ do
         return out
     end
 
+    local sandboxCityOwnersCache = nil
+    local sandboxCityOwnersCount = -1
+    local EMPTY_SANDBOX_OWNERS = {}
+
     function ModAPI.registerSandboxMap(def)
         if type(def) ~= "table" then
             return false, "definition must be a table"
@@ -4300,6 +4376,8 @@ do
         }
         ModAPI._sandboxMapsById[entry.id] = entry
         ModAPI._sandboxMaps[#ModAPI._sandboxMaps + 1] = entry
+        sandboxCityOwnersCache = nil
+        sandboxCityOwnersCount = -1
         return true
     end
 
@@ -4344,6 +4422,8 @@ do
             end
             return a.id < b.id
         end)
+        sandboxCityOwnersCache = nil
+        sandboxCityOwnersCount = -1
         local out = {}
         for i, entry in ipairs(ModAPI._sandboxMaps) do
             local avail, reason = evalAvailability(entry)
@@ -4362,12 +4442,22 @@ do
     end
 
     local function getSandboxCityOwners()
+        local maps = ModAPI._sandboxMaps
+        local count = #maps
+        if count == 0 then
+            return EMPTY_SANDBOX_OWNERS
+        end
+        if sandboxCityOwnersCache ~= nil and sandboxCityOwnersCount == count then
+            return sandboxCityOwnersCache
+        end
         local owners = {}
-        for _, mapDef in ipairs(ModAPI._sandboxMaps) do
+        for _, mapDef in ipairs(maps) do
             for _, c in ipairs(mapDef.cities) do
                 owners[c.id] = mapDef.id
             end
         end
+        sandboxCityOwnersCache = owners
+        sandboxCityOwnersCount = count
         return owners
     end
 
@@ -4388,12 +4478,15 @@ do
     end
 
     local function isAreaAllowedInCurrentMode(area)
+        local active = ModAPI._activeSandboxMap
+        if active == nil and #ModAPI._sandboxMaps == 0 then
+            return true
+        end
         if type(area) ~= "table" then
             return true
         end
         local owners = getSandboxCityOwners()
         local ownerMapId = isSandboxArea(area, owners)
-        local active = ModAPI._activeSandboxMap
 
         if active == nil then
             if ownerMapId ~= nil then

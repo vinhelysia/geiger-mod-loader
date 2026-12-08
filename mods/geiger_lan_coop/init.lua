@@ -1,4 +1,4 @@
--- Geiger Online & LAN Co-op (geiger_lan_coop v2.3.1)
+-- Geiger Online & LAN Co-op (geiger_lan_coop v2.3.2)
 -- Authentic Day R Online mechanics over 4G/5G HTTPS Relay, Tailscale/ZeroTier/Radmin P2P, and Wi-Fi / LAN across Windows, Android, macOS, and Linux.
 -- Features:
 --   - Exact vanilla Day R Online map player icons (playerOnline + green party range + speech bubbles + Global Map pins)

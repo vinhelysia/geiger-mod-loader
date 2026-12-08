@@ -776,7 +776,7 @@ local function drawJoinColumn(view, g, cx, colW, colH, S, promptInput)
     })
     y = y + scanH + floor(10 * S)
 
-    local man = view._manifest or Core.buildModManifest(view.ModAPI)
+    local man = view._manifest or Core.getCachedModManifest(view.ModAPI)
     local modCount = tonumber(man.gameplayModCount) or #(man.entries or {})
     local noteH = floor(34 * S)
     local listBot = colH * 0.5 - pad - noteH
@@ -2098,7 +2098,7 @@ function UI.create(ModAPI, Core, ctrl, Bridge)
         winGrp.x, winGrp.y = vp.cx, vp.cy
         buildLeatherSheet(winGrp, 0, 0, winW, winH, S, { 0.98, 0.90, 0.79, 1 }, true)
 
-        local man = Core.buildModManifest(view.ModAPI)
+        local man = Core.getCachedModManifest(view.ModAPI)
         view._manifest = man
 
         local isSubPage = inSettings or tab == "trade" or tab == "p2p_guide" or tab == "host_save_choice"

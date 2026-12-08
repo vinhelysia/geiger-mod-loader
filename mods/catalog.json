@@ -1495,16 +1495,16 @@
     {
       "id": "geiger_lan_coop",
       "name": "Geiger Online & LAN Co-op",
-      "version": "2.3.1",
+      "version": "2.3.2",
       "author": "VinhElysia",
       "description": "Play Day R together across 4G/5G Mobile Data & Internet (zero-app HTTPS Online Relay with 7-char Room Codes), Tailscale / ZeroTier / Radmin Virtual P2P, or local Wi-Fi / Hotspot across Windows, Android, macOS, and Linux. Features a dedicated Online/Co-op Save isolated from your Offline single-player save, Host choice to import their Offline save, Host Accept/Reject approval for friends requesting to bring their Offline save, official Day R Online map player icons, unrestricted native chat, separate per-player building loot, unrestricted ground-drop & inbox parcels, co-op battle allies, optional Room Password & Host Kick, 5-layer symmetric Mod Parity Guard, and automatic English / Vietnamese UI.",
       "kind": "folder",
       "entry": "init.lua",
       "dependencies": [],
-      "total_bytes": 481996,
+      "total_bytes": 483410,
       "zip_path": "mod_packages/geiger_lan_coop.zip",
-      "zip_size": 139111,
-      "zip_sha256": "9a72451d256704ea06b593b3e5ba3548490b41c2ea63791747cf603c3a834a56",
+      "zip_size": 139469,
+      "zip_sha256": "62d24498705fb1f95b558aa9a4f138b6868b837acc09aa4318fad535a146182c",
       "files": [
         {
           "path": "PLAYER_GUIDE_VI_EN.md",
@@ -1514,7 +1514,7 @@
         {
           "path": "README.md",
           "repo_path": "mods/geiger_lan_coop/README.md",
-          "size": 7216
+          "size": 7512
         },
         {
           "path": "icon.png",
@@ -1529,7 +1529,7 @@
         {
           "path": "lan_core.lua",
           "repo_path": "mods/geiger_lan_coop/lan_core.lua",
-          "size": 242489
+          "size": 243599
         },
         {
           "path": "lan_online_bridge.lua",
@@ -1539,7 +1539,7 @@
         {
           "path": "lan_ui.lua",
           "repo_path": "mods/geiger_lan_coop/lan_ui.lua",
-          "size": 102113
+          "size": 102121
         },
         {
           "path": "mod.json",
@@ -3181,21 +3181,21 @@
     {
       "id": "vietnamese_translation",
       "name": "Vietnamese Translation (Tiếng Việt 100%)",
-      "version": "2.1.1",
+      "version": "2.1.2",
       "author": "VinhElysia",
       "description": "Adds Tiếng Việt (Vietnamese) with a native Vietnam flag directly into Day R's Language Settings alongside genuine English and all base languages, with instant live language switching, full Vietnamese diacritic font support, 19,830+ base game strings, and 100% Vietnamese localization for Geiger LAN Co-op, Wasteland PMC Squadmate, and all companion mods.",
       "kind": "folder",
       "entry": "init.lua",
       "dependencies": [],
-      "total_bytes": 2997618,
+      "total_bytes": 3000307,
       "zip_path": "mod_packages/vietnamese_translation.zip",
-      "zip_size": 862116,
-      "zip_sha256": "bcd36467c8c828e298045d3edb188bc6cb82bd958acdc6ebdf207b18e0c0a304",
+      "zip_size": 862643,
+      "zip_sha256": "7032d2a7f73982f92b6bc2d2905b7ccaf5644c4beb4e685af97014ac2b45b298",
       "files": [
         {
           "path": "README.md",
           "repo_path": "mods/vietnamese_translation/README.md",
-          "size": 3115
+          "size": 3483
         },
         {
           "path": "icon.png",
@@ -3210,7 +3210,7 @@
         {
           "path": "init.lua",
           "repo_path": "mods/vietnamese_translation/init.lua",
-          "size": 33702
+          "size": 36023
         },
         {
           "path": "mod.json",

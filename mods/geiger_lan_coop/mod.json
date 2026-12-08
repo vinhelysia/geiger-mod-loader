@@ -1,7 +1,7 @@
 {
   "id": "geiger_lan_coop",
   "name": "Geiger Online & LAN Co-op",
-  "version": "2.3.1",
+  "version": "2.3.2",
   "author": "VinhElysia",
   "game_version": "1.920.1.2+",
   "description": "Play Day R together across 4G/5G Mobile Data & Internet (zero-app HTTPS Online Relay with 7-char Room Codes), Tailscale / ZeroTier / Radmin Virtual P2P, or local Wi-Fi / Hotspot across Windows, Android, macOS, and Linux. Features a dedicated Online/Co-op Save isolated from your Offline single-player save, Host choice to import their Offline save, Host Accept/Reject approval for friends requesting to bring their Offline save, official Day R Online map player icons, unrestricted native chat, separate per-player building loot, unrestricted ground-drop & inbox parcels, co-op battle allies, optional Room Password & Host Kick, 5-layer symmetric Mod Parity Guard, and automatic English / Vietnamese UI.",

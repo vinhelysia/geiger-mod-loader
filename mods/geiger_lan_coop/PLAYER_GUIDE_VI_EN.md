@@ -1,4 +1,4 @@
-# GEIGER ONLINE & LAN CO-OP (v2.3.1) - HƯỚNG DẪN NGƯỜI CHƠI & XỬ LÝ LỖI (TIẾNG VIỆT + ENGLISH)
+# GEIGER ONLINE & LAN CO-OP (v2.3.2) - HƯỚNG DẪN NGƯỜI CHƠI & XỬ LÝ LỖI (TIẾNG VIỆT + ENGLISH)
 
 Tài liệu này gồm 2 phần:
 - **PHẦN 1 (TIẾNG VIỆT)**: Hướng dẫn chơi chung 4G / Wi-Fi / P2P, cách tự tạo Máy chủ 4G riêng miễn phí và cách sửa mọi lỗi thường gặp.

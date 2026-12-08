@@ -1,4 +1,4 @@
--- Geiger LAN Co-op Core Engine (geiger_lan_coop v2.3.1)
+-- Geiger LAN Co-op Core Engine (geiger_lan_coop v2.3.2)
 -- Cross-platform Lua 5.1 non-blocking TCP/UDP transport, zero-config auto-identity,
 -- mod parity check, dedicated Online/Co-op Save isolation & Host-approved Offline Save import,
 -- separate per-player loot & atomic Host Vault sync,
@@ -12,7 +12,7 @@ local sbyte, schar, sfind, sformat, sgmatch, sgsub, slower, ssub, supper =
     string.byte, string.char, string.find, string.format, string.gmatch, string.gsub, string.lower, string.sub, string.upper
 local tconcat, tremove, tsort = table.concat, table.remove, table.sort
 
-M.VERSION = "2.3.1"
+M.VERSION = "2.3.2"
 M.PROTOCOL_VERSION = 2
 M.DEFAULT_TCP_PORT = 47895
 M.DEFAULT_UDP_PORT = 47896
@@ -1920,6 +1920,14 @@ local function normalizeGameVersionMajorMinor(verStr)
     return ""
 end
 
+local cachedModManifest = nil
+local cachedModManifestLoadedCount = -1
+
+function M.invalidateModManifest()
+    cachedModManifest = nil
+    cachedModManifestLoadedCount = -1
+end
+
 function M.buildModManifest(ModAPI)
     local entries = {}
     local modRecords = {}
@@ -1974,7 +1982,7 @@ function M.buildModManifest(ModAPI)
     local paritySeed = sformat("mods_v2|proto=%d|world=%s|mods=%s",
         M.PROTOCOL_VERSION, worldId, tconcat(entries, ";"))
 
-    return {
+    local manifest = {
         schema = 2,
         proto = M.PROTOCOL_VERSION,
         gameVersion = gameVer,
@@ -1987,6 +1995,26 @@ function M.buildModManifest(ModAPI)
         gameplayModCount = #modRecords,
         hash = M.wireHash(paritySeed),
     }
+    cachedModManifest = manifest
+    cachedModManifestLoadedCount = #loaded
+    return manifest
+end
+
+function M.getCachedModManifest(ModAPI)
+    local loaded = (ModAPI and type(ModAPI.loadedMods) == "table") and ModAPI.loadedMods or nil
+    local loadedLen = loaded and #loaded or 0
+    if cachedModManifest ~= nil
+        and loadedLen == cachedModManifestLoadedCount
+        and cachedModManifest.worldId == M.getActiveWorldId(ModAPI)
+        and not (cachedModManifest.itemCount == 0
+            and type(_G.main) == "table"
+            and type(_G.main.itemlist) == "table"
+            and type(_G.main.itemlist.table) == "table"
+            and next(_G.main.itemlist.table) ~= nil)
+    then
+        return cachedModManifest
+    end
+    return M.buildModManifest(ModAPI)
 end
 
 local function parseManifestModsMap(manifestOrEntries)
@@ -4761,6 +4789,7 @@ function M.createController(ModAPI, savedCfg)
         end
 
         ctrl.enterHostCoopSaveMode(hostSaveMode)
+        M.invalidateModManifest()
 
         ctrl.persistConfig()
         rebuildHostRosterAndBroadcast(true)
@@ -4795,6 +4824,7 @@ function M.createController(ModAPI, savedCfg)
         ctrl.parcelSeq = #ctrl.hostParcels + 1
 
         ctrl.enterHostCoopSaveMode(hostSaveMode)
+        M.invalidateModManifest()
         ctrl.persistConfig()
         rebuildHostRosterAndBroadcast(true)
         notifyParcels(false)
@@ -4854,6 +4884,7 @@ function M.createController(ModAPI, savedCfg)
         end
         ctrl.connectInput = formattedCode
         ctrl.stopAll(M.tr("Joining Online Room ", "Đang vào Phòng Online ") .. formattedCode .. "...", false)
+        M.invalidateModManifest()
 
         ctrl.mode = "client"
         ctrl.isRelaySession = true
@@ -4937,6 +4968,7 @@ function M.createController(ModAPI, savedCfg)
         end
         ctrl.connectInput = tostring(endpointStr or (ip .. ":" .. tostring(port)))
         ctrl.stopAll("Joining friend's room...", false)
+        M.invalidateModManifest()
 
         local sock, errC = socketLib.tcp()
         if not sock then
@@ -5391,10 +5423,10 @@ function M.createController(ModAPI, savedCfg)
 
     local function tickHostUdp(now)
         if not ctrl.hostUdp or not jsonLib then return end
-        local man = M.buildModManifest(ModAPI)
         local beaconStr = nil
         local function getBeacon()
             if not beaconStr then
+                local man = M.getCachedModManifest(ModAPI)
                 beaconStr = jsonLib.encode({
                     magic = M.BEACON_MAGIC,
                     roomName = ctrl.roomName,

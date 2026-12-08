@@ -9,7 +9,7 @@ end
 local unpack = table.unpack or unpack
 
 local MOD_ID = "vietnamese_translation"
-local MOD_VERSION = "2.1.1"
+local MOD_VERSION = "2.1.2"
 local VI_FONT_FILE = "freemono_bold.ttf"
 local VI_FONT_NAME = "freemono_bold"
 local CACHE_FILE = "dayr_vi_dict_v2.cache"
@@ -30,15 +30,35 @@ if ModAPI and type(ModAPI.registerAssets) == "function" then
     })
 end
 
-local function isVietnameseActive()
+local viActiveCached = false
+local viPacksLoaded = false
+local ensureTranslationPacksLoaded
+
+local function readSettingLanguage()
     local m = _G.main
     if type(m) == "table" and type(m.setting) == "table" and type(m.setting.get) == "function" then
         local okL, lang = pcall(m.setting.get, m.setting, "language")
         if okL and type(lang) == "string" and lang ~= "" then
-            return lang == "vi"
+            return lang
         end
     end
-    return false
+    return nil
+end
+
+local function refreshViActiveCache(explicitLang)
+    if type(explicitLang) == "string" and explicitLang ~= "" then
+        viActiveCached = (explicitLang == "vi")
+        return viActiveCached
+    end
+    local lang = readSettingLanguage()
+    if lang ~= nil then
+        viActiveCached = (lang == "vi")
+    end
+    return viActiveCached
+end
+
+local function isVietnameseActive()
+    return viActiveCached
 end
 
 -- Detect Vietnamese-specific UTF-8 multi-byte sequences so "Tiếng Việt" renders cleanly even when game is in EN/RU
@@ -91,28 +111,39 @@ local function installFontRedirect()
 
     if type(display) == "table" and type(display.newText) == "function" then
         local origNewText = display.newText
-        display.newText = function(...)
-            local n = select("#", ...)
-            local args = { ... }
-            if n >= 1 and type(args[1]) == "table" then
-                local opts = args[1]
-                local needVi = isVietnameseActive() or hasVietnameseChars(opts.text)
-                if needVi and opts.font ~= nil and remapFont(opts.font, true) ~= opts.font then
-                    local copy = {}
-                    for k, v in pairs(opts) do
-                        copy[k] = v
-                    end
-                    copy.font = remapFont(opts.font, true)
-                    args[1] = copy
+        display.newText = function(a1, ...)
+            local extraCount = select("#", ...)
+            if extraCount == 0 and type(a1) == "table" then
+                if not viActiveCached and not hasVietnameseChars(a1.text) then
+                    return origNewText(a1)
                 end
-            else
-                local txtArg = (type(args[1]) == "string" and args[1]) or (type(args[2]) == "string" and args[2]) or ""
-                if isVietnameseActive() or hasVietnameseChars(txtArg) then
-                    for i = 1, n do
-                        if type(args[i]) == "string" and BAD_FONTS[slower(args[i])] then
-                            args[i] = VI_FONT_FILE
+                local origFont = a1.font
+                if origFont ~= nil then
+                    local mapped = remapFont(origFont, true)
+                    if mapped ~= origFont then
+                        local copy = {}
+                        for k, v in pairs(a1) do
+                            copy[k] = v
                         end
+                        copy.font = mapped
+                        return origNewText(copy)
                     end
+                end
+                return origNewText(a1)
+            end
+
+            local a2 = (...)
+            local txtArg = (type(a1) == "string" and a1) or (type(a2) == "string" and a2) or nil
+            if not viActiveCached and not hasVietnameseChars(txtArg) then
+                return origNewText(a1, ...)
+            end
+
+            local n = extraCount + 1
+            local args = { a1, ... }
+            local fontStartIdx = (type(a1) == "string") and 2 or 3
+            for i = fontStartIdx, n do
+                if type(args[i]) == "string" and BAD_FONTS[slower(args[i])] then
+                    args[i] = VI_FONT_FILE
                 end
             end
             return origNewText(unpack(args, 1, n))
@@ -423,7 +454,7 @@ local function loadTranslationPacks()
     local manifest = decodeJsonSafe(manifestRaw)
     if type(manifest) ~= "table" then
         ModAPI.log(MOD_ID .. ": failed to load translations/manifest.json")
-        return
+        return false
     end
     local okLfs, lfs = pcall(require, "lfs")
     if not okLfs then
@@ -435,7 +466,7 @@ local function loadTranslationPacks()
             VI_MAP[VI_FLAG_STRINGS[i][1]] = VI_FLAG_STRINGS[i][2]
         end
         ModAPI.log(string.format("%s: loaded %d translation key(s) [dict-cache]", MOD_ID, VI_COUNT))
-        return
+        return true
     end
     local loadedPacks = 0
     local stampParts = {}
@@ -466,9 +497,21 @@ local function loadTranslationPacks()
         writeDictCache("VIDICT2:" .. MOD_VERSION .. ":" .. table.concat(stampParts, ","))
     end
     ModAPI.log(string.format("%s: loaded %d translation key(s) from %d pack(s)", MOD_ID, VI_COUNT, loadedPacks))
+    return true
 end
 
-loadTranslationPacks()
+ensureTranslationPacksLoaded = function()
+    if viPacksLoaded then
+        return
+    end
+    if loadTranslationPacks() then
+        viPacksLoaded = true
+    end
+end
+
+if refreshViActiveCache() then
+    ensureTranslationPacksLoaded()
+end
 
 -- 1. Inject "vi" into Day R's native languageList (top row right beside Russian & English!)
 ModAPI.onModule("lib.config.game_config", function(cfg)
@@ -520,6 +563,7 @@ end)
 
 -- 4. Register virtual lib.localization.vi & lib.localization.vi_v2 modules without mutating English!
 local function buildTranslatedFromEnglish(enModName, includeFlagMeta)
+    ensureTranslationPacksLoaded()
     local okEn, enTbl = pcall(require, enModName)
     local out = {}
     local seen = {}
@@ -626,6 +670,7 @@ local function syncViStringsOnGlobal()
     if not isVietnameseActive() then
         return 0
     end
+    ensureTranslationPacksLoaded()
     local patched = 0
     for k, v in pairs(VI_MAP) do
         if patchStringsTree(gs, k, v) then
@@ -692,6 +737,9 @@ local function applyLanguageLive(langId)
             pcall(m.setting.save, m.setting)
         end
     end
+    if refreshViActiveCache(langId) then
+        ensureTranslationPacksLoaded()
+    end
 
     if type(package) == "table" and type(package.loaded) == "table" then
         package.loaded["lib.language_strings.language_generated"] = nil
@@ -728,9 +776,29 @@ local function applyLanguageLive(langId)
     return true
 end
 
--- Hook language_master:load so first-install migration + vi flag metadata + companion mod translations run seamlessly
+local function hookLiveSettingEdit()
+    local m = _G.main
+    local st = type(m) == "table" and m.setting or nil
+    if type(st) ~= "table" or type(st.edit) ~= "function" or st._viEditWrapped then
+        return
+    end
+    st._viEditWrapped = true
+    local origEdit = st.edit
+    st.edit = function(self, key, val, ...)
+        local res = origEdit(self, key, val, ...)
+        if key == "language" then
+            if refreshViActiveCache(type(val) == "string" and val or nil) then
+                ensureTranslationPacksLoaded()
+            end
+        end
+        return res
+    end
+end
+
+-- Hook language_master:load so first-install migration + cached language state + lazy VI pack load run seamlessly
 if ModAPI and type(ModAPI.wrapMethod) == "function" then
     ModAPI.wrapMethod("lib.language_strings.language_master", "load", function(origLoad, self, ...)
+        hookLiveSettingEdit()
         if ModAPI and type(ModAPI.loadData) == "function" and type(ModAPI.saveData) == "function" then
             local m = _G.main
             if type(m) == "table" and type(m.setting) == "table" and type(m.setting.edit) == "function" then
@@ -745,10 +813,16 @@ if ModAPI and type(ModAPI.wrapMethod) == "function" then
                 end
             end
         end
+        if refreshViActiveCache() then
+            ensureTranslationPacksLoaded()
+        end
         if type(package) == "table" and type(package.loaded) == "table" then
             package.loaded["lib.language_strings.language_generated"] = nil
         end
         local res = origLoad(self, ...)
+        if refreshViActiveCache() then
+            ensureTranslationPacksLoaded()
+        end
         if ModAPI and type(ModAPI._applyBootStringsToGlobal) == "function" then
             pcall(ModAPI._applyBootStringsToGlobal)
         end
@@ -899,21 +973,32 @@ end)
 
 ModAPI.onGameBoot(function()
     installFontRedirect()
+    hookLiveSettingEdit()
     pcall(installLiveLanguageDialogHook)
-    local curLang = (_G.main and _G.main.setting and _G.main.setting.get and _G.main.setting:get("language")) or "en"
-    syncLanguageButtonFlags(curLang)
+    local curLang = readSettingLanguage()
+    if refreshViActiveCache(curLang) then
+        ensureTranslationPacksLoaded()
+    end
+    local effectiveLang = curLang or "en"
+    syncLanguageButtonFlags(effectiveLang)
     local patchedBoot = syncViStringsOnGlobal()
     if timer and type(timer.performWithDelay) == "function" then
         timer.performWithDelay(60, function()
             pcall(installLiveLanguageDialogHook)
+            if refreshViActiveCache() then
+                ensureTranslationPacksLoaded()
+            end
             syncViStringsOnGlobal()
         end)
         timer.performWithDelay(450, function()
+            if refreshViActiveCache() then
+                ensureTranslationPacksLoaded()
+            end
             syncViStringsOnGlobal()
         end)
     end
     ModAPI.log(string.format("%s: boot ready v%s (lang=%s, runtime_vi_synced=%d, dict=%d)",
-        MOD_ID, MOD_VERSION, tostring(curLang), patchedBoot, VI_COUNT))
+        MOD_ID, MOD_VERSION, tostring(effectiveLang), patchedBoot, VI_COUNT))
 end)
 
 _G.DayRVietnamese = {
