@@ -1,10 +1,10 @@
 {
   "id": "abundant_scavenging",
   "name": "Abundant Building & Landmark Loot",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "VinhElysia",
   "game_version": "1.920.1.2+",
-  "description": "Breaks the 8-slot building and landmark scavenging ceiling for Day R Loot UI Framework / Geiger Loot UI Framework. Unpacks cramped multi-item vanilla pools, adds lore-accurate archetype loot slots (12-16+ distinct items per building and 9-14+ per world landmark), preserves vanilla un-chanced worth budgets, auto-scrolls the UI grid during search steps, and dynamically distributes items from any installed weapon, ammo, stim, food, or gear mods.",
+  "description": "Adds a large variety pool of lore-accurate loot to Day R buildings and world landmarks for Day R Loot UI Framework / Geiger Loot UI Framework. Vanilla slots always show; extra slots roll per building, so going past the vanilla 8-card limit is a lucky find (10-38% by building type, up to +3 cards) instead of every search. Unpacks cramped vanilla pools, keeps vanilla rare-find odds through per-roll worth compensation, auto-scrolls the UI grid during search steps, and distributes items from any installed weapon, ammo, stim, food, or gear mods.",
   "icon": "icon.png",
   "entry": "init.lua",
   "dependencies": [

@@ -1,4 +1,4 @@
--- Abundant Building & Landmark Loot (abundant_scavenging v1.0.0)
+-- Abundant Building & Landmark Loot (abundant_scavenging v1.1.0)
 -- Target Build: Day R Survival 1.920.1.2+ (Solar2D / Lua 5.1, ModLoader v3.2+ / v4.0)
 -- Designed for Geiger Loot UI Framework / Day R Loot UI Framework.
 
@@ -11,7 +11,7 @@ local unpack = table.unpack or unpack
 local floor, ceil, max, min, abs = math.floor, math.ceil, math.max, math.min, math.abs
 
 local MOD_ID = "abundant_scavenging"
-local MOD_VERSION = "1.0.0"
+local MOD_VERSION = "1.1.0"
 
 -- ============================================================================
 -- Build-Verified Configuration (Measured from dayr_patched.car 1.920.1.2)
@@ -29,7 +29,56 @@ local CONFIG = {
     worthBufferPerSlot = 24,        -- Initial pre-boot buffer before exact itemWorth pass
     splitChanceScale = 0.85,        -- Preserves expected drop economy when unpacking pools
     maxModdedSlotsPerBuilding = 3,  -- Keeps modded-heavy loadouts readable (<= 3 extra slots)
-    maxModdedRowsPerLandmark = 3,   -- Up to 3 modded bonus rows per world landmark
+    maxModdedRowsPerLandmark = 1,   -- Modded rows swap into a landmark's rolled bonus seats
+
+    -- v1.1.0 card-count balance.
+    -- Vanilla loot_logic.getMinilocLoot only offers the ad-TV bonus card when a building
+    -- rolls < 8 cards, so 8 is the native ceiling. Every chanced slot becomes a visible
+    -- card (rare defaults to 1 in loot_item_default), so v1.0.0 showed 12-16 cards on
+    -- every search. Slots past the vanilla base are now a variety pool: each building
+    -- instance rolls which of them appear, inside vanilla's cell-seeded RNG window
+    -- (getAreaLootList -> math.randomseed(x, y, cellNum, lock)), so a building's loot is
+    -- stable on re-entry exactly like vanilla.
+    softCardCap = 8,                -- Native ceiling; bonus seats below it use fillChance
+    fillChance = 0.70,              -- Per bonus seat while a building is under 8 cards
+    overflowChainChance = 0.40,     -- Each further card after the first overflow card
+    maxOverflowCards = 3,           -- Hard ceiling: max(8, vanilla base) + 3
+    defaultOverflowChance = 0.22,   -- Chance a search shows more than 8 cards
+    bigBaseOverflowScale = 0.5,     -- Vanilla tables already above 8 slots (civic/industrial/science)
+    bigBaseMaxOverflowCards = 1,
+
+    overflowChanceByArchetype = {
+        road_vehicle = 0.10,
+        ruins_wreck = 0.15,
+        mutant_lair = 0.18,
+        residential = 0.20,
+        residential_locked = 0.30,
+        food_service = 0.22,
+        medical = 0.28,
+        automotive = 0.22,
+        industrial = 0.25,
+        science_edu = 0.22,
+        civic_office = 0.25,
+        atelier = 0.18,
+        electronics = 0.20,
+        commercial = 0.20,
+        hunting_police = 0.30,
+        military_bunker = 0.38,
+        bandit_camp = 0.30,
+    },
+
+    landmarkOverflowChanceByArchetype = {
+        bunker = 0.30,
+        bandit_base = 0.30,
+        checkpoint = 0.22,
+        medical = 0.25,
+        garage = 0.20,
+        school = 0.18,
+        hunter = 0.22,
+        atelier = 0.15,
+        mutant_hive = 0.18,
+        house = 0.15,
+    },
 
     targetSlotsByArchetype = {
         road_vehicle = 6,
@@ -230,10 +279,17 @@ local STATS = {
     moddedSlotsAdded = 0,
     moddedLandmarkRowsAdded = 0,
     worthCompensated = 0,
+    buildingRolls = 0,
+    buildingBonusCards = 0,
+    buildingOverflowRolls = 0,
+    landmarkBonusRows = 0,
+    landmarkOverflowSites = 0,
 }
 
 local BASE_MINILOC_WORTH = {}
 local BASE_SLOT_COUNTS = {}
+local SLOT_EXTRA_WORTH = {}      -- [minilocId][slotIdx] = expected chance * worth of a bonus slot
+local LANDMARK_BASE_ROWS = {}    -- [locationId] = vanilla row count (rows past it are bonus rows)
 
 local function resolveLootFramework()
     if type(ModAPI.getFramework) ~= "function" then
@@ -712,6 +768,39 @@ local function isVariantOnlySlot(slot)
     return true
 end
 
+-- A slot holding any drop without `chance` is a vanilla rare-find slot (guitar, samovar,
+-- bayan, skeleton...). Those resolve through the worth budget; splitting them would double
+-- the building's rare-find rolls, so they stay whole.
+local function slotHasUnchancedDrop(slot)
+    if type(slot) ~= "table" then
+        return false
+    end
+    for _, drop in ipairs(slot) do
+        if type(drop) == "string" then
+            return true
+        end
+        if type(drop) == "table" and type(drop.chance) ~= "number" then
+            return true
+        end
+    end
+    return false
+end
+
+-- Deterministic 0..1 roll for patch-time decisions (unique world landmarks).
+local function hashString(s)
+    local h = 0
+    for i = 1, #s do
+        h = (h * 31 + string.byte(s, i)) % 1000003
+    end
+    return h
+end
+
+local function hashRoll(key)
+    local h = hashString(key)
+    h = (h * 7919 + 104729) % 1000003
+    return (h % 10000) / 10000
+end
+
 local function isItemValidIfBooted(itemId)
     if type(itemId) ~= "string" or itemId == "" then
         return false
@@ -740,7 +829,8 @@ local function unpackCrampedVanillaSlots(entry, targetCap)
             break
         end
         local slot = itemList[sIdx]
-        if type(slot) == "table" and #slot >= 3 and not isVariantOnlySlot(slot) then
+        if type(slot) == "table" and #slot >= 3 and not isVariantOnlySlot(slot)
+           and not slotHasUnchancedDrop(slot) then
             local splitAt = ceil(#slot * 0.5)
             if splitAt >= 1 and splitAt < #slot then
                 local keep, extra = {}, {}
@@ -790,6 +880,110 @@ local function appendCuratedVanillaSlots(entry, archetype, targetSlots)
         end
     end
     return added
+end
+
+-- ============================================================================
+-- Card-Count Rolls (v1.1.0)
+-- ============================================================================
+-- Cards past the soft cap: first card at overflowChance, each further one at
+-- overflowChainChance, never more than maxOverflowCards. rng() returns 0 <= x < 1.
+local function rollOverflowCount(overflowChance, rng, maxCards)
+    maxCards = maxCards or CONFIG.maxOverflowCards
+    if maxCards <= 0 or rng() >= overflowChance then
+        return 0
+    end
+    local n = 1
+    while n < maxCards and rng() < CONFIG.overflowChainChance do
+        n = n + 1
+    end
+    return n
+end
+
+-- World landmarks are unique sites, so a deterministic per-id roll at patch time is
+-- indistinguishable from a live roll and needs no runtime hook.
+local function rollLandmarkRowCap(id, arch, origRows, target)
+    local salt = 0
+    local function rng()
+        salt = salt + 1
+        return hashRoll(id .. "#" .. salt)
+    end
+    local cap = origRows
+    local soft = max(CONFIG.softCardCap, origRows)
+    for _ = origRows + 1, soft do
+        if rng() < CONFIG.fillChance then
+            cap = cap + 1
+        end
+    end
+    local oc = CONFIG.landmarkOverflowChanceByArchetype[arch] or CONFIG.defaultOverflowChance
+    cap = cap + rollOverflowCount(oc, rng)
+    return min(cap, max(target, origRows))
+end
+
+-- The engine's math.random is a CRT LCG: after math.randomseed(s) the k-th draw moves
+-- almost linearly with s (measured in-engine: draw 11 = 204,205,206,208,209,210 for
+-- s = 1001..1006), and getAreaLootList seeds neighbouring buildings with neighbouring
+-- values. Three draws from the seeded stream keep the result stable per building; hashing
+-- them with the id into a Park-Miller stream breaks the cross-building correlation.
+local PM_MOD = 2147483647
+
+local function newBuildingRng(id)
+    local d1, d2, d3 = math.random(32767), math.random(32767), math.random(32767)
+    local state = hashString(id .. ":" .. d1 .. ":" .. d2 .. ":" .. d3) + 1
+    local function nextUnit()
+        state = (state * 48271) % PM_MOD
+        return (state - 1) / (PM_MOD - 1)
+    end
+    for _ = 1, 4 do
+        nextUnit()
+    end
+    return nextUnit
+end
+
+-- Returns the slot indices past the vanilla base that this building instance shows.
+local function rollBuildingBonusSlots(id, baseSlots, totalSlots)
+    local rng = newBuildingRng(id)
+    local bonus = {}
+    for i = baseSlots + 1, totalSlots do
+        bonus[#bonus + 1] = i
+    end
+    for i = #bonus, 2, -1 do
+        local j = min(i, floor(rng() * i) + 1)
+        bonus[i], bonus[j] = bonus[j], bonus[i]
+    end
+
+    local keep = {}
+    local cursor = 1
+    local fillSeats = max(0, CONFIG.softCardCap - baseSlots)
+    for _ = 1, fillSeats do
+        if cursor > #bonus then
+            break
+        end
+        if rng() < CONFIG.fillChance then
+            keep[bonus[cursor]] = true
+        end
+        cursor = cursor + 1
+    end
+
+    local arch = classifyMiniloc(id)
+    local oc = (arch and CONFIG.overflowChanceByArchetype[arch]) or CONFIG.defaultOverflowChance
+    local maxCards = CONFIG.maxOverflowCards
+    if baseSlots > CONFIG.softCardCap then
+        -- Vanilla already ships this building past 8 cards; add little on top.
+        oc = oc * CONFIG.bigBaseOverflowScale
+        maxCards = CONFIG.bigBaseMaxOverflowCards
+    end
+    local overflow = 0
+    if cursor <= #bonus then
+        overflow = rollOverflowCount(oc, rng, maxCards)
+    end
+    for _ = 1, overflow do
+        if cursor > #bonus then
+            break
+        end
+        keep[bonus[cursor]] = true
+        cursor = cursor + 1
+    end
+    return keep, overflow
 end
 
 -- ============================================================================
@@ -852,7 +1046,10 @@ local function patchLocationLootList(list)
             local arch = classifyLandmark(entry.id)
             local pool = arch and LANDMARK_POOLS[arch]
             if pool and #entry.itemList >= 2 then
+                local origRows = #entry.itemList
+                LANDMARK_BASE_ROWS[entry.id] = origRows
                 local target = CONFIG.landmarkTargetByArchetype[arch] or 11
+                local cap = rollLandmarkRowCap(entry.id, arch, origRows, target)
                 local seen = {}
                 for _, row in ipairs(entry.itemList) do
                     local id = getDropId(row)
@@ -860,11 +1057,14 @@ local function patchLocationLootList(list)
                         seen[id] = true
                     end
                 end
+                -- Rotate the curated pool per landmark so capped sites still differ.
+                local offset = hashString(entry.id .. ":pool") % #pool
                 local addedHere = 0
-                for _, rowSpec in ipairs(pool) do
-                    if #entry.itemList >= target then
+                for k = 1, #pool do
+                    if #entry.itemList >= cap then
                         break
                     end
+                    local rowSpec = pool[((offset + k - 1) % #pool) + 1]
                     local rId = rowSpec[1]
                     if rId and not seen[rId] and isItemValidIfBooted(rId) then
                         local q = rowSpec[2]
@@ -877,6 +1077,10 @@ local function patchLocationLootList(list)
                 if addedHere > 0 then
                     STATS.landmarksPatched = STATS.landmarksPatched + 1
                     STATS.landmarkRowsAdded = STATS.landmarkRowsAdded + addedHere
+                    STATS.landmarkBonusRows = STATS.landmarkBonusRows + addedHere
+                end
+                if #entry.itemList > max(CONFIG.softCardCap, origRows) then
+                    STATS.landmarkOverflowSites = STATS.landmarkOverflowSites + 1
                 end
             end
         end
@@ -1051,14 +1255,6 @@ local function discoverModdedItems()
     return buckets, total
 end
 
-local function hashString(s)
-    local h = 0
-    for i = 1, #s do
-        h = (h * 31 + string.byte(s, i)) % 1000003
-    end
-    return h
-end
-
 local function buildRotatedModSlots(pool, entryId, seen, maxSlots, groupSize)
     local avail = {}
     for _, drop in ipairs(pool) do
@@ -1197,7 +1393,10 @@ local function integrateModdedItemsIntoTables(minilocIter, locationIter)
         if type(entry) == "table" and type(entry.id) == "string" and type(entry.itemList) == "table" and #entry.itemList >= 2 then
             local arch = classifyLandmark(entry.id)
             local bNames = arch and LANDMARK_MOD_BUCKETS[arch]
-            if bNames then
+            local baseRows = LANDMARK_BASE_ROWS[entry.id]
+            -- Modded rows take over rolled bonus seats (never add seats), so the site's
+            -- card count stays what rollLandmarkRowCap decided.
+            if bNames and baseRows and #entry.itemList > baseRows then
                 local seen = {}
                 for _, row in ipairs(entry.itemList) do
                     local id = getDropId(row)
@@ -1205,20 +1404,22 @@ local function integrateModdedItemsIntoTables(minilocIter, locationIter)
                         seen[id] = true
                     end
                 end
-                local addedHere = 0
+                local swapped = 0
+                local seat = #entry.itemList
                 for _, bName in ipairs(bNames) do
-                    if addedHere >= CONFIG.maxModdedRowsPerLandmark then
+                    if swapped >= CONFIG.maxModdedRowsPerLandmark or seat <= baseRows then
                         break
                     end
                     local pool = buckets[bName]
-                    if pool and #pool > 0 then
+                    if pool and #pool > 0 and hashRoll(entry.id .. ":mod:" .. bName) < 0.5 then
                         local pick = pool[(hashString(entry.id .. bName) % #pool) + 1]
                         if pick and not seen[pick.id] then
                             local qty = pick.quantity and { pick.quantity[1], pick.quantity[2] } or { 1, 1 }
                             local ch = max(0.06, min(0.65, (pick.chance or 0.15) * 1.35))
-                            entry.itemList[#entry.itemList + 1] = { pick.id, qty, ch }
+                            entry.itemList[seat] = { pick.id, qty, ch }
                             seen[pick.id] = true
-                            addedHere = addedHere + 1
+                            seat = seat - 1
+                            swapped = swapped + 1
                             STATS.moddedLandmarkRowsAdded = STATS.moddedLandmarkRowsAdded + 1
                         end
                     end
@@ -1247,14 +1448,27 @@ local function compensateAllMinilocWorth()
         return
     end
     worthCompensationDone = true
+    local configWorth = CONFIG.defaultMinilocWorth
+    if type(m.miniloc) == "table" and type(m.miniloc.config) == "table" and type(m.miniloc.config.get) == "function" then
+        local okCfg, cfgW = pcall(m.miniloc.config.get, m.miniloc.config, "locationWorth")
+        if okCfg and type(cfgW) == "number" and cfgW > 0 then
+            configWorth = cfgW
+        end
+    end
     local adjusted = 0
     for id, lootObj in pairs(m.loot.miniloc.table) do
         if type(lootObj) == "table" and type(lootObj.itemList) == "table"
            and type(lootObj.getItemWorth) == "function" and not CONFIG.skipMinilocIds[id] then
-            local baseSlots = BASE_SLOT_COUNTS[id] or 8
+            local baseSlots = BASE_SLOT_COUNTS[id]
             local baseWorth = BASE_MINILOC_WORTH[id]
-            if type(baseWorth) == "number" and #lootObj.itemList > baseSlots then
+            if baseSlots and type(baseWorth) ~= "number" then
+                baseWorth = configWorth   -- vanilla getWorth falls back to config.locationWorth
+                BASE_MINILOC_WORTH[id] = baseWorth
+            end
+            if baseSlots and type(baseWorth) == "number" and #lootObj.itemList > baseSlots then
                 local extraExpectedWorth = 0
+                local perSlot = {}
+                SLOT_EXTRA_WORTH[id] = perSlot
                 for sIdx = baseSlots + 1, #lootObj.itemList do
                     local slot = lootObj.itemList[sIdx]
                     if type(slot) == "table" and #slot > 0 then
@@ -1272,7 +1486,8 @@ local function compensateAllMinilocWorth()
                             end
                         end
                         if chancedCount > 0 then
-                            extraExpectedWorth = extraExpectedWorth + (slotAvg / chancedCount)
+                            perSlot[sIdx] = slotAvg / chancedCount
+                            extraExpectedWorth = extraExpectedWorth + perSlot[sIdx]
                         end
                     end
                 end
@@ -1299,6 +1514,96 @@ local function collectClassObjects(classHolder)
     return out
 end
 
+local function packResults(...)
+    return { n = select("#", ...), ... }
+end
+
+-- Swap a loot object's itemList (and worth) for this instance's rolled subset while
+-- vanilla getLootList runs. Base slots 1..N keep their indices so seasonal
+-- replaceItemListSlot[k].pos overrides still land on the right slot.
+local function rollObjectSlotView(obj, swaps)
+    local id = obj.id
+    local baseSlots = type(id) == "string" and BASE_SLOT_COUNTS[id] or nil
+    local list = rawget(obj, "itemList")
+    if not baseSlots or type(list) ~= "table" or #list <= baseSlots then
+        return
+    end
+    local keep, overflow = rollBuildingBonusSlots(id, baseSlots, #list)
+    local view = {}
+    for i = 1, baseSlots do
+        view[#view + 1] = list[i]
+    end
+    local shownBonus = 0
+    for i = baseSlots + 1, #list do
+        if keep[i] then
+            view[#view + 1] = list[i]
+            shownBonus = shownBonus + 1
+        end
+    end
+
+    local swap = { obj = obj, itemList = list, worth = rawget(obj, "worth") }
+    swaps[#swaps + 1] = swap
+    rawset(obj, "itemList", view)
+
+    local perSlot = SLOT_EXTRA_WORTH[id]
+    local baseWorth = BASE_MINILOC_WORTH[id]
+    if perSlot and type(baseWorth) == "number" then
+        local w = baseWorth
+        for i in pairs(keep) do
+            w = w + (perSlot[i] or 0)
+        end
+        rawset(obj, "worth", ceil(w))
+    end
+
+    STATS.buildingRolls = STATS.buildingRolls + 1
+    STATS.buildingBonusCards = STATS.buildingBonusCards + shownBonus
+    if overflow > 0 then
+        STATS.buildingOverflowRolls = STATS.buildingOverflowRolls + 1
+    end
+end
+
+local function applyRolledSlotView(selfObj, area)
+    if type(selfObj) ~= "table" or type(area) ~= "table" or type(area.getMinilocLootId) ~= "function" then
+        return nil
+    end
+    local holder = selfObj.miniloc
+    if type(holder) ~= "table" or type(holder.get) ~= "function" then
+        return nil
+    end
+    local okId, lootId = pcall(area.getMinilocLootId, area)
+    if not okId or lootId == nil then
+        return nil
+    end
+    local swaps = {}
+    local visited = {}
+    local obj = holder:get(lootId)
+    -- getSlotList follows copyFrom into the source building's slots; roll those too.
+    for _ = 1, 4 do
+        if type(obj) ~= "table" or visited[obj] then
+            break
+        end
+        visited[obj] = true
+        rollObjectSlotView(obj, swaps)
+        local src = obj.copyFrom
+        if src == nil then
+            break
+        end
+        obj = holder:get(src)
+    end
+    return swaps
+end
+
+local function restoreSlotView(swaps)
+    if type(swaps) ~= "table" then
+        return
+    end
+    for i = #swaps, 1, -1 do
+        local s = swaps[i]
+        rawset(s.obj, "itemList", s.itemList)
+        rawset(s.obj, "worth", s.worth)
+    end
+end
+
 if type(ModAPI.wrapMethod) == "function" then
     ModAPI.wrapMethod(CONFIG.lootLogicModule, "initAll", function(orig, selfObj, ...)
         local res = { orig(selfObj, ...) }
@@ -1316,7 +1621,16 @@ if type(ModAPI.wrapMethod) == "function" then
         if not worthCompensationDone then
             pcall(compensateAllMinilocWorth)
         end
-        return orig(selfObj, area, ...)
+        local okView, swaps = pcall(applyRolledSlotView, selfObj, area)
+        if not okView then
+            swaps = nil
+        end
+        local res = packResults(pcall(orig, selfObj, area, ...))
+        restoreSlotView(swaps)
+        if not res[1] then
+            error(res[2], 0)
+        end
+        return unpack(res, 2, res.n)
     end)
 end
 
@@ -1485,6 +1799,25 @@ local API = {
     end,
     classifyBuilding = classifyMiniloc,
     classifyLandmark = classifyLandmark,
+    -- Vanilla base slot count (always shown) and bonus-pool size for one building id.
+    inspectBuilding = function(id)
+        local base = BASE_SLOT_COUNTS[id]
+        if not base then
+            return nil
+        end
+        local pool = base
+        local m = _G.main
+        local obj = m and m.loot and m.loot.miniloc and type(m.loot.miniloc.get) == "function" and m.loot.miniloc:get(id)
+        if type(obj) == "table" and type(rawget(obj, "itemList")) == "table" then
+            pool = #rawget(obj, "itemList")
+        end
+        return {
+            baseSlots = base,
+            poolSlots = pool,
+            archetype = classifyMiniloc(id),
+            baseWorth = BASE_MINILOC_WORTH[id],
+        }
+    end,
     excludeModItem = function(itemId)
         if type(itemId) == "string" and itemId ~= "" then
             EXCLUDED_MOD_ITEMS[itemId] = true
