@@ -1,4 +1,4 @@
--- Smart Navigator (smart_navigator v1.1.2)
+-- Smart Navigator (smart_navigator v1.1.3)
 -- Cross-platform shortest-detour world map pathfinding for 1.920.1.2+
 -- Works on Windows PC & Android (Single-Tap and Double-Tap modes) across all vehicles.
 -- Clean-room Lua 5.1 module. Zero custom items; 100% save-safe.
@@ -85,6 +85,11 @@ local tileLruOrder = {}
 local routeMemo = {}
 local routeMemoOrder = {}
 local MAX_ROUTE_MEMO = 64
+
+local function clearRouteMemo()
+    routeMemo = {}
+    routeMemoOrder = {}
+end
 
 local function touchTileLru(tid)
     for i = #tileLruOrder, 1, -1 do
@@ -229,16 +234,16 @@ end
 
 local function buildTileLocationOverlay(tid, baseRows)
     if type(main) ~= "table" or type(main.location) ~= "table" then
-        return nil
+        return nil, nil
     end
     local locMgr = main.location
     if type(locMgr.getLogAreaList) ~= "function" or type(locMgr.get) ~= "function" then
-        return nil
+        return nil, nil
     end
 
     local okList, idList = pcall(locMgr.getLogAreaList, locMgr, tid)
     if not okList or type(idList) ~= "table" or #idList == 0 then
-        return nil
+        return nil, nil
     end
 
     local cityCoastRange = 0
@@ -257,6 +262,7 @@ local function buildTileLocationOverlay(tid, baseRows)
     local originY = ty - 1
 
     local rowOverrides = nil
+    local locShapes = nil
 
     local function ensureMutableRow(cy)
         if not rowOverrides then
@@ -320,6 +326,19 @@ local function buildTileLocationOverlay(tid, baseRows)
                     local halfRSq = halfR * halfR
                     local outerRSq = outerR * outerR
 
+                    if not locShapes then
+                        locShapes = {}
+                    end
+                    locShapes[#locShapes + 1] = {
+                        x = loc.x,
+                        y = loc.y,
+                        halfRSq = halfRSq,
+                        outerRSq = outerRSq,
+                        targetBiome = targetBiome,
+                        hasCoastRing = hasCoastRing,
+                        replaceLoc = (targetBiome == nil and type(loc.getReplaceBiomeObj) == "function") and loc or nil,
+                    }
+
                     for cy = minCy, maxCy do
                         local wy = originY + (cy - 0.5) * INV_TILE_SIZE
                         local dy = wy - loc.y
@@ -332,7 +351,7 @@ local function buildTileLocationOverlay(tid, baseRows)
                                 local dx = wx - loc.x
                                 local dSq = dx * dx + dySq
                                 if dSq < halfRSq then
-                                    if isCityOrMini and targetBiome ~= nil then
+                                    if targetBiome ~= nil then
                                         rTbl = rTbl or ensureMutableRow(cy)
                                         rTbl[cx] = targetBiome
                                     elseif type(loc.getReplaceBiomeObj) == "function" then
@@ -343,7 +362,7 @@ local function buildTileLocationOverlay(tid, baseRows)
                                             rTbl[cx] = repObj.id
                                         end
                                     end
-                                elseif hasCoastRing and dSq < outerRSq then
+                                elseif hasCoastRing and dSq <= outerRSq then
                                     local curB = rTbl and rTbl[cx] or string_byte(baseStr, cx)
                                     if curB == BIOME_WATER then
                                         rTbl = rTbl or ensureMutableRow(cy)
@@ -358,7 +377,7 @@ local function buildTileLocationOverlay(tid, baseRows)
         end
     end
 
-    return rowOverrides
+    return rowOverrides, locShapes
 end
 
 local function makeSearchBiomeSampler(customSampler)
@@ -379,11 +398,16 @@ local function makeSearchBiomeSampler(customSampler)
             end
             return table_concat(rows)
         end
-        return customSampler, extractCustomSubgrid
+        local function sampleCustomXY(wx, wy)
+            local gx, gy = worldToCell(wx, wy)
+            return customSampler(gx, gy)
+        end
+        return customSampler, extractCustomSubgrid, sampleCustomXY
     end
 
     local loadedTiles = {}
     local loadedOverlays = {}
+    local loadedShapes = {}
 
     local function ensureTileLoaded(tid)
         local baseRows = loadedTiles[tid]
@@ -391,7 +415,9 @@ local function makeSearchBiomeSampler(customSampler)
             baseRows = decodeTileBaseRows(tid) or false
             loadedTiles[tid] = baseRows
             if baseRows then
-                loadedOverlays[tid] = buildTileLocationOverlay(tid, baseRows) or false
+                local ov, shapes = buildTileLocationOverlay(tid, baseRows)
+                loadedOverlays[tid] = ov or false
+                loadedShapes[tid] = shapes or false
             end
         end
         return baseRows
@@ -463,7 +489,53 @@ local function makeSearchBiomeSampler(customSampler)
         return table_concat(chunks)
     end
 
-    return sampleWorldBiome, extractWorldSubgrid
+    local function sampleWorldBiomeXY(wx, wy)
+        if wx <= 0 or wx >= TILE_COLS or wy <= 0 or wy >= TILE_ROWS then
+            return BIOME_WATER
+        end
+        local gx, gy = worldToCell(wx, wy)
+        local tx = math_floor(gx * INV_TILE_SIZE) + 1
+        local ty = math_floor(gy * INV_TILE_SIZE) + 1
+        local tid = (ty - 1) * TILE_COLS + tx
+
+        local baseRows = ensureTileLoaded(tid)
+        if not baseRows then
+            return 0
+        end
+
+        local cx = (gx % TILE_SIZE) + 1
+        local cy = (gy % TILE_SIZE) + 1
+        local baseB = string_byte(baseRows[cy], cx)
+        local shapes = loadedShapes[tid]
+        if not shapes then
+            return baseB
+        end
+
+        local resB = nil
+        for i = #shapes, 1, -1 do
+            local sh = shapes[i]
+            local dx = wx - sh.x
+            local dy = wy - sh.y
+            local dSq = dx * dx + dy * dy
+            if sh.targetBiome ~= nil then
+                if dSq < sh.halfRSq then
+                    resB = sh.targetBiome
+                    break
+                elseif sh.hasCoastRing and dSq <= sh.outerRSq and baseB == BIOME_WATER then
+                    resB = BIOME_COAST
+                end
+            elseif sh.replaceLoc ~= nil and dSq < sh.halfRSq then
+                local okRep, repObj = pcall(sh.replaceLoc.getReplaceBiomeObj, sh.replaceLoc, baseB)
+                if okRep and type(repObj) == "table" and type(repObj.id) == "number" then
+                    resB = repObj.id
+                    break
+                end
+            end
+        end
+        return resB or baseB
+    end
+
+    return sampleWorldBiome, extractWorldSubgrid, sampleWorldBiomeXY
 end
 
 -- ============================================================================
@@ -556,13 +628,12 @@ local function isStepAllowed(bFrom, bTo, passable)
 end
 
 -- Continuous world-space thick raycast so floating-point enterFrame steps never nick blocked corners
-local function isSegmentClearWorld(ax, ay, bx, by, sampleBiome, passable)
+local function isSegmentClearWorld(ax, ay, bx, by, sampleBiomeXY, passable)
     local dx = bx - ax
     local dy = by - ay
     local distCells = math_sqrt(dx * dx + dy * dy) * TILE_SIZE
     if distCells <= 1e-4 then
-        local gx, gy = worldToCell(bx, by)
-        return passable[sampleBiome(gx, gy)] == true
+        return passable[sampleBiomeXY(bx, by)] == true
     end
 
     local steps = math_max(2, math_ceil(distCells * 3.0)) -- ~0.33 cell step
@@ -573,8 +644,7 @@ local function isSegmentClearWorld(ax, ay, bx, by, sampleBiome, passable)
     local px = (-dy / len) * (0.20 * INV_TILE_SIZE)
     local py = (dx / len) * (0.20 * INV_TILE_SIZE)
 
-    local gx0, gy0 = worldToCell(ax, ay)
-    local prevB = sampleBiome(gx0, gy0)
+    local prevB = sampleBiomeXY(ax, ay)
     if not passable[prevB] then
         return false
     end
@@ -584,20 +654,17 @@ local function isSegmentClearWorld(ax, ay, bx, by, sampleBiome, passable)
         local cx = ax + dx * t
         local cy = ay + dy * t
 
-        local gx, gy = worldToCell(cx, cy)
-        local b = sampleBiome(gx, gy)
+        local b = sampleBiomeXY(cx, cy)
         if not isStepAllowed(prevB, b, passable) then
             return false
         end
 
         if i < steps then
-            local lgx, lgy = worldToCell(cx + px, cy + py)
-            local lb = sampleBiome(lgx, lgy)
+            local lb = sampleBiomeXY(cx + px, cy + py)
             if not isStepAllowed(prevB, lb, passable) then
                 return false
             end
-            local rgx, rgy = worldToCell(cx - px, cy - py)
-            local rb = sampleBiome(rgx, rgy)
+            local rb = sampleBiomeXY(cx - px, cy - py)
             if not isStepAllowed(prevB, rb, passable) then
                 return false
             end
@@ -976,16 +1043,16 @@ local function runGridAStar(sx, sy, gx, gy, stride, maxNodes, sampleBiome, passa
     return cellPath, reachedExact, expanded
 end
 
-local function smoothCellPathToWorld(startWX, startWY, goalWX, goalWY, cellPath, reachedExact, snappedGoal, sampleBiome, passable)
+local function smoothCellPathToWorld(startWX, startWY, goalWX, goalWY, cellPath, reachedExact, snappedGoal, sampleBiomeXY, passable)
     local rawPts = { { x = startWX, y = startWY } }
     for i = 2, #cellPath do
         local wx, wy = cellToWorld(cellPath[i].gx, cellPath[i].gy)
         rawPts[#rawPts + 1] = { x = wx, y = wy }
     end
 
-    if reachedExact and not snappedGoal then
+    if reachedExact and ((not snappedGoal) or passable[sampleBiomeXY(goalWX, goalWY)]) then
         local last = rawPts[#rawPts]
-        if isSegmentClearWorld(last.x, last.y, goalWX, goalWY, sampleBiome, passable) then
+        if isSegmentClearWorld(last.x, last.y, goalWX, goalWY, sampleBiomeXY, passable) then
             rawPts[#rawPts] = { x = goalWX, y = goalWY }
         end
     end
@@ -1008,7 +1075,7 @@ local function smoothCellPathToWorld(startWX, startWY, goalWX, goalWY, cellPath,
         local step = 1
         while anchorIdx + step <= total do
             local probe = anchorIdx + step
-            if isSegmentClearWorld(ax, ay, rawPts[probe].x, rawPts[probe].y, sampleBiome, passable) then
+            if isSegmentClearWorld(ax, ay, rawPts[probe].x, rawPts[probe].y, sampleBiomeXY, passable) then
                 bestIdx = probe
                 step = step * 2
             else
@@ -1020,7 +1087,7 @@ local function smoothCellPathToWorld(startWX, startWY, goalWX, goalWY, cellPath,
         local hi = math_min(total, anchorIdx + step)
         while lo <= hi do
             local mid = math_floor((lo + hi) * 0.5)
-            if isSegmentClearWorld(ax, ay, rawPts[mid].x, rawPts[mid].y, sampleBiome, passable) then
+            if isSegmentClearWorld(ax, ay, rawPts[mid].x, rawPts[mid].y, sampleBiomeXY, passable) then
                 bestIdx = mid
                 lo = mid + 1
             else
@@ -1029,7 +1096,7 @@ local function smoothCellPathToWorld(startWX, startWY, goalWX, goalWY, cellPath,
         end
 
         -- Also check direct jump to final point in case curved coast cleared around an obstacle
-        if bestIdx < total and isSegmentClearWorld(ax, ay, rawPts[total].x, rawPts[total].y, sampleBiome, passable) then
+        if bestIdx < total and isSegmentClearWorld(ax, ay, rawPts[total].x, rawPts[total].y, sampleBiomeXY, passable) then
             bestIdx = total
         end
 
@@ -1056,15 +1123,15 @@ local function computeShortestDetour(startWX, startWY, goalWX, goalWY, opts)
         return { { x = goalWX, y = goalWY } }, "direct_short"
     end
 
-    local sampleBiome, extractSubgrid = makeSearchBiomeSampler(opts.sampleBiome)
+    local sampleBiome, extractSubgrid, sampleBiomeXY = makeSearchBiomeSampler(opts.sampleBiome)
     local passable = profile.passable
 
-    if profile.allPassable and isSegmentClearWorld(startWX, startWY, goalWX, goalWY, sampleBiome, passable) then
+    if profile.allPassable and isSegmentClearWorld(startWX, startWY, goalWX, goalWY, sampleBiomeXY, passable) then
         return { { x = goalWX, y = goalWY } }, "direct_all_passable"
     end
 
     -- Fast Path: straight line has zero blocked cells
-    if isSegmentClearWorld(startWX, startWY, goalWX, goalWY, sampleBiome, passable) then
+    if isSegmentClearWorld(startWX, startWY, goalWX, goalWY, sampleBiomeXY, passable) then
         return { { x = goalWX, y = goalWY } }, "direct_clear"
     end
 
@@ -1116,8 +1183,14 @@ local function computeShortestDetour(startWX, startWY, goalWX, goalWY, opts)
     local waypoints = smoothCellPathToWorld(
         startWX, startWY, goalWX, goalWY,
         cellPath, reachedExact, snappedGoal,
-        sampleBiome, passable
+        sampleBiomeXY, passable
     )
+
+    if reachedExact and snappedGoal and passable[sampleBiomeXY(goalWX, goalWY)]
+        and #waypoints > 0 and distXY(waypoints[#waypoints].x, waypoints[#waypoints].y, goalWX, goalWY) < 1e-5
+    then
+        snappedGoal = false
+    end
 
     local mode = reachedExact and (snappedGoal and "detour_shore" or "detour") or "detour_closest_shore"
     if memoKey and waypoints and #waypoints > 0 then
@@ -1572,6 +1645,7 @@ end
 -- Clean up active route on game load / battle init if ModAPI.events is available
 if ModAPI and type(ModAPI.events) == "table" and type(ModAPI.events.on) == "function" then
     ModAPI.events.on("game:load:post", function()
+        clearRouteMemo()
         resetNavState(false)
     end, { id = "smart_nav_on_load" })
     ModAPI.events.on("battle:init", function()
@@ -1581,12 +1655,17 @@ end
 
 -- Public API for diagnostics, other mods, and live autotest verification
 local SmartNavigator = {
-    version = "1.1.0",
+    version = "1.1.3",
     computeShortestDetour = computeShortestDetour,
     worldToCell = worldToCell,
     cellToWorld = cellToWorld,
     decodeTileBaseRows = decodeTileBaseRows,
     buildPassabilityProfile = buildPassabilityProfile,
+    clearCache = function()
+        tileCache = {}
+        tileLruOrder = {}
+        clearRouteMemo()
+    end,
     setEnabled = function(flag)
         navState.enabled = (flag ~= false)
         if not navState.enabled then
@@ -1616,5 +1695,5 @@ if ModAPI and type(ModAPI.registerModule) == "function" then
     pcall(ModAPI.registerModule, "smart_navigator.api", SmartNavigator)
 end
 
-logInfo("initialized v1.1.1 (cross-platform shortest-detour pathfinding" .. (nativeAccel and ", Rust native accel ON)" or " for all vehicles)"))
+logInfo("initialized v1.1.3 (cross-platform shortest-detour pathfinding" .. (nativeAccel and ", Rust native accel ON)" or " for all vehicles)"))
 return SmartNavigator
