@@ -1495,26 +1495,26 @@
     {
       "id": "geiger_lan_coop",
       "name": "Geiger Online & LAN Co-op",
-      "version": "2.2.4",
+      "version": "2.3.0",
       "author": "VinhElysia",
-      "description": "Play Day R together across 4G/5G Mobile Data & Internet (zero-app HTTPS Online Relay with 7-char Room Codes), Tailscale / ZeroTier / Radmin Virtual P2P, or local Wi-Fi / Hotspot across Windows, Android, macOS, and Linux. Features official Day R Online map player icons, unrestricted native chat, separate per-player building loot, unrestricted ground-drop & inbox parcels, co-op battle allies, optional Room Password & Host Kick, 5-layer symmetric Mod Parity Guard, automatic Host Vault save sync, and automatic English / Vietnamese UI.",
+      "description": "Play Day R together across 4G/5G Mobile Data & Internet (zero-app HTTPS Online Relay with 7-char Room Codes), Tailscale / ZeroTier / Radmin Virtual P2P, or local Wi-Fi / Hotspot across Windows, Android, macOS, and Linux. Features a dedicated Online/Co-op Save isolated from your Offline single-player save, Host choice to import their Offline save, Host Accept/Reject approval for friends requesting to bring their Offline save, official Day R Online map player icons, unrestricted native chat, separate per-player building loot, unrestricted ground-drop & inbox parcels, co-op battle allies, optional Room Password & Host Kick, 5-layer symmetric Mod Parity Guard, and automatic English / Vietnamese UI.",
       "kind": "folder",
       "entry": "init.lua",
       "dependencies": [],
-      "total_bytes": 424293,
+      "total_bytes": 476376,
       "zip_path": "mod_packages/geiger_lan_coop.zip",
-      "zip_size": 127585,
-      "zip_sha256": "a50c12f5e22da4186d90cf4925738809b0725c2a5641d4fd9dda1d2920f7e303",
+      "zip_size": 137813,
+      "zip_sha256": "2fe1a1eec825364fb449a098511a7ab2b3fb46db227ba4398ed237b4cb4f9653",
       "files": [
         {
           "path": "PLAYER_GUIDE_VI_EN.md",
           "repo_path": "mods/geiger_lan_coop/PLAYER_GUIDE_VI_EN.md",
-          "size": 22901
+          "size": 26850
         },
         {
           "path": "README.md",
           "repo_path": "mods/geiger_lan_coop/README.md",
-          "size": 5798
+          "size": 6734
         },
         {
           "path": "icon.png",
@@ -1524,12 +1524,12 @@
         {
           "path": "init.lua",
           "repo_path": "mods/geiger_lan_coop/init.lua",
-          "size": 11519
+          "size": 12279
         },
         {
           "path": "lan_core.lua",
           "repo_path": "mods/geiger_lan_coop/lan_core.lua",
-          "size": 204452
+          "size": 238456
         },
         {
           "path": "lan_online_bridge.lua",
@@ -1539,12 +1539,12 @@
         {
           "path": "lan_ui.lua",
           "repo_path": "mods/geiger_lan_coop/lan_ui.lua",
-          "size": 89846
+          "size": 102113
         },
         {
           "path": "mod.json",
           "repo_path": "mods/geiger_lan_coop/mod.json",
-          "size": 770
+          "size": 937
         }
       ],
       "game_version": "1.920.1.2+",

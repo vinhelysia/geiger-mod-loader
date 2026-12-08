@@ -1,4 +1,4 @@
--- Geiger Online & LAN Co-op (geiger_lan_coop v2.2.4)
+-- Geiger Online & LAN Co-op (geiger_lan_coop v2.3.0)
 -- Authentic Day R Online mechanics over 4G/5G HTTPS Relay, Tailscale/ZeroTier/Radmin P2P, and Wi-Fi / LAN across Windows, Android, macOS, and Linux.
 -- Features:
 --   - Exact vanilla Day R Online map player icons (playerOnline + green party range + speech bubbles + Global Map pins)
@@ -169,6 +169,9 @@ if type(Runtime) == "table" and type(Runtime.addEventListener) == "function" the
                 pcall(UI.updateHudAndMapOverlay, view)
             end
         elseif frameCounter % 60 == 0 then
+            if not ctrl._checkedCrashRecovery then
+                pcall(ctrl.recoverParkedOfflineSaveIfNeeded)
+            end
             pcall(UI.updateHudAndMapOverlay, view)
         end
     end)
@@ -223,12 +226,15 @@ local api = {
         if view.isOpen then UI.openWindow(view, tabId) end
     end,
     setSimulatedViewport = function(w, h, notch) UI.setSimulatedViewport(view, w, h, notch) end,
-    startHost = function(port) return ctrl.startHost(port) end,
-    startOnlineHost = function(relayUrl) return ctrl.startOnlineHost(relayUrl) end,
+    startHost = function(port, saveMode) return ctrl.startHost(port, saveMode) end,
+    startOnlineHost = function(relayUrl, saveMode) return ctrl.startOnlineHost(relayUrl, saveMode) end,
     stopAll = function(msg) return ctrl.stopAll(msg, false) end,
     connectToHost = function(ep) return ctrl.connectToHost(ep) end,
     connectOnlineRelay = function(code, relayUrl) return ctrl.connectOnlineRelay(code, relayUrl) end,
     kickPeer = function(pid) return ctrl.kickPeer(pid) end,
+    requestImportOfflineSave = function() return ctrl.requestImportOfflineSave() end,
+    respondOfflineSaveImport = function(pid, accept) return ctrl.respondOfflineSaveImport(pid, accept) end,
+    restoreOfflineSave = function() return Core.restoreOfflineParkedSave(ModAPI, ctrl) end,
     cycleAdapterCode = function() return ctrl.cycleAdapterCode() end,
     refreshAdapters = function(preferP2P) return ctrl.refreshAdapters(preferP2P) end,
     scanLanRooms = function() return ctrl.scanLanRooms() end,
@@ -266,6 +272,11 @@ local api = {
             inboxCount = #ctrl.inboxParcels,
             chatCount = #ctrl.chatLog,
             vaultCount = #Core.listHostVaultProfiles(ModAPI),
+            coopSessionActive = ctrl.coopSessionActive == true,
+            hostSaveMode = ctrl.hostSaveMode,
+            pendingImportCount = #(ctrl.pendingImportRequests or {}),
+            importReqState = ctrl.importReqState,
+            hasOfflineParked = Core.hasActiveOfflineParked(ModAPI) == true,
             bridgeInstalled = bridge.installed,
             isOpen = view.isOpen,
             activeTab = view.activeTab,

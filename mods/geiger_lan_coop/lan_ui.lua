@@ -1,4 +1,4 @@
--- Geiger Online & LAN Co-op UI (geiger_lan_coop v2.2.4)
+-- Geiger Online & LAN Co-op UI (geiger_lan_coop v2.3.0)
 --   - One scale unit S from the safe area; phones/tablets get +30% so text stays readable
 --     on a 6-inch screen, capped so a ~1240 x 700 unit layout always fits.
 --   - The window height follows each page's content (only the item list uses full height).
@@ -444,10 +444,17 @@ local function makeVerticalScroller(parent, cx, cy, sw, sh, contentH)
     return cont, inner, sh
 end
 
--- Computes layout metrics matched to Day R's 1920x1080 virtual canvas so mobile text is big & readable
+-- Computes layout metrics matched to Day R's stage coordinate system on 16:9, 20:9, and 4:3 screens.
+-- Day R sets stage.x = (contentWidth - actualContentWidth) * 0.5 (which equals screenOriginX),
+-- so stage-local screen origin is (screenOriginX - stage.x) == 0 instead of double-applying screenOriginX!
 local function computeViewport(view)
-    local ox = (type(display) == "table" and tonumber(display.screenOriginX)) or 0
-    local oy = (type(display) == "table" and tonumber(display.screenOriginY)) or 0
+    local stage = (type(display) == "table" and type(display.getCurrentStage) == "function") and display.getCurrentStage() or nil
+    local stageX = (stage and tonumber(stage.x)) or 0
+    local stageY = (stage and tonumber(stage.y)) or 0
+    local rawOx = (type(display) == "table" and tonumber(display.screenOriginX)) or 0
+    local rawOy = (type(display) == "table" and tonumber(display.screenOriginY)) or 0
+    local ox = rawOx - stageX
+    local oy = rawOy - stageY
     local aw = (type(display) == "table" and tonumber(display.actualContentWidth)) or tonumber(_G.SW) or 1920
     local ah = (type(display) == "table" and tonumber(display.actualContentHeight)) or tonumber(_G.SH) or 1080
 
@@ -455,11 +462,16 @@ local function computeViewport(view)
     if type(display) == "table" and type(display.getSafeAreaInsets) == "function" then
         local okI, ti, li, bi, ri = pcall(display.getSafeAreaInsets)
         if okI then
-            topIn = tonumber(ti) or 0
-            leftIn = tonumber(li) or 0
-            botIn = tonumber(bi) or 0
-            rightIn = tonumber(ri) or 0
+            topIn = max(0, tonumber(ti) or 0)
+            leftIn = max(0, tonumber(li) or 0)
+            botIn = max(0, tonumber(bi) or 0)
+            rightIn = max(0, tonumber(ri) or 0)
         end
+    end
+    local nw = tonumber(_G.NOTCH_WIDTH) or 0
+    if leftIn == 0 and rightIn == 0 and nw > 0 then
+        leftIn = nw
+        rightIn = nw
     end
 
     local safeX = ox + leftIn
@@ -471,11 +483,13 @@ local function computeViewport(view)
         local notch = max(0, tonumber(view.simNotch) or 0)
         local sw = min(aw, max(320, view.simW))
         local sh = min(ah, max(220, view.simH))
+        local fullW = aw
+        local fullH = ah
         aw, ah = sw, sh
         safeW = max(280, sw - notch * 2)
         safeH = sh
-        safeX = ox + (((type(display) == "table" and tonumber(display.actualContentWidth)) or sw) - sw) * 0.5 + notch
-        safeY = oy + (((type(display) == "table" and tonumber(display.actualContentHeight)) or sh) - sh) * 0.5
+        safeX = ox + (fullW - sw) * 0.5 + notch
+        safeY = oy + (fullH - sh) * 0.5
     end
 
     local baseS = clamp(min(safeW / 1720.0, safeH / 1000.0), 0.36, 1.22)
@@ -491,6 +505,7 @@ local function computeViewport(view)
     end
     return {
         ox = ox, oy = oy, aw = aw, ah = ah,
+        stageX = stageX, stageY = stageY,
         safeX = safeX, safeY = safeY, safeW = safeW, safeH = safeH,
         cx = safeX + safeW * 0.5,
         cy = safeY + safeH * 0.5,
@@ -618,7 +633,8 @@ local function drawHostColumn(view, g, cx, colW, colH, S)
         sub = tr("Recommended - any network, no extra app, 7-letter code",
             "Nên dùng - mọi mạng, không cần cài app, mã 7 ký tự"),
         onTap = function()
-            ctrl.startOnlineHost()
+            view.pendingHostKind = "online"
+            view.activeTab = "host_save_choice"
             view.render()
         end,
     })
@@ -635,7 +651,8 @@ local function drawHostColumn(view, g, cx, colW, colH, S)
         sub = tr("Same Wi-Fi or Tailscale - 9-letter code",
             "Cùng Wi-Fi hoặc Tailscale - mã 9 ký tự"),
         onTap = function()
-            ctrl.startHost()
+            view.pendingHostKind = "lan"
+            view.activeTab = "host_save_choice"
             view.render()
         end,
     })
@@ -650,19 +667,20 @@ local function drawHostColumn(view, g, cx, colW, colH, S)
     })
     y = y + lanH + floor(14 * S)
 
-    if Core.hasClientSoloBackup(view.ModAPI) then
+    if Core.hasActiveOfflineParked(view.ModAPI) or Core.hasClientSoloBackup(view.ModAPI) then
         local rH = floor(54 * S)
         makeButton(g, cx, y + rH * 0.5, w, rH, {
             tint = TINT_SOFT,
-            label = tr("RESTORE MY SOLO SAVE", "KHÔI PHỤC BẢN LƯU CHƠI ĐƠN"),
+            label = tr("RESTORE MY OFFLINE SAVE", "KHÔI PHỤC SAVE OFFLINE CHƠI ĐƠN"),
             fontSize = max(12, floor(20 * S)),
             onTap = function()
-                local okR, errR = Core.restoreClientSoloBackup(view.ModAPI, ctrl)
+                local okR, errR = Core.restoreOfflineParkedSave(view.ModAPI, ctrl)
                 if okR then
-                    ctrl.setStatus(tr("Restored your personal solo save.", "Đã khôi phục bản lưu chơi đơn của bạn."), false)
+                    ctrl.setStatus(tr("Restored your personal Offline single-player save.", "Đã khôi phục bản lưu Offline chơi đơn của bạn."), false)
                 else
                     ctrl.setStatus(tr("Restore error: ", "Lỗi khôi phục: ") .. tostring(errR), true)
                 end
+                view.render()
             end,
         })
     end
@@ -816,6 +834,102 @@ local function drawOfflineView(view, bodyGrp, bodyW, bodyH, S, promptInput)
     drawJoinColumn(view, bodyGrp, bodyW * 0.5 - colW * 0.5, colW, bodyH, S, promptInput)
 end
 
+-- 1a) Host Save Mode Choice: separate Online save vs importing current Offline save
+local function drawHostSaveChoiceView(view, bodyGrp, bodyW, bodyH, S)
+    local ctrl = view.ctrl
+    local Core = view.Core
+    buildLeatherSheet(bodyGrp, 0, 0, bodyW, bodyH, S, PAPER, false)
+
+    local pad = floor(24 * S)
+    local left = -bodyW * 0.5 + pad
+    local w = bodyW - pad * 2
+    local y = -bodyH * 0.5 + pad
+
+    local isOnlineKind = (view.pendingHostKind ~= "lan")
+    local kindTag = isOnlineKind
+        and tr("OPENING: ONLINE ROOM (4G / INTERNET)", "ĐANG MỞ: PHÒNG ONLINE (4G / INTERNET)")
+        or tr("OPENING: WI-FI / P2P ROOM", "ĐANG MỞ: PHÒNG WI-FI / P2P")
+    addText(bodyGrp, kindTag, left, y + floor(12 * S), w, fitFont(kindTag, max(14, floor(24 * S)), w, 12),
+        { font = fontTitle(), color = INK_GOOD })
+    y = y + floor(34 * S)
+
+    local infoH = floor(68 * S)
+    drawSectionPanel(bodyGrp, 0, y + infoH * 0.5, w, infoH, { 0.94, 0.88, 0.74, 0.92 }, { 0.34, 0.22, 0.10, 0.36 })
+    local infoTxt = tr(
+        "Online mode uses a separate save so your Offline single-player save is never overwritten.\nWhen you leave the room, your Offline save returns automatically.",
+        "Chế độ Online dùng bản lưu riêng để không bao giờ ghi đè Save Offline chơi đơn.\nKhi bạn rời phòng, Save Offline chơi đơn sẽ tự động khôi phục."
+    )
+    addText(bodyGrp, infoTxt, left + floor(16 * S), y + infoH * 0.5, w - floor(32 * S), max(11, floor(18 * S)), { color = INK_MUTED })
+    y = y + infoH + floor(16 * S)
+
+    local hasCoop, coopMeta = Core.hasCoopHostSave(view.ModAPI)
+    local offSum = Core.getCurrentOrParkedOfflineSummary(view.ModAPI)
+    local offLv = tonumber(offSum and offSum.level) or 1
+    local offItems = tonumber(offSum and offSum.itemStacks) or 0
+
+    local function launchChosenMode(saveMode)
+        view.activeTab = "room"
+        if isOnlineKind then
+            ctrl.startOnlineHost(nil, saveMode)
+        else
+            ctrl.startHost(nil, saveMode)
+        end
+        view.render()
+    end
+
+    local btnH = floor(hasCoop and 90 * S or 106 * S)
+    local gap = floor(14 * S)
+
+    local sepTitle = hasCoop
+        and sformat(tr("CONTINUE SEPARATE ONLINE SAVE (LV.%d)", "TIẾP TỤC SAVE ONLINE RIÊNG (LV.%d)"), tonumber(coopMeta and coopMeta.level) or 1)
+        or tr("START NEW SEPARATE ONLINE SAVE (LV.1)", "TẠO SAVE ONLINE RIÊNG MỚI (LV.1)")
+    local sepSub = hasCoop
+        and tr("Play your dedicated Online character - Offline save stays untouched", "Dùng nhân vật Online riêng của bạn - giữ nguyên Save Offline")
+        or tr("Start fresh in Online mode at Lv.1 - Offline save stays untouched", "Bắt đầu nhân vật Online riêng từ Lv.1 - giữ nguyên Save Offline")
+    makeTwoLineButton(bodyGrp, 0, y + btnH * 0.5, w, btnH, S, {
+        sprite = BTN_LONG,
+        tint = TINT_GO,
+        title = sepTitle,
+        sub = sepSub,
+        onTap = function()
+            launchChosenMode("coop_separate")
+        end,
+    })
+    y = y + btnH + gap
+
+    local impTitle = sformat(
+        tr("IMPORT CURRENT OFFLINE SAVE INTO ONLINE (LV.%d)", "NHẬP SAVE OFFLINE HIỆN TẠI VÀO ONLINE (LV.%d)"),
+        offLv
+    )
+    local impSub = sformat(
+        tr("Copy your Offline survivor (%d item types) into Online mode as Host", "Sao chép nhân vật Offline (%d loại đồ) sang chế độ Online làm Chủ phòng"),
+        offItems
+    )
+    makeTwoLineButton(bodyGrp, 0, y + btnH * 0.5, w, btnH, S, {
+        sprite = BTN_LONG,
+        tint = TINT_GOLD,
+        title = impTitle,
+        sub = impSub,
+        onTap = function()
+            launchChosenMode("import_offline")
+        end,
+    })
+    y = y + btnH + gap
+
+    if hasCoop then
+        local rstH = floor(74 * S)
+        makeTwoLineButton(bodyGrp, 0, y + rstH * 0.5, w, rstH, S, {
+            sprite = BTN_LONG,
+            tint = TINT_SOFT,
+            title = tr("RESET & START FRESH ONLINE SAVE (LV.1)", "TẠO LẠI NHÂN VẬT ONLINE MỚI (LV.1)"),
+            sub = tr("Replace previous Online save with a new Lv.1 character (Offline save stays safe)", "Thay Save Online cũ bằng nhân vật Online Lv.1 mới (Save Offline vẫn an toàn)"),
+            onTap = function()
+                launchChosenMode("coop_new")
+            end,
+        })
+    end
+end
+
 -- 1b) Connection help: built-in 4G relay vs. Tailscale / Radmin virtual LAN
 local function drawP2pGuideView(view, bodyGrp, bodyW, bodyH, S)
     local ctrl = view.ctrl
@@ -902,8 +1016,8 @@ local function drawP2pGuideView(view, bodyGrp, bodyW, bodyH, S)
         label = tr("OPEN WI-FI / P2P ROOM", "MỞ PHÒNG WI-FI / P2P"),
         fontSize = max(13, floor(23 * S)),
         onTap = function()
-            view.activeTab = "room"
-            ctrl.startHost()
+            view.pendingHostKind = "lan"
+            view.activeTab = "host_save_choice"
             view.render()
         end,
     })
@@ -1088,9 +1202,113 @@ local function drawPlayerRow(view, inner, m, ry, rowW, rowH, S, myX, myY)
     addText(inner, whereStr, textLeft, ry + floor(17 * S), textW, fitFont(whereStr, max(11, floor(18 * S)), textW, 10), { color = INK_MUTED })
 end
 
--- 2) Connected room: code strip, player list, one short tip, shortcut bar
+-- Highlighted Host approval card for a friend asking to bring their Offline Save into the room
+local function drawImportRequestCard(view, inner, req, ry, rowW, cardH, S)
+    local ctrl = view.ctrl
+    drawSectionPanel(inner, 0, ry, rowW, cardH, { 0.99, 0.91, 0.66, 0.97 }, { 0.72, 0.44, 0.08, 0.85 })
+
+    local btnH = floor(cardH * 0.66)
+    local btnW = floor(164 * S)
+    local gap = floor(10 * S)
+    local rejX = rowW * 0.5 - floor(12 * S) - btnW * 0.5
+    local accX = rejX - btnW - gap
+
+    makeButton(inner, rejX, ry, btnW, btnH, {
+        tint = TINT_WARN,
+        label = tr("REJECT", "TỪ CHỐI"),
+        fontSize = fitFont(tr("REJECT", "TỪ CHỐI"), max(12, floor(21 * S)), btnW - floor(16 * S), 10),
+        onTap = function()
+            ctrl.respondOfflineSaveImport(req.playerId, false)
+            view.render()
+        end,
+    })
+    makeButton(inner, accX, ry, btnW, btnH, {
+        tint = TINT_GO,
+        label = tr("ACCEPT", "CHẤP NHẬN"),
+        fontSize = fitFont(tr("ACCEPT", "CHẤP NHẬN"), max(12, floor(21 * S)), btnW - floor(16 * S), 10),
+        onTap = function()
+            ctrl.respondOfflineSaveImport(req.playerId, true)
+            view.render()
+        end,
+    })
+
+    local textLeft = -rowW * 0.5 + floor(18 * S)
+    local textRight = accX - btnW * 0.5 - floor(14 * S)
+    local textW = max(floor(180 * S), textRight - textLeft)
+
+    local l1 = sformat(
+        tr("SAVE REQUEST: %s wants to import their Offline Save", "YÊU CẦU SAVE: %s muốn đưa Save Offline vào phòng"),
+        tostring(req.playerName or req.playerId)
+    )
+    local trsp = tostring(req.transport or "On Foot")
+    if trsp == "On Foot" then trsp = tr("On foot", "Đi bộ") end
+    local l2 = sformat(
+        tr("Level %d  |  %d item types  |  %s", "Cấp %d  |  %d loại đồ  |  %s"),
+        tonumber(req.level) or 1, tonumber(req.itemStacks) or 0, trsp
+    )
+    addText(inner, l1, textLeft, ry - floor(15 * S), textW, fitFont(l1, max(13, floor(22 * S)), textW, 11), { font = fontTitle(), color = INK })
+    addText(inner, l2, textLeft, ry + floor(17 * S), textW, fitFont(l2, max(11, floor(18 * S)), textW, 10), { color = INK_MUTED })
+end
+
+-- Compact Client bar allowing a joined player to ask Host permission to import their Offline Save
+local function drawClientImportBar(view, inner, ry, rowW, barH, S)
+    local ctrl = view.ctrl
+    local Core = view.Core
+    drawSectionPanel(inner, 0, ry, rowW, barH, { 0.96, 0.91, 0.77, 0.94 }, { 0.42, 0.28, 0.12, 0.50 })
+
+    local offSum = Core.getCurrentOrParkedOfflineSummary(view.ModAPI)
+    local offLv = tonumber(offSum and offSum.level) or 1
+    local state = tostring(ctrl.importReqState or "idle")
+
+    local btnW = floor(260 * S)
+    local btnH = floor(barH * 0.68)
+    local btnX = rowW * 0.5 - floor(12 * S) - btnW * 0.5
+    local textLeft = -rowW * 0.5 + floor(18 * S)
+    local textW = max(floor(180 * S), (btnX - btnW * 0.5 - floor(14 * S)) - textLeft)
+
+    local msg, btnLbl, btnTint, btnDisabled
+    if state == "accepted" then
+        msg = tr("Your Offline Save was accepted & synced into this room.", "Save Offline của bạn đã được Chủ phòng đồng ý và đồng bộ.")
+        btnLbl = tr("SYNCED", "ĐÃ ĐỒNG BỘ")
+        btnTint = TINT_GO
+        btnDisabled = true
+    elseif state == "pending" then
+        msg = tr("Waiting for Host to accept or reject your Offline Save...", "Đang chờ Chủ phòng chấp nhận hoặc từ chối Save Offline...")
+        btnLbl = tr("WAITING...", "ĐANG CHỜ...")
+        btnTint = TINT_SOFT
+        btnDisabled = true
+    elseif state == "rejected" then
+        msg = tr("Host declined your Offline Save. Playing with room Online save.", "Chủ phòng đã từ chối Save Offline. Đang chơi Save Online của phòng.")
+        btnLbl = tr("ASK AGAIN", "XIN LẠI")
+        btnTint = TINT_GOLD
+        btnDisabled = false
+    else
+        msg = sformat(
+            tr("Using separate Online save. Ask Host to bring Offline Save (Lv.%d)?", "Đang dùng Save Online riêng. Xin Chủ phòng đưa Save Offline (Lv.%d) vào?"),
+            offLv
+        )
+        btnLbl = tr("REQUEST IMPORT", "XIN ĐƯA SAVE VÀO")
+        btnTint = TINT_GOLD
+        btnDisabled = false
+    end
+
+    addText(inner, msg, textLeft, ry, textW, fitFont(msg, max(11, floor(19 * S)), textW, 10), { color = INK })
+    makeButton(inner, btnX, ry, btnW, btnH, {
+        tint = btnTint,
+        disabled = btnDisabled,
+        label = btnLbl,
+        fontSize = fitFont(btnLbl, max(12, floor(20 * S)), btnW - floor(20 * S), 10),
+        onTap = function()
+            ctrl.requestImportOfflineSave()
+            view.render()
+        end,
+    })
+end
+
+-- 2) Connected room: code strip, Host approval cards / player list / Client import bar, shortcut bar
 local function drawConnectedView(view, bodyGrp, bodyW, bodyH, S, promptInput)
     local ctrl = view.ctrl
+    local Core = view.Core
     local Bridge = view.Bridge
 
     local stripH = floor(108 * S)
@@ -1105,6 +1323,8 @@ local function drawConnectedView(view, bodyGrp, bodyW, bodyH, S, promptInput)
     buildLeatherSheet(bodyGrp, 0, listCy, bodyW, listH, S, PAPER, false)
 
     local roster = ctrl.squadRoster or {}
+    local pendingReqs = (ctrl.mode == "host" and type(ctrl.pendingImportRequests) == "table") and ctrl.pendingImportRequests or {}
+    local showClientImport = (ctrl.mode == "client" and Core.hasActiveOfflineParked(view.ModAPI))
     local mainTbl = _G.main
     local myPos = mainTbl and mainTbl.character and mainTbl.character.table and mainTbl.character.table.position
     local myX = (type(myPos) == "table" and tonumber(myPos.x)) or 0
@@ -1123,23 +1343,40 @@ local function drawConnectedView(view, bodyGrp, bodyW, bodyH, S, promptInput)
         )
     end
 
+    local reqH = floor(86 * S)
     local rowH = floor(80 * S)
     local rowGap = floor(8 * S)
+    local impBarH = showClientImport and floor(76 * S) or 0
     local tipH = tipStr and floor(96 * S) or 0
     local innerPad = floor(10 * S)
-    local contentH = innerPad + max(1, #roster) * (rowH + rowGap) + tipH
+    local contentH = innerPad
+        + #pendingReqs * (reqH + rowGap)
+        + max(1, #roster) * (rowH + rowGap)
+        + (showClientImport and (impBarH + rowGap) or 0)
+        + tipH
     local scrollerH = listH - floor(16 * S)
     local scrollW = bodyW - floor(20 * S)
     local _, inner = makeVerticalScroller(bodyGrp, 0, listCy, scrollW, scrollerH, contentH)
     local rowW = scrollW - floor(24 * S)
 
+    local cursorY = -scrollerH * 0.5 + innerPad
+    for i = 1, #pendingReqs do
+        drawImportRequestCard(view, inner, pendingReqs[i], cursorY + reqH * 0.5, rowW, reqH, S)
+        cursorY = cursorY + reqH + rowGap
+    end
+
     for i = 1, #roster do
-        local ry = -scrollerH * 0.5 + innerPad + (i - 0.5) * (rowH + rowGap)
-        drawPlayerRow(view, inner, roster[i], ry, rowW, rowH, S, myX, myY)
+        drawPlayerRow(view, inner, roster[i], cursorY + rowH * 0.5, rowW, rowH, S, myX, myY)
+        cursorY = cursorY + rowH + rowGap
+    end
+
+    if showClientImport then
+        drawClientImportBar(view, inner, cursorY + impBarH * 0.5, rowW, impBarH, S)
+        cursorY = cursorY + impBarH + rowGap
     end
 
     if tipStr then
-        local ty = -scrollerH * 0.5 + innerPad + #roster * (rowH + rowGap) + tipH * 0.5
+        local ty = cursorY + tipH * 0.5
         drawSectionPanel(inner, 0, ty, rowW, tipH - floor(8 * S), { 0.93, 0.87, 0.73, 0.85 }, { 0.36, 0.24, 0.12, 0.35 })
         addText(inner, tipStr, -rowW * 0.5 + floor(18 * S), ty, rowW - floor(36 * S), max(11, floor(19 * S)), { color = INK_MUTED })
     end
@@ -1545,6 +1782,8 @@ local function preferredBodyH(view, tab, inSettings, S)
         return nil
     elseif tab == "p2p_guide" then
         return floor(430 * S)
+    elseif tab == "host_save_choice" then
+        return floor(450 * S)
     elseif inSettings then
         local profiles = (ctrl.mode == "client" and ctrl.clientHostInfo and ctrl.clientHostInfo.vaultProfiles)
             or (Core.listHostVaultProfilesCached and Core.listHostVaultProfilesCached(view.ModAPI, 5.0))
@@ -1552,12 +1791,14 @@ local function preferredBodyH(view, tab, inSettings, S)
         local rowsShown = clamp(#profiles, 1, 5)
         return floor((3 * 96 + 70 + 28 + rowsShown * 68) * S)
     elseif ctrl.mode == "idle" then
-        local hasSolo = Core.hasClientSoloBackup(view.ModAPI)
+        local hasSolo = Core.hasActiveOfflineParked(view.ModAPI) or Core.hasClientSoloBackup(view.ModAPI)
         return floor((hasSolo and 500 or 470) * S)
     end
     local n = clamp(#(ctrl.squadRoster or {}), 1, 6)
+    local reqN = (ctrl.mode == "host" and type(ctrl.pendingImportRequests) == "table") and min(3, #ctrl.pendingImportRequests) or 0
+    local hasImpBar = (ctrl.mode == "client" and Core.hasActiveOfflineParked(view.ModAPI))
     local hasTip = (n <= 1 and ctrl.mode == "host") or (n >= 2 and n <= 4)
-    return floor((108 + 10 + 26 + n * 88 + (hasTip and 96 or 0) + 10 + 64) * S)
+    return floor((108 + 10 + 26 + reqN * 94 + n * 88 + (hasImpBar and 84 or 0) + (hasTip and 96 or 0) + 10 + 64) * S)
 end
 
 -- 5) Oversized Mobile-Friendly Native + Touch Keypad Input Modal
@@ -1568,7 +1809,7 @@ local function drawInputModal(view, root, vp)
     local mw = min(vp.safeW - floor(36 * S), max(420, floor(1240 * S)))
     local mh = min(vp.safeH - floor(28 * S), max(320, floor(760 * S)))
 
-    local dim = display.newRect(root, vp.cx, vp.cy, vp.aw + 80, vp.ah + 80)
+    local dim = display.newRect(root, vp.ox + vp.aw * 0.5, vp.oy + vp.ah * 0.5, vp.aw + 160, vp.ah + 160)
     dim:setFillColor(0, 0, 0, 0.72)
     dim:addEventListener("touch", function() return true end)
     dim:addEventListener("tap", function() return true end)
@@ -1628,6 +1869,7 @@ local function drawInputModal(view, root, vp)
     end
 
     if type(native) == "table" and type(native.newTextField) == "function" then
+        -- Solar2D places native.newTextField in stage-local coordinates (inheriting stage.x), matching vp.cx/vp.cy directly.
         local okNf, nf = pcall(native.newTextField, vp.cx, vp.cy + valBoxY, mw - floor(80 * S), valBoxH - floor(6 * S))
         if okNf and nf then
             view.nativeField = nf
@@ -1743,6 +1985,7 @@ function UI.create(ModAPI, Core, ctrl, Bridge)
         Bridge = Bridge,
         isOpen = false,
         activeTab = "room",
+        pendingHostKind = "online",
         sendQty = 5,
         selectedPeerId = nil,
         inputModal = nil,
@@ -1803,7 +2046,7 @@ function UI.create(ModAPI, Core, ctrl, Bridge)
         end
         pcall(function() root:toFront() end)
 
-        local backdrop = display.newRect(root, vp.cx, vp.cy, vp.aw + 80, vp.ah + 80)
+        local backdrop = display.newRect(root, vp.ox + vp.aw * 0.5, vp.oy + vp.ah * 0.5, vp.aw + 160, vp.ah + 160)
         backdrop:setFillColor(0, 0, 0, 0.64)
         backdrop:addEventListener("touch", function() return true end)
         backdrop:addEventListener("tap", function()
@@ -1813,7 +2056,7 @@ function UI.create(ModAPI, Core, ctrl, Bridge)
             return true
         end)
 
-        local margin = vp.isMobile and floor(8 * S) or floor(20 * S)
+        local margin = vp.isMobile and floor(22 * S) or floor(24 * S)
         local winW = min(vp.safeW - margin, floor(1820 * S))
         local edge = floor(24 * S)
         local hdrH = floor(64 * S)
@@ -1858,7 +2101,7 @@ function UI.create(ModAPI, Core, ctrl, Bridge)
         local man = Core.buildModManifest(view.ModAPI)
         view._manifest = man
 
-        local isSubPage = inSettings or tab == "trade" or tab == "p2p_guide"
+        local isSubPage = inSettings or tab == "trade" or tab == "p2p_guide" or tab == "host_save_choice"
         local pageTitle = tr("PLAY WITH FRIENDS", "CHƠI CÙNG BẠN BÈ")
         if inSettings then
             pageTitle = tr("SETTINGS", "CÀI ĐẶT")
@@ -1866,6 +2109,8 @@ function UI.create(ModAPI, Core, ctrl, Bridge)
             pageTitle = tr("SEND ITEMS", "GỬI ĐỒ")
         elseif tab == "p2p_guide" then
             pageTitle = tr("HOW TO CONNECT", "CÁCH KẾT NỐI")
+        elseif tab == "host_save_choice" then
+            pageTitle = tr("CHOOSE ONLINE SAVE", "CHỌN BẢN LƯU ONLINE")
         end
 
         -- Header: [BACK] title ............ [NAME] [SETTINGS] [X]
@@ -1949,6 +2194,8 @@ function UI.create(ModAPI, Core, ctrl, Bridge)
             drawQuickTradeView(view, bodyGrp, bodyW, bodyH, S)
         elseif tab == "p2p_guide" then
             drawP2pGuideView(view, bodyGrp, bodyW, bodyH, S)
+        elseif tab == "host_save_choice" and ctrl.mode == "idle" then
+            drawHostSaveChoiceView(view, bodyGrp, bodyW, bodyH, S)
         elseif inSettings then
             drawSettingsVaultView(view, bodyGrp, bodyW, bodyH, S, view.promptInput)
         elseif ctrl.mode == "idle" then
@@ -1984,6 +2231,9 @@ end
 
 function UI.openWindow(view, tabId)
     if tabId == "squad" then tabId = "room" end
+    if _G.MercenaryCompanion and type(_G.MercenaryCompanion.closeDossier) == "function" then
+        pcall(_G.MercenaryCompanion.closeDossier)
+    end
     view.activeTab = tabId or view.activeTab or "room"
     view.isOpen = true
     activeOpenView = view
@@ -2059,16 +2309,17 @@ function UI.updateHudAndMapOverlay(view)
     end
 
     local inboxCnt = #(ctrl.inboxParcels or {})
+    local reqCnt = (ctrl.mode == "host" and type(ctrl.pendingImportRequests) == "table") and #ctrl.pendingImportRequests or 0
     local squadCnt = max(1, #(ctrl.squadRoster or {}))
     local toastStr = (type(ctrl.toastText) == "string" and ctrl.toastText) or ""
-    if ctrl.mode == "idle" and inboxCnt == 0 and toastStr == "" then
+    if ctrl.mode == "idle" and inboxCnt == 0 and reqCnt == 0 and toastStr == "" then
         clearHud()
         return
     end
 
     local vp = computeViewport(view)
-    local hudSig = sformat("%s|%d|%d|%s|%s|%d|%d",
-        tostring(ctrl.mode), inboxCnt, squadCnt, toastStr, tostring(isViLang()), floor(vp.safeW), floor(vp.safeH))
+    local hudSig = sformat("%s|%d|%d|%d|%s|%s|%d|%d",
+        tostring(ctrl.mode), inboxCnt, reqCnt, squadCnt, toastStr, tostring(isViLang()), floor(vp.safeW), floor(vp.safeH))
     if view.hudGroup and view._lastHudSig == hudSig then
         return
     end
@@ -2082,23 +2333,33 @@ function UI.updateHudAndMapOverlay(view)
     local hg = display.newGroup()
     view.hudGroup = hg
 
-    if ctrl.mode ~= "idle" or inboxCnt > 0 then
+    if ctrl.mode ~= "idle" or inboxCnt > 0 or reqCnt > 0 then
         local plat = (type(system) == "table" and type(system.getInfo) == "function" and tostring(system.getInfo("platform") or "")) or ""
         local isMobileHud = (plat == "android" or plat == "ios")
         local pillW = floor(228 * S)
         local pillH = floor(54 * S)
         local px = vp.safeX + vp.safeW - pillW * 0.5 - floor(18 * S)
         local py = vp.safeY + floor((isMobileHud and 338 or 174) * S)
-        local label = (inboxCnt > 0)
-            and sformat(tr("PARCEL (%d)", "BƯU KIỆN (%d)"), inboxCnt)
-            or sformat(tr("ONLINE: %d", "TRỰC TUYẾN: %d"), squadCnt)
-        local tint = (inboxCnt > 0) and { 0.98, 0.82, 0.34, 0.97 } or { 0.52, 0.88, 0.38, 0.95 }
+        local label
+        local tint
+        if reqCnt > 0 then
+            label = sformat(tr("SAVE REQ (%d)", "DUYỆT SAVE (%d)"), reqCnt)
+            tint = { 0.99, 0.80, 0.28, 0.98 }
+        elseif inboxCnt > 0 then
+            label = sformat(tr("PARCEL (%d)", "BƯU KIỆN (%d)"), inboxCnt)
+            tint = { 0.98, 0.82, 0.34, 0.97 }
+        else
+            label = sformat(tr("ONLINE: %d", "TRỰC TUYẾN: %d"), squadCnt)
+            tint = { 0.52, 0.88, 0.38, 0.95 }
+        end
         makeButton(hg, px, py, pillW, pillH, {
             tint = tint,
             label = label,
             fontSize = max(14, floor(22 * S)),
             onTap = function()
-                if inboxCnt > 0 and view.Bridge then
+                if reqCnt > 0 then
+                    UI.openWindow(view, "room")
+                elseif inboxCnt > 0 and view.Bridge then
                     view.Bridge.openNativeGifts()
                     UI.updateHudAndMapOverlay(view)
                 else

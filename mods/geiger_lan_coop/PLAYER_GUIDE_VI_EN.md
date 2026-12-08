@@ -1,4 +1,4 @@
-# GEIGER ONLINE & LAN CO-OP (v2.2.4) - HƯỚNG DẪN NGƯỜI CHƠI & XỬ LÝ LỖI (TIẾNG VIỆT + ENGLISH)
+# GEIGER ONLINE & LAN CO-OP (v2.3.0) - HƯỚNG DẪN NGƯỜI CHƠI & XỬ LÝ LỖI (TIẾNG VIỆT + ENGLISH)
 
 Tài liệu này gồm 2 phần:
 - **PHẦN 1 (TIẾNG VIỆT)**: Hướng dẫn chơi chung 4G / Wi-Fi / P2P, cách tự tạo Máy chủ 4G riêng miễn phí và cách sửa mọi lỗi thường gặp.
@@ -14,8 +14,21 @@ Sau khi cài Mod `geiger_lan_coop` và vào trong màn chơi (qua phần hướn
 
 ### Cách 1: Phòng Online 4G / Xuyên Mạng (Dễ Nhất - Không Cần Cài Thêm App)
 Dùng khi hai người ở **khác nhà, bật 4G/5G Viettel / VNPT / FPT / Mobifone, hoặc khác cục Wi-Fi**, chơi chéo thoải mái giữa Điện thoại Android và Máy tính PC.
-1. **Chủ phòng**: Bấm nút xanh lá **MỞ PHÒNG ONLINE (4G / INTERNET)** ở cột bên trái -> nhận **Mã Phòng 7 ký tự** (ví dụ `K7M-4P9Q`).
-2. **Bạn bè**: Ở cột bên phải (`2. VÀO PHÒNG CỦA BẠN BÈ`), chạm vào ô đen **[ CHẠM ĐỂ NHẬP HOẶC DÁN MÃ ]**, gõ Mã `7` ký tự đó rồi bấm **ĐỒNG Ý**.
+1. **Chủ phòng**: Bấm nút xanh lá **PHÒNG ONLINE (4G / INTERNET)** ở cột bên trái -> chọn bản lưu Online (xem Mục 1b bên dưới) -> nhận **Mã Phòng 7 ký tự** (ví dụ `K7M-4P9Q`).
+2. **Bạn bè**: Ở cột bên phải (`2. VÀO PHÒNG BẠN BÈ`), chạm vào ô đen **[ CHẠM ĐỂ NHẬP MÃ ]**, gõ Mã `7` ký tự đó rồi bấm **ĐỒNG Ý**.
+
+## 1b. Chế Độ Save Online Riêng & Quy Trình Duyệt Nhập Save Offline (Mới Từ v2.3.0)
+Chế độ Online / Chơi chung hoạt động như một **chế độ lưu tách biệt hoàn toàn** so với bản lưu Offline chơi đơn của bạn:
+- **Save Offline luôn được cất giữ an toàn**: Ngay khi bạn mở phòng hoặc vào phòng bạn bè, Mod tự động cất giữ bản lưu Offline chơi đơn sang thư mục an toàn (`offline_parked`) và tự động khôi phục lại Save Offline nguyên vẹn ngay khi bạn bấm **RỜI PHÒNG** (kể cả khi bị văng game giữa chừng, lần sau mở game Mod cũng tự khôi phục Save Offline cho bạn).
+- **Lựa chọn cho Chủ phòng khi tạo phòng**:
+  - **Tiếp tục / Tạo Save Online riêng**: Dùng nhân vật Online riêng (bắt đầu từ Lv.1 nếu là lần đầu), hoàn toàn không đụng tới Save Offline.
+  - **Nhập Save Offline hiện tại vào Online**: Sao chép nhân vật và toàn bộ đồ đạc Offline hiện tại sang làm nhân vật Online của Chủ phòng (bản Offline gốc vẫn giữ nguyên không đổi).
+- **Quy trình duyệt Save cho Người chơi vào phòng (Client)**:
+  - Khi mới vào phòng lần đầu, người tham gia sẽ chơi bằng nhân vật Online sạch của phòng (Lv.1) hoặc tiếp tục nhân vật Online đã lưu trước đó trên máy Chủ phòng.
+  - Nếu muốn mang nhân vật từ Save Offline của mình vào, người tham gia bấm nút **XIN ĐƯA SAVE VÀO** trong cửa sổ phòng.
+  - **Chủ phòng** sẽ nhận ngay thông báo kèm thẻ vàng hiển thị Cấp độ, số loại đồ và phương tiện của người xin, cùng 2 nút **CHẤP NHẬN** và **TỪ CHỐI**:
+    - Bấm **TỪ CHỐI**: Game gửi phản hồi lịch sự báo cho người kia biết và giữ họ ở nhân vật Online của phòng.
+    - Bấm **CHẤP NHẬN**: Save Offline của người kia lập tức được nạp vào chế độ Online và đồng bộ về kho lưu của Chủ phòng.
 
 ### Cách 2: Chung Cục Wi-Fi Hoặc Phát Sóng Điện Thoại (Không Qua Máy Chủ - Ping 0ms)
 Dùng khi ngồi cạnh nhau bắt chung 1 cục Wi-Fi hoặc 1 máy bật Điểm phát sóng di động (Hotspot) cho máy kia bắt.
@@ -100,8 +113,8 @@ Phù hợp cho nhóm toàn bộ đều chơi bằng Điện thoại hoặc muố
 - **Sai Mật khẩu phòng**: Chủ phòng có đặt mật khẩu khóa phòng. Bạn hãy bấm nút **CÀI ĐẶT** (góc trên phải) -> bấm **MẬT KHẨU** -> nhập đúng mật khẩu Chủ phòng đặt rồi vào lại.
 - **Wrong PIN / Trùng ID nhân vật**: Mỗi máy tự sinh một Mã định danh (`MÃ MÁY`) và `MÃ PIN` 4 số để bảo vệ nhân vật đã lưu trên Chủ phòng. Nếu bạn nhân bản (clone) 2 giả lập từ cùng 1 file gốc khiến 2 máy bị trùng hệt `MÃ MÁY`, hãy vào **CÀI ĐẶT -> MÃ MÁY** đổi tên khác đi một chữ số là vào được ngay.
 
-### Lỗi 6: Sợ mất nhân vật chơi đơn (Solo Save) khi vào phòng người khác?
-- Trước khi tải hồ sơ nhân vật lưu trên máy Chủ phòng, Mod luôn **tự động sao lưu toàn bộ bản chơi đơn cá nhân của bạn** vào thư mục an toàn riêng. Khi rời phòng về chơi một mình, ở góc dưới cột trái của bảng Chơi chung sẽ hiện nút **KHÔI PHỤC BẢN LƯU CHƠI ĐƠN** để bạn lấy lại nhân vật chơi đơn bất cứ lúc nào.
+### Lỗi 6: Sợ mất nhân vật chơi đơn (Offline Save) khi chơi Online?
+- Chế độ Online sử dụng bản lưu tách biệt hoàn toàn. Ngay khi bạn mở phòng hoặc vào phòng, Mod tự động cất giữ bản lưu Offline chơi đơn (kể cả dữ liệu các mod khác `moddata_*.json`) và tự động khôi phục lại Save Offline khi bạn bấm **RỜI PHÒNG** hoặc khởi động lại sau khi văng ứng dụng. Ngoài ra vẫn có nút **KHÔI PHỤC SAVE OFFLINE CHƠI ĐƠN** ở cột trái nếu bạn cần khôi phục thủ công.
 
 ---
 ---
@@ -114,8 +127,21 @@ After installing `geiger_lan_coop` and loading into your save (past the initial 
 
 ### Method 1: Online 4G / Internet Room (Easiest - Zero Extra Apps)
 Best when friends are in different homes, on **4G/5G Mobile Data**, or on different ISPs/Wi-Fi routers (cross-play supported between Android and Windows PC).
-1. **Host**: Tap the green **OPEN 4G / ONLINE ROOM** button on the left card to receive a **7-character Room Code** (for example `K7M-4P9Q`).
-2. **Friend**: On the right card (`2. JOIN FRIEND'S ROOM`), tap **[ TAP HERE TO TYPE OR PASTE CODE ]**, enter that `7`-character Code, and tap **CONFIRM**.
+1. **Host**: Tap the green **ONLINE ROOM (4G / INTERNET)** button on the left card, pick your Online save mode (see Section 1b below), and share the **7-character Room Code** (for example `K7M-4P9Q`).
+2. **Friend**: On the right card (`2. JOIN A FRIEND`), tap **[ TAP TO ENTER CODE ]**, enter that `7`-character Code, and tap **CONFIRM**.
+
+## 1b. Dedicated Online Save Mode & Host-Approved Offline Save Import (New in v2.3.0)
+Online / Co-op mode runs on its own **separate save slot** completely isolated from your Offline single-player save:
+- **Offline Save Always Protected**: The moment you host or join a room, your Offline single-player save (including all other mods' `moddata_*.json`) is safely parked in `Documents/geiger_lan/offline_parked/` and automatically restored as soon as you tap **LEAVE** (or automatically on next launch if the app crashed mid-session).
+- **Host Choice When Opening a Room**:
+  - **Continue / Start Separate Online Save**: Play your dedicated Online survivor (starts fresh at Lv.1 the first time) without touching your Offline save.
+  - **Import Current Offline Save Into Online**: Copies your current Offline survivor and gear into Online mode as Host while keeping your original Offline save untouched.
+- **Joining Friend Offline Save Import Request (Accept / Reject)**:
+  - Joining players start on their saved Online character on that Host (or a clean Lv.1 Online survivor on first join).
+  - If a friend wants to bring their Offline save into the room, they tap **REQUEST IMPORT** in the Connected Room view.
+  - The **Host** receives an instant notification banner displaying the friend's Level, item stack count, and transport with **ACCEPT** and **REJECT** buttons:
+    - **REJECT**: Sends a clear decline reply to the friend and keeps them on the room's Online save.
+    - **ACCEPT**: Loads the friend's Offline save into their Online session and syncs it immediately into the Host Vault.
 
 ### Method 2: Same Wi-Fi or Mobile Hotspot (Zero Server - 0ms Local Ping)
 Best when sitting nearby on the same Wi-Fi router or connected to one player's Phone Hotspot.
@@ -186,5 +212,5 @@ Ideal for **phone-only groups** or squads who want one permanent URL that never 
 - **Wrong Room Password**: The Host locked the room with a password. Tap **SETTINGS -> PASSWORD**, enter the Host's password, and join again.
 - **Wrong PIN / Duplicate Clone ID**: Every device auto-generates an Account ID and 4-digit PIN to protect saved characters on the Host. If you cloned two Android emulator instances that share the exact same Account ID, open **SETTINGS -> ID** on the second instance and change one character.
 
-### Problem 6: Restoring Your Personal Single-Player Save
-- Whenever a Host syncs a stored co-op profile to your client, the mod automatically backs up your personal solo save first. After leaving a room, tap **RESTORE PERSONAL SOLO SAVE** at the bottom-left of the Co-op window anytime to return to your solo playthrough.
+### Problem 6: Protecting & Restoring Your Offline Single-Player Save
+- Online mode runs in a completely separate save slot. Whenever you host or join a room, your Offline save (including other mods' `moddata_*.json`) is safely parked and automatically restored when you tap **LEAVE** (or automatically on next launch after an unexpected crash). A manual **RESTORE MY OFFLINE SAVE** button is also available on the start screen.

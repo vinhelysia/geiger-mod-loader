@@ -1,4 +1,4 @@
-# Geiger Online & LAN Co-op (v2.2.4)
+# Geiger Online & LAN Co-op (v2.3.0)
 
 Cross-platform **4G/5G Online Relay**, **Tailscale / ZeroTier / Radmin Virtual P2P**, and **Wi-Fi / Mobile Hotspot LAN** multiplayer mod for **Day R Survival 1.920.1.2+** on **Windows, Android, macOS, and Linux** (ModLoader v4.0+).
 
@@ -23,8 +23,11 @@ Built to look and play like official Day R Online while removing official server
    - Zero cooldowns, zero character minimums, up to 4,096 bytes per message, free nickname changes, and `/to Name, message` private whispers.
 5. **Co-op Tactical Battle Allies**:
    - Tap the **`+` Ally** slot in Day R's pre-battle `battle_meet` window to call a connected LAN friend into combat. Their survivor spawns on your side on the tactical battle grid (`ally_online`) with their real HP, armor, and weapons.
-6. **Automatic Low-Storage Host Save Vault**:
-   - Each survivor's progress is backed up atomically on the Host in `Documents/geiger_lan/host/players/<playerId>/` (~20-60 KB per player) and never writes `online = true` into saved files.
+6. **Dedicated Online/Co-op Save Isolation & Host-Approved Offline Save Import**:
+   - Online mode runs on a completely separate save slot from your Offline single-player save: entering a room safely parks your Offline save (including other mods' `moddata_*.json`) in `Documents/geiger_lan/offline_parked/` and restores it automatically when you leave (with automatic crash recovery on next boot).
+   - **Host Save Choice**: When opening an Online or Wi-Fi/P2P room, the Host explicitly chooses between playing their dedicated Online save (or starting a fresh Lv.1 Online character) vs copying their current Offline save into Online mode.
+   - **Client Offline Import Approval (`ACCEPT` / `REJECT`)**: Joined friends play on the room's Online save and can tap **REQUEST IMPORT** to ask the Host to bring in their Offline save; the Host receives an in-game banner with Level/gear summary and **ACCEPT** / **REJECT** controls. Unapproved import pushes are blocked on the Host.
+   - Each survivor's Online progress is backed up atomically on the Host in `Documents/geiger_lan/host/players/<playerId>/` (~20-60 KB per player) and never writes `online = true` into saved files.
 7. **5-Layer Symmetric Mod Parity Guard**:
    - Verifies both Host and Client symmetrically before any session connects or any save syncs:
      1. Network protocol version (`proto`)

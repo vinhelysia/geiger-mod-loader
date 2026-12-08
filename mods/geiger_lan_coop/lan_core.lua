@@ -1,6 +1,7 @@
--- Geiger LAN Co-op Core Engine (geiger_lan_coop v2.0.0)
+-- Geiger LAN Co-op Core Engine (geiger_lan_coop v2.3.0)
 -- Cross-platform Lua 5.1 non-blocking TCP/UDP transport, zero-config auto-identity,
--- mod parity check, separate per-player loot & atomic Host Vault sync,
+-- mod parity check, dedicated Online/Co-op Save isolation & Host-approved Offline Save import,
+-- separate per-player loot & atomic Host Vault sync,
 -- delta-compressed squad map telemetry, unrestricted multi-channel LAN chat,
 -- unrestricted multi-item ground-drop & quick parcels, and live co-op battle ally help.
 
@@ -11,7 +12,7 @@ local sbyte, schar, sfind, sformat, sgmatch, sgsub, slower, ssub, supper =
     string.byte, string.char, string.find, string.format, string.gmatch, string.gsub, string.lower, string.sub, string.upper
 local tconcat, tremove, tsort = table.concat, table.remove, table.sort
 
-M.VERSION = "2.2.4"
+M.VERSION = "2.3.0"
 M.PROTOCOL_VERSION = 2
 M.DEFAULT_TCP_PORT = 47895
 M.DEFAULT_UDP_PORT = 47896
@@ -2283,6 +2284,12 @@ function M.captureLocalSaveBundle(ModAPI, playerId, playerName, seq, skipFlush)
         if mainTbl.character and mainTbl.character.table then
             mainTbl.character.table.online = nil
         end
+        if type(mainTbl.inventory) == "table" then
+            if type(mainTbl.inventory.clearMatrix) == "function" then pcall(mainTbl.inventory.clearMatrix) end
+            if type(mainTbl.inventory.clearMatrixDrop) == "function" then pcall(mainTbl.inventory.clearMatrixDrop) end
+            if type(mainTbl.inventory.updateMatrix) == "function" then pcall(mainTbl.inventory.updateMatrix) end
+            if type(mainTbl.inventory.updateMatrixDrop) == "function" then pcall(mainTbl.inventory.updateMatrixDrop) end
+        end
         if type(mainTbl.game) == "table" and type(mainTbl.game.save) == "function" then
             pcall(mainTbl.game.save, mainTbl.game)
         end
@@ -2567,13 +2574,27 @@ function M.applySaveBundleToLocal(ModAPI, state, bundle, skipSoloBackup)
         if not ok2 then state.suppressAutoPush = false; return false, e2 end
         M.writeFileAtomic(docsRoot .. "/" .. dataBakName, dataRaw)
     end
-    if type(bundle.moddata) == "table" then
-        for fname, rawText in pairs(bundle.moddata) do
-            if type(fname) == "string" and fname:match("^moddata_[A-Za-z0-9_%-]+%.json$")
-                and fname ~= "moddata_geiger_lan_coop.json"
-                and type(rawText) == "string" then
-                M.writeFileAtomic(docsRoot .. "/" .. fname, rawText)
+    local incomingModdata = type(bundle.moddata) == "table" and bundle.moddata or {}
+    if lfsLib then
+        local okD, iter, dirObj = pcall(lfsLib.dir, docsRoot)
+        if okD and iter then
+            for entry in iter, dirObj do
+                if type(entry) == "string"
+                    and entry:match("^moddata_[A-Za-z0-9_%-]+%.json$")
+                    and entry ~= "moddata_geiger_lan_coop.json"
+                    and not entry:match("^moddata___dayr_")
+                    and incomingModdata[entry] == nil then
+                    pcall(os.remove, docsRoot .. "/" .. entry)
+                end
             end
+        end
+    end
+    for fname, rawText in pairs(incomingModdata) do
+        if type(fname) == "string" and fname:match("^moddata_[A-Za-z0-9_%-]+%.json$")
+            and fname ~= "moddata_geiger_lan_coop.json"
+            and not fname:match("^moddata___dayr_")
+            and type(rawText) == "string" then
+            M.writeFileAtomic(docsRoot .. "/" .. fname, rawText)
         end
     end
 
@@ -2586,13 +2607,41 @@ function M.applySaveBundleToLocal(ModAPI, state, bundle, skipSoloBackup)
             pcall(ModAPI._reloadAllSaveData)
         end
         if #dataRaw > 0 and type(mainTbl.game) == "table" then
-            if M.isInOfflineGame() and type(mainTbl.game.loadPlayerFile) == "function" then
-                pcall(mainTbl.game.loadPlayerFile, mainTbl.game)
+            if M.isInOfflineGame() and (type(mainTbl.game.load) == "function" or type(mainTbl.game.loadPlayerFile) == "function") then
+                if type(mainTbl.game.load) == "function" then
+                    pcall(mainTbl.game.load, mainTbl.game)
+                elseif type(mainTbl.game.loadPlayerFile) == "function" then
+                    local okL, loadedTbl = pcall(mainTbl.game.loadPlayerFile, mainTbl.game, slot)
+                    if okL and type(loadedTbl) == "table" and mainTbl.character then
+                        mainTbl.character.table = loadedTbl
+                    end
+                    if type(mainTbl.game.updateAfterLoad) == "function" then
+                        pcall(mainTbl.game.updateAfterLoad, mainTbl.game)
+                    end
+                end
                 if mainTbl.character and mainTbl.character.table then
                     mainTbl.character.table.online = nil
                 end
-                if type(mainTbl.game.updateAfterLoad) == "function" then
-                    pcall(mainTbl.game.updateAfterLoad, mainTbl.game)
+                if type(mainTbl.inventory) == "table" then
+                    if type(mainTbl.inventory.clearMatrix) == "function" then pcall(mainTbl.inventory.clearMatrix) end
+                    if type(mainTbl.inventory.clearMatrixDrop) == "function" then pcall(mainTbl.inventory.clearMatrixDrop) end
+                    if type(mainTbl.inventory.updateMatrix) == "function" then pcall(mainTbl.inventory.updateMatrix) end
+                    if type(mainTbl.inventory.updateMatrixDrop) == "function" then pcall(mainTbl.inventory.updateMatrixDrop) end
+                end
+                if type(mainTbl.character) == "table" then
+                    if type(mainTbl.character.whereIAm) == "function" then pcall(mainTbl.character.whereIAm, mainTbl.character) end
+                    if type(mainTbl.character.updateEffectAll) == "function" then pcall(mainTbl.character.updateEffectAll, mainTbl.character) end
+                    if type(mainTbl.character.updateWorkload) == "function" then pcall(mainTbl.character.updateWorkload, mainTbl.character) end
+                    if type(mainTbl.character.updateSpeed) == "function" then pcall(mainTbl.character.updateSpeed, mainTbl.character) end
+                end
+                if type(mainTbl.equipment) == "table" and type(mainTbl.equipment.verifyAll) == "function" then
+                    pcall(mainTbl.equipment.verifyAll, mainTbl.equipment)
+                end
+                if type(mainTbl.perk) == "table" and type(mainTbl.perk.verifyAll) == "function" then
+                    pcall(mainTbl.perk.verifyAll, mainTbl.perk)
+                end
+                if type(mainTbl.quest) == "table" and type(mainTbl.quest.verifyQuestAll) == "function" then
+                    pcall(mainTbl.quest.verifyQuestAll, mainTbl.quest)
                 end
                 local pos = mainTbl.character and mainTbl.character.table and mainTbl.character.table.position
                 if type(pos) == "table" and isFinite(pos.x) and isFinite(pos.y)
@@ -2640,6 +2689,345 @@ function M.restoreClientSoloBackup(ModAPI, state)
         dataHash = meta.dataHash or M.wireHash(dataRaw),
         moddata = mdMap,
     }, true)
+end
+
+-- ============================================================================
+-- 4b. Dedicated Online/Co-op Save Isolation (Offline Parking + Host Co-op Save)
+-- ============================================================================
+function M.countCurrentInventoryStacks()
+    if not M.isInOfflineGame() then return 0 end
+    local mainTbl = _G.main
+    local invTbl = mainTbl and mainTbl.character and mainTbl.character.table and mainTbl.character.table.inventory
+    if type(invTbl) ~= "table" then return 0 end
+    local seen = {}
+    local n = 0
+    for k, entry in pairs(invTbl) do
+        local id = (type(entry) == "table" and (entry[1] or entry.id)) or (type(k) == "string" and k) or nil
+        if type(id) == "string" and id ~= "" and not seen[id] then
+            seen[id] = true
+            if M.getInventoryCount(id) > 0 then
+                n = n + 1
+            end
+        end
+    end
+    return n
+end
+
+function M.saveBundleToDir(dirPath, bundle, extraMeta)
+    if type(dirPath) ~= "string" or dirPath == "" or type(bundle) ~= "table" or not jsonLib then
+        return false, "invalid args"
+    end
+    local profRaw = M.b64Decode(bundle.profileB64 or "")
+    local dataRaw = M.b64Decode(bundle.dataB64 or "")
+    if M.wireHash(profRaw) ~= tostring(bundle.profileHash or "")
+        or M.wireHash(dataRaw) ~= tostring(bundle.dataHash or "") then
+        return false, "bundle checksum mismatch"
+    end
+    if #profRaw == 0 and #dataRaw == 0 then
+        return false, "empty bundle"
+    end
+    M.ensureDir(dirPath)
+    local ok1, e1 = M.writeFileAtomic(dirPath .. "/profile.dat", profRaw)
+    if not ok1 then return false, e1 end
+    local ok2, e2 = M.writeFileAtomic(dirPath .. "/data_slot.dat", dataRaw)
+    if not ok2 then return false, e2 end
+    local mdText = jsonLib.encode(type(bundle.moddata) == "table" and bundle.moddata or {})
+    local ok3, e3 = M.writeFileAtomic(dirPath .. "/moddata_bundle.json", mdText)
+    if not ok3 then return false, e3 end
+
+    local meta = {
+        playerId = tostring(bundle.playerId or "survivor"),
+        playerName = tostring(bundle.playerName or "Survivor"),
+        slot = clamp(floor(tonumber(bundle.slot) or 1), 1, 3),
+        seq = floor(tonumber(bundle.seq) or 1),
+        updatedAt = tonumber(bundle.updatedAt) or os.time(),
+        level = max(1, floor(tonumber(bundle.level) or 1)),
+        x = tonumber(bundle.x) or 0,
+        y = tonumber(bundle.y) or 0,
+        hp = tonumber(bundle.hp) or 100,
+        transport = tostring(bundle.transport or "On Foot"),
+        itemStacks = max(0, floor(tonumber(bundle.itemStacks) or 0)),
+        profileBytes = #profRaw,
+        dataBytes = #dataRaw,
+        totalBytes = #profRaw + #dataRaw + #mdText,
+        profileHash = M.wireHash(profRaw),
+        dataHash = M.wireHash(dataRaw),
+    }
+    if type(extraMeta) == "table" then
+        for k, v in pairs(extraMeta) do
+            meta[k] = v
+        end
+    end
+    local okM, eM = M.writeFileAtomic(dirPath .. "/meta.json", jsonLib.encode(meta))
+    if not okM then return false, eM end
+    return true, meta
+end
+
+function M.loadBundleFromDir(dirPath)
+    if type(dirPath) ~= "string" or dirPath == "" or not jsonLib then
+        return nil, "invalid dir"
+    end
+    local rawMeta = M.readFileRaw(dirPath .. "/meta.json")
+    if not rawMeta then return nil, "not found" end
+    local okM, meta = pcall(jsonLib.decode, rawMeta)
+    if not okM or type(meta) ~= "table" then return nil, "corrupt meta.json" end
+    local profRaw = M.readFileRaw(dirPath .. "/profile.dat") or ""
+    local dataRaw = M.readFileRaw(dirPath .. "/data_slot.dat") or ""
+    if M.wireHash(profRaw) ~= tostring(meta.profileHash or "")
+        or M.wireHash(dataRaw) ~= tostring(meta.dataHash or "") then
+        return nil, "checksum mismatch"
+    end
+    local mdMap = {}
+    local rawMd = M.readFileRaw(dirPath .. "/moddata_bundle.json")
+    if rawMd then
+        local okMd, decMd = pcall(jsonLib.decode, rawMd)
+        if okMd and type(decMd) == "table" then mdMap = decMd end
+    end
+    return {
+        playerId = tostring(meta.playerId or "survivor"),
+        playerName = tostring(meta.playerName or "Survivor"),
+        slot = tonumber(meta.slot) or 1,
+        seq = tonumber(meta.seq) or 1,
+        updatedAt = tonumber(meta.updatedAt) or 0,
+        level = tonumber(meta.level) or 1,
+        x = tonumber(meta.x) or 0,
+        y = tonumber(meta.y) or 0,
+        hp = tonumber(meta.hp) or 100,
+        transport = tostring(meta.transport or "On Foot"),
+        itemStacks = tonumber(meta.itemStacks) or 0,
+        profileB64 = M.b64Encode(profRaw),
+        dataB64 = M.b64Encode(dataRaw),
+        profileBytes = #profRaw,
+        dataBytes = #dataRaw,
+        totalBytes = tonumber(meta.totalBytes) or (#profRaw + #dataRaw),
+        profileHash = meta.profileHash,
+        dataHash = meta.dataHash,
+        moddata = mdMap,
+    }, meta
+end
+
+function M.getOfflineParkedMeta(ModAPI)
+    local docsRoot = M.resolveDocsRoot(ModAPI)
+    if not docsRoot or not jsonLib then return nil end
+    local raw = M.readFileRaw(docsRoot .. "/geiger_lan/offline_parked/meta.json")
+    if not raw then return nil end
+    local ok, meta = pcall(jsonLib.decode, raw)
+    if ok and type(meta) == "table" then return meta end
+    return nil
+end
+
+function M.hasActiveOfflineParked(ModAPI)
+    local meta = M.getOfflineParkedMeta(ModAPI)
+    if type(meta) == "table" and meta.active == true then
+        return true, meta
+    end
+    return false, nil
+end
+
+function M.getCurrentOrParkedOfflineSummary(ModAPI)
+    local isParked, meta = M.hasActiveOfflineParked(ModAPI)
+    if isParked and type(meta) == "table" then
+        return {
+            level = max(1, floor(tonumber(meta.level) or 1)),
+            hp = floor(tonumber(meta.hp) or 100),
+            transport = tostring(meta.transport or "On Foot"),
+            itemStacks = max(0, floor(tonumber(meta.itemStacks) or 0)),
+            totalBytes = max(0, floor(tonumber(meta.totalBytes) or 0)),
+            isParked = true,
+        }
+    end
+    local telem = M.readLocalTelemetry("offline_solo", "Offline")
+    return {
+        level = max(1, floor(tonumber(telem.level) or 1)),
+        hp = floor(tonumber(telem.hp) or 100),
+        transport = tostring(telem.transport or "On Foot"),
+        itemStacks = M.countCurrentInventoryStacks(),
+        totalBytes = 0,
+        isParked = false,
+    }
+end
+
+function M.parkOfflineSave(ModAPI, role)
+    local docsRoot = M.resolveDocsRoot(ModAPI)
+    if not docsRoot or not jsonLib then return false, "DocumentsDirectory unavailable" end
+    local pDir = docsRoot .. "/geiger_lan/offline_parked"
+    local hasActive, existingMeta = M.hasActiveOfflineParked(ModAPI)
+    if hasActive and type(existingMeta) == "table" then
+        -- Already parked (e.g. crash recovery or switching rooms); never overwrite the real Offline save!
+        if role and existingMeta.role ~= role then
+            existingMeta.role = tostring(role)
+            M.writeFileAtomic(pDir .. "/meta.json", jsonLib.encode(existingMeta))
+        end
+        return true, existingMeta
+    end
+
+    local bundle, errB = M.captureLocalSaveBundle(ModAPI, "offline_solo", "Offline Save", 1, false)
+    if not bundle then
+        return false, errB
+    end
+    bundle.itemStacks = M.countCurrentInventoryStacks()
+    local okS, metaOrErr = M.saveBundleToDir(pDir, bundle, {
+        active = true,
+        role = tostring(role or "host"),
+        parkedAt = os.time(),
+    })
+    if not okS then return false, metaOrErr end
+
+    -- Keep legacy client_solo_backup mirrored as an extra safety copy
+    pcall(M.saveBundleToDir, docsRoot .. "/geiger_lan/client_solo_backup", bundle, {
+        updatedAt = os.time(),
+    })
+    return true, metaOrErr
+end
+
+function M.loadOfflineParkedBundle(ModAPI)
+    local docsRoot = M.resolveDocsRoot(ModAPI)
+    if not docsRoot then return nil, "DocumentsDirectory unavailable" end
+    local b, m = M.loadBundleFromDir(docsRoot .. "/geiger_lan/offline_parked")
+    if b then return b, m end
+    return M.loadBundleFromDir(docsRoot .. "/geiger_lan/client_solo_backup")
+end
+
+function M.restoreOfflineParkedSave(ModAPI, state)
+    local docsRoot = M.resolveDocsRoot(ModAPI)
+    if not docsRoot or not jsonLib then return false, "DocumentsDirectory unavailable" end
+    local pDir = docsRoot .. "/geiger_lan/offline_parked"
+    local bundle, metaOrErr = M.loadBundleFromDir(pDir)
+    if not bundle then
+        local okLegacy, errLegacy = M.restoreClientSoloBackup(ModAPI, state)
+        return okLegacy, errLegacy
+    end
+    local okA, errA = M.applySaveBundleToLocal(ModAPI, state, bundle, true)
+    if not okA then
+        return false, errA
+    end
+    if type(metaOrErr) == "table" then
+        metaOrErr.active = false
+        metaOrErr.restoredAt = os.time()
+        M.writeFileAtomic(pDir .. "/meta.json", jsonLib.encode(metaOrErr))
+    end
+    return true, metaOrErr
+end
+
+function M.hasCoopHostSave(ModAPI)
+    local docsRoot = M.resolveDocsRoot(ModAPI)
+    if not docsRoot or not jsonLib then return false, nil end
+    local b, meta = M.loadBundleFromDir(docsRoot .. "/geiger_lan/coop_host_save")
+    if b and type(meta) == "table" then
+        return true, meta
+    end
+    return false, nil
+end
+
+function M.saveCoopHostBundle(ModAPI, bundle)
+    local docsRoot = M.resolveDocsRoot(ModAPI)
+    if not docsRoot or type(bundle) ~= "table" then return false, "invalid args" end
+    if bundle.itemStacks == nil then
+        bundle.itemStacks = M.countCurrentInventoryStacks()
+    end
+    return M.saveBundleToDir(docsRoot .. "/geiger_lan/coop_host_save", bundle, {
+        isCoopHostSave = true,
+    })
+end
+
+function M.loadCoopHostBundle(ModAPI)
+    local docsRoot = M.resolveDocsRoot(ModAPI)
+    if not docsRoot then return nil, "DocumentsDirectory unavailable" end
+    return M.loadBundleFromDir(docsRoot .. "/geiger_lan/coop_host_save")
+end
+
+function M.startFreshCoopCharacter(ModAPI, state, hardId)
+    local docsRoot = M.resolveDocsRoot(ModAPI)
+    local mainTbl = _G.main
+    if type(mainTbl) ~= "table" then
+        return nil, "Game engine unavailable"
+    end
+    local diff = (type(hardId) == "string" and hardId ~= "") and hardId or "normal"
+    if state then state.suppressAutoPush = true end
+
+    -- Clear per-mod save files so Offline mod progress does not bleed into a fresh Online character
+    if docsRoot and lfsLib then
+        local okD, iter, dirObj = pcall(lfsLib.dir, docsRoot)
+        if okD and iter then
+            for entry in iter, dirObj do
+                if type(entry) == "string"
+                    and entry:match("^moddata_[A-Za-z0-9_%-]+%.json$")
+                    and entry ~= "moddata_geiger_lan_coop.json"
+                    and not entry:match("^moddata___dayr_") then
+                    pcall(os.remove, docsRoot .. "/" .. entry)
+                end
+            end
+        end
+    end
+    if ModAPI and type(ModAPI._reloadAllSaveData) == "function" then
+        pcall(ModAPI._reloadAllSaveData)
+    end
+
+    if M.isInOfflineGame() and type(mainTbl.character) == "table" and type(mainTbl.character.new) == "function" then
+        pcall(mainTbl.character.new, mainTbl.character, {
+            isNew = true,
+            hardId = diff,
+            isFirst = false,
+        })
+        if type(mainTbl.game) == "table" and type(mainTbl.game.choiceHard) == "function" then
+            pcall(mainTbl.game.choiceHard, mainTbl.game, diff)
+        end
+        if mainTbl.character and mainTbl.character.table then
+            mainTbl.character.table.online = nil
+        end
+        if type(mainTbl.inventory) == "table" then
+            if type(mainTbl.inventory.clearMatrix) == "function" then pcall(mainTbl.inventory.clearMatrix) end
+            if type(mainTbl.inventory.clearMatrixDrop) == "function" then pcall(mainTbl.inventory.clearMatrixDrop) end
+            if type(mainTbl.inventory.updateMatrix) == "function" then pcall(mainTbl.inventory.updateMatrix) end
+            if type(mainTbl.inventory.updateMatrixDrop) == "function" then pcall(mainTbl.inventory.updateMatrixDrop) end
+        end
+        if type(mainTbl.game) == "table" and type(mainTbl.game.save) == "function" then
+            pcall(mainTbl.game.save, mainTbl.game)
+        end
+        if type(mainTbl.profile) == "table" and type(mainTbl.profile.save) == "function" then
+            pcall(mainTbl.profile.save, mainTbl.profile)
+        end
+        if type(mainTbl.game) == "table" and type(mainTbl.game.updateAfterLoad) == "function" then
+            pcall(mainTbl.game.updateAfterLoad, mainTbl.game)
+        end
+        local pos = mainTbl.character and mainTbl.character.table and mainTbl.character.table.position
+        if type(pos) == "table" and isFinite(pos.x) and isFinite(pos.y)
+            and type(mainTbl.map) == "table" and type(mainTbl.map.move) == "function" then
+            pcall(mainTbl.map.move, mainTbl.map, { x = pos.x, y = pos.y })
+            if type(mainTbl.map.update) == "function" then
+                pcall(mainTbl.map.update, mainTbl.map)
+            end
+        end
+        M.refreshLiveGameUi(false)
+    elseif type(mainTbl.game) == "table" and type(mainTbl.game.start) == "function"
+        and type(mainTbl.loading) == "table" and type(mainTbl.loading.checkFinish) == "function"
+        and mainTbl.loading:checkFinish() then
+        if type(mainTbl.interface) == "table" and type(mainTbl.interface.close) == "function" then
+            pcall(mainTbl.interface.close, mainTbl.interface, "main_menu")
+            pcall(mainTbl.interface.close, mainTbl.interface, "game_new_first")
+        end
+        pcall(mainTbl.game.start, mainTbl.game, {
+            isNew = true,
+            hardId = diff,
+            isFirst = false,
+        })
+        if mainTbl.character and mainTbl.character.table then
+            mainTbl.character.table.online = nil
+        end
+        if type(mainTbl.game.save) == "function" then
+            pcall(mainTbl.game.save, mainTbl.game)
+        end
+    end
+
+    if state then state.suppressAutoPush = false end
+    local pid = (state and state.playerId) or "survivor"
+    local pname = (state and state.playerName) or "Survivor"
+    local seq = (state and state.saveSeq) or 1
+    local freshBundle, errCap = M.captureLocalSaveBundle(ModAPI, pid, pname, seq, true)
+    if freshBundle then
+        freshBundle.itemStacks = M.countCurrentInventoryStacks()
+    end
+    return freshBundle, errCap
 end
 
 -- ============================================================================
@@ -2993,6 +3381,12 @@ function M.createController(ModAPI, savedCfg)
         lastAutoSavePushAt = 0,
         lastRosterIdsSig = "",
         suppressAutoPush = false,
+        coopSessionActive = false,
+        hostSaveMode = "coop_separate",
+        pendingImportRequests = {},
+        importReqState = "idle",
+        importDecisionNote = "",
+        _checkedCrashRecovery = false,
         hostServer = nil,
         hostUdp = nil,
         hostPeers = {},
@@ -3213,6 +3607,48 @@ function M.createController(ModAPI, savedCfg)
         return ctrl.adapters[ctrl.selectedAdapterIdx] or ctrl.adapters[1]
     end
 
+    local function removePendingImportRequest(targetPid)
+        local want = M.sanitizeId(targetPid, "")
+        if want == "" then return nil end
+        for i = #ctrl.pendingImportRequests, 1, -1 do
+            if ctrl.pendingImportRequests[i].playerId == want then
+                local removed = ctrl.pendingImportRequests[i]
+                tremove(ctrl.pendingImportRequests, i)
+                return removed
+            end
+        end
+        return nil
+    end
+
+    function ctrl.recoverParkedOfflineSaveIfNeeded()
+        if ctrl._checkedCrashRecovery or ctrl.mode ~= "idle" then
+            return false
+        end
+        if not M.isInOfflineGame() then
+            return false
+        end
+        ctrl._checkedCrashRecovery = true
+        local hasParked, meta = M.hasActiveOfflineParked(ModAPI)
+        if not hasParked then
+            return false
+        end
+        if type(meta) == "table" and meta.role == "host" then
+            local crashedCoop = M.captureLocalSaveBundle(ModAPI, ctrl.playerId, ctrl.playerName, ctrl.saveSeq, false)
+            if crashedCoop then
+                M.saveCoopHostBundle(ModAPI, crashedCoop)
+                M.saveBundleToHostVault(ModAPI, crashedCoop, M.hashPin(ctrl.playerId, ctrl.pin), false)
+            end
+        end
+        local okR = M.restoreOfflineParkedSave(ModAPI, ctrl)
+        if okR then
+            ctrl.pushToast(M.tr(
+                "Restored your Offline single-player save (Online save kept separately).",
+                "Đã tự khôi phục Save Offline chơi đơn (Save Online đã được cất riêng)."
+            ), 4.5)
+        end
+        return okR == true
+    end
+
     function ctrl.kickPeer(targetPlayerId)
         if ctrl.mode ~= "host" then return false end
         local want = M.sanitizeId(targetPlayerId, "")
@@ -3221,6 +3657,7 @@ function M.createController(ModAPI, savedCfg)
             local p = ctrl.hostPeers[i]
             if p.playerId == want and not p.closed then
                 local kickedName = tostring(p.playerName or want)
+                removePendingImportRequest(want)
                 enqueuePeerPacket(p, {
                     t = "reject",
                     code = "kicked",
@@ -3530,21 +3967,73 @@ function M.createController(ModAPI, savedCfg)
                 }, nil)
             end
         elseif t == "save_push" and type(pkt.bundle) == "table" then
+            local allowOverride = false
+            if pkt.isApprovedImport == true then
+                if peer.approvedOfflineImport ~= true then
+                    enqueuePeerPacket(peer, {
+                        t = "save_push_ack",
+                        ok = false,
+                        err = M.tr("Offline save import was not approved by Host.", "Chủ phòng chưa chấp nhận nhập Save Offline."),
+                    })
+                    return
+                end
+                peer.approvedOfflineImport = false
+                allowOverride = true
+            end
             pkt.bundle.playerId = peer.playerId
             pkt.bundle.playerName = peer.playerName
-            local okS, metaOrErr = M.saveBundleToHostVault(ModAPI, pkt.bundle, peer.pinHash, false)
+            local okS, metaOrErr = M.saveBundleToHostVault(ModAPI, pkt.bundle, peer.pinHash, allowOverride)
             if okS then
                 enqueuePeerPacket(peer, {
                     t = "save_push_ack",
                     ok = true,
                     seq = metaOrErr.seq,
                     totalBytes = metaOrErr.totalBytes,
+                    imported = allowOverride,
                     vaultProfiles = M.listHostVaultProfiles(ModAPI),
                 })
+                if allowOverride then
+                    ctrl.pushToast(sformat(M.tr("Synced %s's imported Offline Save!", "Đã đồng bộ Save Offline của %s vào phòng!"), peer.playerName), 4.0)
+                    ctrl.appendChatEntry({
+                        channel = "common",
+                        sender = "SYSTEM",
+                        text = sformat(M.tr("%s's Offline Save was imported and synced.", "Save Offline của %s đã được nhập và đồng bộ."), peer.playerName),
+                        system = true,
+                    })
+                end
                 rebuildHostRosterAndBroadcast(true)
             else
                 enqueuePeerPacket(peer, { t = "save_push_ack", ok = false, err = tostring(metaOrErr) })
             end
+        elseif t == "save_import_req" then
+            local sum = type(pkt.summary) == "table" and pkt.summary or {}
+            local entry = {
+                reqId = ssub(tostring(pkt.reqId or sformat("imp_%d", os.time())), 1, 48),
+                playerId = peer.playerId,
+                playerName = peer.playerName,
+                level = clamp(floor(tonumber(sum.level) or 1), 1, 999),
+                hp = clamp(floor(tonumber(sum.hp) or 100), 0, 9999),
+                transport = ssub(tostring(sum.transport or "On Foot"), 1, 32),
+                itemStacks = clamp(floor(tonumber(sum.itemStacks) or 0), 0, 99999),
+                totalBytes = clamp(floor(tonumber(sum.totalBytes) or 0), 0, 16 * 1024 * 1024),
+                requestedAt = os.time(),
+            }
+            removePendingImportRequest(peer.playerId)
+            ctrl.pendingImportRequests[#ctrl.pendingImportRequests + 1] = entry
+            ctrl.pushToast(sformat(
+                M.tr("%s asks to bring Offline Save (Lv.%d)! Open Co-op to accept/reject.", "%s xin đưa Save Offline (Lv.%d) vào phòng! Mở cửa sổ Co-op để duyệt."),
+                peer.playerName, entry.level
+            ), 6.0)
+            ctrl.appendChatEntry({
+                channel = "common",
+                sender = "SYSTEM",
+                text = sformat(
+                    M.tr("%s requested to import their Offline Save (Lv.%d, %d item types).", "%s vừa yêu cầu đưa Save Offline (Lv.%d, %d loại đồ) vào phòng."),
+                    peer.playerName, entry.level, entry.itemStacks
+                ),
+                system = true,
+            })
+            notifyUi("state")
         elseif t == "save_pull_req" then
             local bundle, metaOrErr = M.loadBundleFromHostVault(ModAPI, peer.playerId)
             if bundle then
@@ -3707,22 +4196,43 @@ function M.createController(ModAPI, savedCfg)
             notifyParcels(false)
             notifyChat(nil)
 
+            ctrl.importReqState = "idle"
+            ctrl.importDecisionNote = ""
+            if M.isInOfflineGame() then
+                M.parkOfflineSave(ModAPI, "client")
+                ctrl.coopSessionActive = true
+            end
+
             if pkt.hasSavedProfile and type(pkt.savedBundle) == "table" and ctrl.autoLoadVaultOnConnect then
-                local okApply = M.applySaveBundleToLocal(ModAPI, ctrl, pkt.savedBundle, false)
+                local okApply = M.applySaveBundleToLocal(ModAPI, ctrl, pkt.savedBundle, true)
                 if okApply then
                     ctrl.saveSeq = max(ctrl.saveSeq, (tonumber(pkt.savedBundle.seq) or 1) + 1)
                     ctrl.persistConfig()
-                    ctrl.setStatus(M.tr("Joined ", "Đã vào phòng ") .. tostring(pkt.roomName) .. M.tr(". Your saved survivor was loaded automatically.", ". Nhân vật đã lưu của bạn được tải tự động."), false)
-                    ctrl.pushToast(M.tr("Joined ", "Đã vào ") .. tostring(pkt.roomName) .. M.tr(" (progress synced)", " (đã đồng bộ lưu)"), 3.5)
+                    ctrl.setStatus(M.tr("Joined ", "Đã vào phòng ") .. tostring(pkt.roomName) .. M.tr(". Loaded your Online character for this room (Offline save kept safe).", ". Đã tải nhân vật Online của bạn ở phòng này (Save Offline được cất riêng an toàn)."), false)
+                    ctrl.pushToast(M.tr("Joined ", "Đã vào ") .. tostring(pkt.roomName) .. M.tr(" (Online save loaded)", " (đã tải Save Online)"), 3.5)
                     return
                 end
-            elseif not pkt.hasSavedProfile and ctrl.autoSyncSaves and M.isInOfflineGame() then
-                -- Defer initial backup by a few seconds so joining feels instant with zero frame hitch
-                ctrl.saveDirty = true
-                ctrl.lastAutoSavePushAt = nowClock() - (ctrl.isRelaySession and 85.0 or 40.0)
+            else
+                -- First time joining this Host: start on a clean separate Lv.1 Online survivor
+                -- so Offline saves are never brought in without Host approval.
+                local freshB = M.startFreshCoopCharacter(ModAPI, ctrl, "normal")
+                if freshB then
+                    ctrl.coopSessionActive = true
+                    local newTelem = M.readLocalTelemetry(ctrl.playerId, ctrl.playerName)
+                    ctrl.lastSentTelem = newTelem
+                    ctrl.lastSentTelemAt = nowClock()
+                    if ctrl.clientPeer and not ctrl.clientPeer.closed then
+                        enqueuePeerPacket(ctrl.clientPeer, { t = "telem", data = newTelem })
+                        flushPeerWrites(ctrl.clientPeer)
+                    end
+                    if ctrl.autoSyncSaves then
+                        ctrl.saveDirty = true
+                        ctrl.lastAutoSavePushAt = nowClock() - (ctrl.isRelaySession and 86.0 or 41.0)
+                    end
+                end
             end
-            ctrl.setStatus(M.tr("Connected to ", "Đã kết nối phòng ") .. tostring(pkt.roomName) .. M.tr(". Progress saves automatically.", ". Tiến trình tự động lưu."), false)
-            ctrl.pushToast(M.tr("Connected to ", "Đã vào phòng ") .. tostring(pkt.roomName), 3.2)
+            ctrl.setStatus(M.tr("Connected to ", "Đã vào phòng ") .. tostring(pkt.roomName) .. M.tr(" with a separate Online save. Tap REQUEST IMPORT to ask Host for your Offline save.", " bằng Save Online riêng. Bấm XIN ĐƯA SAVE VÀO nếu muốn mang Save Offline sang."), false)
+            ctrl.pushToast(M.tr("Joined ", "Đã vào phòng ") .. tostring(pkt.roomName) .. M.tr(" (separate Online save)", " (Save Online riêng)"), 3.5)
         elseif t == "roster" then
             ctrl.squadRoster = type(pkt.roster) == "table" and pkt.roster or {}
             if ctrl.clientHostInfo and type(pkt.vaultProfiles) == "table" then
@@ -3804,6 +4314,58 @@ function M.createController(ModAPI, savedCfg)
                 ctrl.setStatus("Parcel claim failed: " .. tostring(pkt.err), true)
             end
             notifyParcels(false)
+        elseif t == "save_import_decision" then
+            if pkt.accepted == true then
+                local parkedBundle, errP = M.loadOfflineParkedBundle(ModAPI)
+                if parkedBundle then
+                    local okApply, errApply = M.applySaveBundleToLocal(ModAPI, ctrl, parkedBundle, true)
+                    if okApply then
+                        ctrl.importReqState = "accepted"
+                        ctrl.importDecisionNote = M.tr("Approved by Host", "Chủ phòng đã đồng ý")
+                        local freshB = M.captureLocalSaveBundle(ModAPI, ctrl.playerId, ctrl.playerName, ctrl.saveSeq, false)
+                        if freshB and ctrl.clientPeer and not ctrl.clientPeer.closed then
+                            enqueuePeerPacket(ctrl.clientPeer, {
+                                t = "save_push",
+                                bundle = freshB,
+                                isApprovedImport = true,
+                            })
+                            local curT = M.readLocalTelemetry(ctrl.playerId, ctrl.playerName)
+                            ctrl.lastSentTelem = curT
+                            ctrl.lastSentTelemAt = nowClock()
+                            enqueuePeerPacket(ctrl.clientPeer, { t = "telem", data = curT })
+                            flushPeerWrites(ctrl.clientPeer)
+                        end
+                        local okMsg = M.tr(
+                            "Host accepted! Your Offline Save is now loaded into this room and synced.",
+                            "Chủ phòng đã chấp nhận! Save Offline của bạn đã được đưa vào phòng và đồng bộ."
+                        )
+                        ctrl.setStatus(okMsg, false)
+                        ctrl.pushToast(M.tr("Offline Save approved & synced!", "Đã duyệt và đồng bộ Save Offline!"), 4.2)
+                    else
+                        ctrl.importReqState = "idle"
+                        ctrl.setStatus(M.tr("Could not load parked Offline Save: ", "Không thể tải Save Offline: ") .. tostring(errApply), true)
+                    end
+                else
+                    ctrl.importReqState = "idle"
+                    ctrl.setStatus(M.tr("Offline Save backup unavailable: ", "Không tìm thấy bản lưu Offline: ") .. tostring(errP), true)
+                end
+            else
+                ctrl.importReqState = "rejected"
+                local rejMsg = M.tr(
+                    "Host declined your request to import your Offline Save. You remain on this room's Online save.",
+                    "Chủ phòng đã từ chối yêu cầu đưa Save Offline của bạn vào phòng. Bạn tiếp tục dùng nhân vật Online của phòng."
+                )
+                ctrl.importDecisionNote = rejMsg
+                ctrl.setStatus(rejMsg, true)
+                ctrl.pushToast(M.tr("Host declined your Offline Save request.", "Chủ phòng đã từ chối yêu cầu đưa Save Offline vào phòng."), 5.0)
+                if _G.main and _G.main.interface and type(_G.main.interface.open) == "function" then
+                    pcall(_G.main.interface.open, _G.main.interface, {
+                        id = "message",
+                        title = M.tr("SAVE IMPORT DECLINED", "YÊU CẦU ĐƯA SAVE BỊ TỪ CHỐI"),
+                        text = rejMsg,
+                    })
+                end
+            end
         elseif t == "battle_help_req" then
             local snap = M.captureLocalBattleSnapshot(ctrl.playerName, M.readLocalTelemetry(ctrl.playerId, ctrl.playerName))
             if ctrl.clientPeer and not ctrl.clientPeer.closed then
@@ -3821,7 +4383,163 @@ function M.createController(ModAPI, savedCfg)
         end
     end
 
+    function ctrl.enterHostCoopSaveMode(saveMode)
+        local modeChoice = tostring(saveMode or "coop_separate")
+        if modeChoice ~= "import_offline" and modeChoice ~= "coop_new" then
+            modeChoice = "coop_separate"
+        end
+        ctrl.hostSaveMode = modeChoice
+
+        if M.isInOfflineGame() then
+            M.parkOfflineSave(ModAPI, "host")
+        end
+
+        local activeBundle = nil
+        if modeChoice == "import_offline" then
+            local offB = M.loadOfflineParkedBundle(ModAPI)
+            if offB then
+                M.applySaveBundleToLocal(ModAPI, ctrl, offB, true)
+                offB.playerId = ctrl.playerId
+                offB.playerName = ctrl.playerName
+                offB.seq = ctrl.saveSeq
+                activeBundle = offB
+                M.saveCoopHostBundle(ModAPI, offB)
+            else
+                activeBundle = M.captureLocalSaveBundle(ModAPI, ctrl.playerId, ctrl.playerName, ctrl.saveSeq, false)
+                if activeBundle then
+                    M.saveCoopHostBundle(ModAPI, activeBundle)
+                end
+            end
+        elseif modeChoice == "coop_new" then
+            activeBundle = M.startFreshCoopCharacter(ModAPI, ctrl, "normal")
+            if activeBundle then
+                M.saveCoopHostBundle(ModAPI, activeBundle)
+            end
+        else
+            local existingCoop = M.loadCoopHostBundle(ModAPI)
+            if existingCoop then
+                local okApp = M.applySaveBundleToLocal(ModAPI, ctrl, existingCoop, true)
+                if okApp then
+                    activeBundle = existingCoop
+                    activeBundle.playerId = ctrl.playerId
+                    activeBundle.playerName = ctrl.playerName
+                end
+            end
+            if not activeBundle then
+                activeBundle = M.startFreshCoopCharacter(ModAPI, ctrl, "normal")
+                if activeBundle then
+                    M.saveCoopHostBundle(ModAPI, activeBundle)
+                end
+            end
+        end
+
+        if activeBundle then
+            M.saveBundleToHostVault(ModAPI, activeBundle, M.hashPin(ctrl.playerId, ctrl.pin), true)
+        end
+        if M.hasActiveOfflineParked(ModAPI) then
+            ctrl.coopSessionActive = true
+        end
+        return activeBundle ~= nil
+    end
+
+    function ctrl.requestImportOfflineSave()
+        if ctrl.mode ~= "client" or not ctrl.clientPeer or ctrl.clientPeer.closed then
+            ctrl.setStatus(M.tr("Join a friend's room first.", "Hãy vào phòng của bạn bè trước."), true)
+            return false, "not connected"
+        end
+        local hasParked, meta = M.hasActiveOfflineParked(ModAPI)
+        if not hasParked or type(meta) ~= "table" then
+            ctrl.setStatus(M.tr("No Offline Save available to import.", "Không tìm thấy Save Offline để đưa vào."), true)
+            return false, "no parked offline save"
+        end
+        if ctrl.importReqState == "pending" then
+            ctrl.setStatus(M.tr("Already waiting for Host to review your request.", "Đang chờ Chủ phòng duyệt yêu cầu của bạn."), false)
+            return false, "pending"
+        end
+        ctrl.importReqState = "pending"
+        ctrl.importDecisionNote = ""
+        enqueuePeerPacket(ctrl.clientPeer, {
+            t = "save_import_req",
+            reqId = sformat("imp_%d_%d", os.time(), ctrl.saveSeq),
+            summary = {
+                level = tonumber(meta.level) or 1,
+                hp = tonumber(meta.hp) or 100,
+                transport = tostring(meta.transport or "On Foot"),
+                itemStacks = tonumber(meta.itemStacks) or 0,
+                totalBytes = tonumber(meta.totalBytes) or 0,
+            },
+        })
+        flushPeerWrites(ctrl.clientPeer)
+        if ctrl.isRelaySession then
+            ctrl.relayUrgent = true
+        end
+        ctrl.setStatus(M.tr(
+            "Requested Host permission to bring your Offline Save into this room...",
+            "Đã gửi yêu cầu đưa Save Offline vào phòng. Đang chờ Chủ phòng đồng ý..."
+        ), false)
+        return true, nil
+    end
+
+    function ctrl.respondOfflineSaveImport(targetPlayerId, acceptBool)
+        if ctrl.mode ~= "host" then
+            return false, "host only"
+        end
+        local want = M.sanitizeId(targetPlayerId, "")
+        local req = removePendingImportRequest(want)
+        local peer = findPeerByPlayerId(want)
+        if not peer then
+            ctrl.setStatus(M.tr("That player already left the room.", "Người chơi đó đã rời phòng."), true)
+            notifyUi("state")
+            return false, "peer offline"
+        end
+        local reqId = (req and req.reqId) or sformat("imp_%d", os.time())
+        if acceptBool == true then
+            peer.approvedOfflineImport = true
+            enqueuePeerPacket(peer, {
+                t = "save_import_decision",
+                reqId = reqId,
+                accepted = true,
+                hostName = ctrl.playerName,
+            })
+            flushPeerWrites(peer)
+            local msg = sformat(M.tr("Accepted %s's Offline Save. Syncing...", "Đã chấp nhận Save Offline của %s. Đang đồng bộ..."), peer.playerName)
+            ctrl.appendChatEntry({ channel = "common", sender = "SYSTEM", text = msg, system = true })
+            ctrl.setStatus(msg, false)
+        else
+            peer.approvedOfflineImport = false
+            enqueuePeerPacket(peer, {
+                t = "save_import_decision",
+                reqId = reqId,
+                accepted = false,
+                hostName = ctrl.playerName,
+            })
+            flushPeerWrites(peer)
+            local msg = sformat(M.tr("Declined %s's Offline Save import request.", "Đã từ chối yêu cầu nhập Save Offline của %s."), peer.playerName)
+            ctrl.appendChatEntry({ channel = "common", sender = "SYSTEM", text = msg, system = true })
+            ctrl.setStatus(msg, false)
+        end
+        if ctrl.isRelaySession then
+            ctrl.relayUrgent = true
+        end
+        notifyUi("state")
+        return true, nil
+    end
+
     function ctrl.stopAll(customMsg, isErr)
+        if ctrl.coopSessionActive then
+            if ctrl.mode == "host" and M.isInOfflineGame() then
+                local lastCoop = M.captureLocalSaveBundle(ModAPI, ctrl.playerId, ctrl.playerName, ctrl.saveSeq, false)
+                if lastCoop then
+                    M.saveCoopHostBundle(ModAPI, lastCoop)
+                    M.saveBundleToHostVault(ModAPI, lastCoop, M.hashPin(ctrl.playerId, ctrl.pin), false)
+                end
+            end
+            M.restoreOfflineParkedSave(ModAPI, ctrl)
+            ctrl.coopSessionActive = false
+        end
+        ctrl.pendingImportRequests = {}
+        ctrl.importReqState = "idle"
+        ctrl.importDecisionNote = ""
         if ctrl.isRelaySession and ctrl.roomCode ~= "" then
             local closePayload = { roomCode = ctrl.roomCode }
             if ctrl.relayHostToken then
@@ -3881,7 +4599,7 @@ function M.createController(ModAPI, savedCfg)
         ctrl.setStatus(customMsg or M.tr("Disconnected from room.", "Đã ngắt kết nối phòng."), isErr == true)
     end
 
-    function ctrl.startHost(portOverride)
+    function ctrl.startHost(portOverride, hostSaveMode)
         if not socketLib then
             ctrl.setStatus("Network socket library unavailable.", true)
             return false, "no socket"
@@ -3933,10 +4651,7 @@ function M.createController(ModAPI, savedCfg)
             end
         end
 
-        local hostBundle = M.captureLocalSaveBundle(ModAPI, ctrl.playerId, ctrl.playerName, ctrl.saveSeq, false)
-        if hostBundle then
-            M.saveBundleToHostVault(ModAPI, hostBundle, M.hashPin(ctrl.playerId, ctrl.pin), true)
-        end
+        ctrl.enterHostCoopSaveMode(hostSaveMode)
 
         ctrl.persistConfig()
         rebuildHostRosterAndBroadcast(true)
@@ -3956,7 +4671,7 @@ function M.createController(ModAPI, savedCfg)
         return true, nil
     end
 
-    function ctrl.startOnlineHost(relayUrlOverride)
+    function ctrl.startOnlineHost(relayUrlOverride, hostSaveMode)
         if relayUrlOverride and relayUrlOverride ~= "" then
             ctrl.relayUrl = M.normalizeRelayUrl(relayUrlOverride)
         else
@@ -3970,10 +4685,7 @@ function M.createController(ModAPI, savedCfg)
         ctrl.hostParcels = M.loadHostParcels(ModAPI)
         ctrl.parcelSeq = #ctrl.hostParcels + 1
 
-        local hostBundle = M.captureLocalSaveBundle(ModAPI, ctrl.playerId, ctrl.playerName, ctrl.saveSeq, false)
-        if hostBundle then
-            M.saveBundleToHostVault(ModAPI, hostBundle, M.hashPin(ctrl.playerId, ctrl.pin), true)
-        end
+        ctrl.enterHostCoopSaveMode(hostSaveMode)
         ctrl.persistConfig()
         rebuildHostRosterAndBroadcast(true)
         notifyParcels(false)
@@ -4209,6 +4921,7 @@ function M.createController(ModAPI, savedCfg)
             return false, errB
         end
         if ctrl.mode == "host" then
+            M.saveCoopHostBundle(ModAPI, bundle)
             local okS, metaOrErr = M.saveBundleToHostVault(ModAPI, bundle, M.hashPin(ctrl.playerId, ctrl.pin), false)
             if okS then
                 ctrl.saveSeq = metaOrErr.seq + 1
@@ -4665,6 +5378,7 @@ function M.createController(ModAPI, savedCfg)
             if p.closed then
                 if p.sock then pcall(function() p.sock:close() end) end
                 if p.authed then
+                    removePendingImportRequest(p.playerId)
                     local leftName = tostring(p.playerName or p.playerId)
                     ctrl.pushToast(leftName .. M.tr(" left the room", " đã rời phòng"), 3.0)
                     ctrl.appendChatEntry({
@@ -4918,6 +5632,8 @@ function M.createController(ModAPI, savedCfg)
                         bot.rejectedDiff = pkt.parityDiff
                     elseif pkt.t == "save_push_ack" then
                         bot.lastPushAck = pkt
+                    elseif pkt.t == "save_import_decision" then
+                        bot.lastImportDecision = pkt
                     elseif pkt.t == "save_pull_res" then
                         bot.lastPullBundle = pkt.bundle
                     elseif pkt.t == "parcels_update" then
