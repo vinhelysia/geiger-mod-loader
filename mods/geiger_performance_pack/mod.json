@@ -1,0 +1,12 @@
+{
+  "id": "geiger_performance_pack",
+  "name": "Geiger Performance Suite (No-Rebuild ModLoader Optimizations)",
+  "version": "1.0.0",
+  "author": "VinhElysia",
+  "description": "Standalone 1-mod mirror of the ModLoader v1.7.5 heavy-mod optimization suite (Grouped Fast RLE Biome Decoder, Heavy-Mod Adaptive GC Tuning, O(1) Workbench Blueprint Cache & Virtualized UI, Virtualized Caps Shop v2, and Bounded Asset Cache Guard). Delivers runtime optimization updates without rebuilding your Android APK, with safe zero-double-hook guards on v1.7.5+ builds.",
+  "game_version": "1.920.1.2+",
+  "entry": "init.lua",
+  "icon": "icon.png",
+  "dependencies": [],
+  "category": "Optimization"
+}

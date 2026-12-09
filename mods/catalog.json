@@ -13645,6 +13645,54 @@
       "icon": "icon.png"
     },
     {
+      "id": "geiger_performance_pack",
+      "name": "Geiger Performance Suite (No-Rebuild ModLoader Optimizations)",
+      "version": "1.0.0",
+      "author": "VinhElysia",
+      "description": "Standalone 1-mod mirror of the ModLoader v1.7.5 heavy-mod optimization suite (Grouped Fast RLE Biome Decoder, Heavy-Mod Adaptive GC Tuning, O(1) Workbench Blueprint Cache & Virtualized UI, Virtualized Caps Shop v2, and Bounded Asset Cache Guard). Delivers runtime optimization updates without rebuilding your Android APK, with safe zero-double-hook guards on v1.7.5+ builds.",
+      "kind": "folder",
+      "entry": "init.lua",
+      "dependencies": [],
+      "total_bytes": 137895,
+      "zip_path": "mod_packages/geiger_performance_pack.zip",
+      "zip_size": 47059,
+      "zip_sha256": "e9fd03c7ce7335bd4d923c7b5642ac0f4bca887fd081e848e59c078227230e90",
+      "files": [
+        {
+          "path": "README.md",
+          "repo_path": "mods/geiger_performance_pack/README.md",
+          "size": 2139
+        },
+        {
+          "path": "icon.png",
+          "repo_path": "mods/geiger_performance_pack/icon.png",
+          "size": 22534
+        },
+        {
+          "path": "init.lua",
+          "repo_path": "mods/geiger_performance_pack/init.lua",
+          "size": 12979
+        },
+        {
+          "path": "mod.json",
+          "repo_path": "mods/geiger_performance_pack/mod.json",
+          "size": 697
+        },
+        {
+          "path": "shop_perf.lua",
+          "repo_path": "mods/geiger_performance_pack/shop_perf.lua",
+          "size": 67767
+        },
+        {
+          "path": "wb_perf.lua",
+          "repo_path": "mods/geiger_performance_pack/wb_perf.lua",
+          "size": 31779
+        }
+      ],
+      "game_version": "1.920.1.2+",
+      "icon": "icon.png"
+    },
+    {
       "id": "item_spawner_android",
       "name": "Offline Item Spawner (Android)",
       "version": "1.2.0",
