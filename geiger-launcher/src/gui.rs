@@ -3188,11 +3188,6 @@ impl LauncherApp {
                             });
                         });
                     });
-
-                if self.show_logs {
-                    ui.add_space(10.0);
-                    self.ui_log_drawer(ui, 488.0, 125.0);
-                }
             });
         });
     }
@@ -3203,88 +3198,91 @@ impl LauncherApp {
         let copy_label = if is_vi { "Sao chép" } else { "Copy Log" };
         let export_label = if is_vi { "Xuất ZIP" } else { "Export ZIP" };
         let mut pending_log: Option<String> = None;
-        egui::Frame::new()
-            .fill(BG_PANEL_GLASS)
-            .stroke(Stroke::new(1.0, BORDER_STEEL))
-            .corner_radius(CornerRadius::same(1))
-            .inner_margin(egui::Margin::same(10))
-            .show(ui, |ui| {
-                ui.set_width(width);
-                ui.horizontal(|ui| {
-                    ui.label(
-                        RichText::new(t.diag_title)
-                            .size(11.0)
-                            .strong()
-                            .color(SAND_BASE),
-                    );
-                    let rt_dir = PathBuf::from(&self.cfg.runtime_dir);
-                    let err_log = rt_dir.join("dayr_pc_error.log");
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        if err_log.is_file() {
-                            if ui
-                                .button(RichText::new(t.open_crash_log).size(10.5).color(RUST_WARN))
-                                .clicked()
-                            {
-                                open_file_in_os(&err_log);
+        let mut close_drawer = false;
+        ui.set_width(width);
+        ui.horizontal(|ui| {
+            ui.label(
+                RichText::new(t.diag_title)
+                    .size(11.0)
+                    .strong()
+                    .color(SAND_BASE),
+            );
+            let rt_dir = PathBuf::from(&self.cfg.runtime_dir);
+            let err_log = rt_dir.join("dayr_pc_error.log");
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                if ui
+                    .button(RichText::new("X").size(10.5).strong().color(TEXT_MUTED))
+                    .clicked()
+                {
+                    close_drawer = true;
+                }
+                if err_log.is_file() {
+                    if ui
+                        .button(RichText::new(t.open_crash_log).size(10.5).color(RUST_WARN))
+                        .clicked()
+                    {
+                        open_file_in_os(&err_log);
+                    }
+                }
+                if ui
+                    .button(RichText::new(export_label).size(10.5).color(SAND_BRIGHT))
+                    .clicked()
+                {
+                    let ts = std::time::SystemTime::now()
+                        .duration_since(std::time::UNIX_EPOCH)
+                        .map(|d| d.as_secs())
+                        .unwrap_or(0);
+                    let default_name = format!("geiger_pc_debug_{ts}.zip");
+                    if let Some(dest) = rfd::FileDialog::new()
+                        .set_file_name(&default_name)
+                        .add_filter("ZIP Archive", &["zip"])
+                        .save_file()
+                    {
+                        match export_pc_debug_zip(&rt_dir, &self.logs, &dest) {
+                            Ok(n) => {
+                                pending_log = Some(format!(
+                                    "Exported PC debug bundle ({n} files) -> {}",
+                                    dest.display()
+                                ));
+                            }
+                            Err(e) => {
+                                pending_log = Some(format!(
+                                    "Failed exporting PC debug bundle: {e:#}"
+                                ));
                             }
                         }
-                        if ui
-                            .button(RichText::new(export_label).size(10.5).color(SAND_BRIGHT))
-                            .clicked()
-                        {
-                            let ts = std::time::SystemTime::now()
-                                .duration_since(std::time::UNIX_EPOCH)
-                                .map(|d| d.as_secs())
-                                .unwrap_or(0);
-                            let default_name = format!("geiger_pc_debug_{ts}.zip");
-                            if let Some(dest) = rfd::FileDialog::new()
-                                .set_file_name(&default_name)
-                                .add_filter("ZIP Archive", &["zip"])
-                                .save_file()
-                            {
-                                match export_pc_debug_zip(&rt_dir, &self.logs, &dest) {
-                                    Ok(n) => {
-                                        pending_log = Some(format!(
-                                            "Exported PC debug bundle ({n} files) -> {}",
-                                            dest.display()
-                                        ));
-                                    }
-                                    Err(e) => {
-                                        pending_log = Some(format!(
-                                            "Failed exporting PC debug bundle: {e:#}"
-                                        ));
-                                    }
-                                }
-                            }
-                        }
-                        if ui
-                            .button(RichText::new(copy_label).size(10.5).color(TEXT_BONE))
-                            .clicked()
-                        {
-                            let full = build_pc_debug_summary(&rt_dir, &self.logs);
-                            let chars = full.len();
-                            ui.ctx().copy_text(full);
-                            pending_log = Some(format!(
-                                "Copied debug summary & mod list to clipboard ({chars} chars)."
-                            ));
-                        }
-                    });
-                });
-                ui.add_space(4.0);
-                egui::ScrollArea::vertical()
-                    .max_height(height)
-                    .stick_to_bottom(true)
-                    .show(ui, |ui| {
-                        for line in &self.logs {
-                            ui.label(
-                                RichText::new(format!("> {line}"))
-                                    .monospace()
-                                    .size(11.0)
-                                    .color(TEXT_MUTED),
-                            );
-                        }
-                    });
+                    }
+                }
+                if ui
+                    .button(RichText::new(copy_label).size(10.5).color(TEXT_BONE))
+                    .clicked()
+                {
+                    let full = build_pc_debug_summary(&rt_dir, &self.logs);
+                    let chars = full.len();
+                    ui.ctx().copy_text(full);
+                    pending_log = Some(format!(
+                        "Copied debug summary & mod list to clipboard ({chars} chars)."
+                    ));
+                }
             });
+        });
+        ui.add_space(4.0);
+        egui::ScrollArea::vertical()
+            .max_height(height)
+            .stick_to_bottom(true)
+            .show(ui, |ui| {
+                for line in &self.logs {
+                    ui.label(
+                        RichText::new(format!("> {line}"))
+                            .monospace()
+                            .size(11.0)
+                            .color(TEXT_MUTED),
+                    );
+                }
+            });
+        if close_drawer {
+            self.show_logs = false;
+        }
         if let Some(msg) = pending_log {
             self.log(msg);
         }
@@ -5902,6 +5900,25 @@ impl eframe::App for LauncherApp {
         self.draw_backdrop(ctx);
         self.draw_top_bar(ctx);
         self.draw_bottom_dock(ctx);
+
+        if self.show_logs {
+            egui::TopBottomPanel::bottom("global_log_drawer")
+                .resizable(true)
+                .default_height(190.0)
+                .min_height(110.0)
+                .max_height(380.0)
+                .frame(
+                    egui::Frame::new()
+                        .fill(Color32::from_rgba_premultiplied(12, 14, 18, 246))
+                        .stroke(Stroke::new(1.0, BORDER_STEEL))
+                        .inner_margin(egui::Margin::symmetric(14, 8)),
+                )
+                .show(ctx, |ui| {
+                    let avail_w = ui.available_width();
+                    let avail_h = (ui.available_height() - 28.0).max(70.0);
+                    self.ui_log_drawer(ui, avail_w, avail_h);
+                });
+        }
 
         egui::CentralPanel::default()
             .frame(
