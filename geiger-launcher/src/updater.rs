@@ -1198,7 +1198,7 @@ where
     })
 }
 
-pub const APP_VERSION: &str = "1.7.4";
+pub const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 pub const GITHUB_LATEST_RELEASE_API: &str =
     "https://api.github.com/repos/vinhelysia/geiger-mod-loader/releases/latest";
 pub const GITHUB_RELEASES_URL: &str = "https://github.com/vinhelysia/geiger-mod-loader/releases";

@@ -9,7 +9,7 @@ end
 local unpack = table.unpack or unpack
 
 local MOD_ID = "vietnamese_translation"
-local MOD_VERSION = "2.1.2"
+local MOD_VERSION = "2.1.3"
 local VI_FONT_FILE = "freemono_bold.ttf"
 local VI_FONT_NAME = "freemono_bold"
 local CACHE_FILE = "dayr_vi_dict_v2.cache"
@@ -562,29 +562,71 @@ ModAPI.onModule("lib.config.file_config", function(cfg)
 end)
 
 -- 4. Register virtual lib.localization.vi & lib.localization.vi_v2 modules without mutating English!
-local function buildTranslatedFromEnglish(enModName, includeFlagMeta)
-    ensureTranslationPacksLoaded()
-    local okEn, enTbl = pcall(require, enModName)
+local GENERATOR_KEYS = {
+    ["barrel.name"] = true,
+    ["moonshine.name"] = true,
+    ["apple_wine.name"] = true,
+    ["whiskey.name"] = true,
+    ["aquavit.name"] = true,
+}
+local TRACKED_BASE_KEYS = {}
+for key in pairs(GENERATOR_KEYS) do TRACKED_BASE_KEYS[key] = true end
+for _, row in ipairs(VI_FLAG_STRINGS) do TRACKED_BASE_KEYS[row[1]] = true end
+
+local function translateEnglishRows(enTbl, trackBaseKeys)
     local out = {}
     local seen = {}
-    if okEn and type(enTbl) == "table" then
+    if type(enTbl) == "table" then
         if #enTbl > 0 then
             for i = 1, #enTbl do
                 local row = enTbl[i]
                 if type(row) == "table" and type(row[1]) == "string" then
                     local k = row[1]
-                    out[#out + 1] = { k, VI_MAP[k] or row[2] }
-                    seen[k] = true
+                    local value = VI_MAP[k] or row[2]
+                    out[#out + 1] = { k, value }
+                    if trackBaseKeys and TRACKED_BASE_KEYS[k] then
+                        seen[k] = type(value) == "string" and value ~= ""
+                    end
                 end
             end
         else
             for k, v in pairs(enTbl) do
                 if type(k) == "string" and type(v) == "string" then
-                    out[#out + 1] = { k, VI_MAP[k] or v }
-                    seen[k] = true
+                    local value = VI_MAP[k] or v
+                    out[#out + 1] = { k, value }
+                    if trackBaseKeys and TRACKED_BASE_KEYS[k] then
+                        seen[k] = value ~= ""
+                    end
                 end
             end
         end
+    end
+    return out, seen
+end
+
+local function buildTranslatedFromEnglish(enModName, includeFlagMeta)
+    ensureTranslationPacksLoaded()
+    local out, seen
+    for attempt = 1, 2 do
+        local okEn, enTbl = pcall(require, enModName)
+        package.loaded[enModName] = nil
+        out, seen = translateEnglishRows(okEn and enTbl, includeFlagMeta)
+        -- The generated fermentation names read these fields before our post-load hooks.
+        local complete = #out > 0
+        if complete and includeFlagMeta then
+            for key in pairs(GENERATOR_KEYS) do
+                if not seen[key] then
+                    complete = false
+                    break
+                end
+            end
+        end
+        if complete then break end
+        if attempt == 2 then
+            error(MOD_ID .. ": incomplete " .. enModName
+                .. (okEn and "" or (": " .. tostring(enTbl))), 0)
+        end
+        ModAPI.log(MOD_ID .. ": reloading incomplete base " .. enModName)
     end
     if includeFlagMeta then
         for i = 1, #VI_FLAG_STRINGS do
@@ -594,9 +636,6 @@ local function buildTranslatedFromEnglish(enModName, includeFlagMeta)
                 seen[fk] = true
             end
         end
-    end
-    if type(package) == "table" and type(package.loaded) == "table" then
-        package.loaded[enModName] = nil
     end
     ModAPI.log(string.format("%s: built virtual module for %s (%d entries)", MOD_ID, enModName, #out))
     return out
@@ -731,11 +770,10 @@ local function applyLanguageLive(langId)
     local m = _G.main
     if type(m) ~= "table" or type(langId) ~= "string" or langId == "" then return false end
 
+    local previousLanguage = readSettingLanguage()
+    local previousStrings = _G.strings
     if m.setting and type(m.setting.edit) == "function" then
-        pcall(m.setting.edit, m.setting, "language", langId)
-        if type(m.setting.save) == "function" then
-            pcall(m.setting.save, m.setting)
-        end
+        if not pcall(m.setting.edit, m.setting, "language", langId) then return false end
     end
     if refreshViActiveCache(langId) then
         ensureTranslationPacksLoaded()
@@ -745,8 +783,21 @@ local function applyLanguageLive(langId)
         package.loaded["lib.language_strings.language_generated"] = nil
     end
 
+    local ok, result = false, nil
     if m.language and type(m.language.load) == "function" then
-        pcall(m.language.load, m.language)
+        ok, result = pcall(m.language.load, m.language)
+    end
+    if not ok or type(result) ~= "table" then
+        if m.setting and type(m.setting.edit) == "function" then
+            pcall(m.setting.edit, m.setting, "language", previousLanguage)
+        end
+        _G.strings = previousStrings
+        refreshViActiveCache(previousLanguage)
+        ModAPI.log(MOD_ID .. ": language change failed: " .. tostring(result))
+        return false
+    end
+    if m.setting and type(m.setting.save) == "function" then
+        pcall(m.setting.save, m.setting)
     end
     if ModAPI and type(ModAPI._applyBootStringsToGlobal) == "function" then
         pcall(ModAPI._applyBootStringsToGlobal)
@@ -819,7 +870,12 @@ if ModAPI and type(ModAPI.wrapMethod) == "function" then
         if type(package) == "table" and type(package.loaded) == "table" then
             package.loaded["lib.language_strings.language_generated"] = nil
         end
-        local res = origLoad(self, ...)
+        local previousStrings = _G.strings
+        local ok, res = pcall(origLoad, self, ...)
+        if not ok then
+            _G.strings = previousStrings
+            error(res, 0)
+        end
         if refreshViActiveCache() then
             ensureTranslationPacksLoaded()
         end

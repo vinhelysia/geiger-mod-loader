@@ -18,7 +18,7 @@ use serde::{Deserialize, Serialize};
 
 use geiger_launcher::bootstrap::{
     delete_mod_entry, discover_mods, import_mod_archive_or_json, precompile_mods_bytecode,
-    refresh_runtime_scripts, write_mod_index, write_mod_index_with_opts, DiscoveredMod, ModKind,
+    prepare_runtime_launch, write_mod_index, write_mod_index_with_opts, DiscoveredMod, ModKind,
 };
 use geiger_launcher::i18n::{ui_text, Lang};
 use geiger_launcher::mod_repo::{
@@ -283,7 +283,7 @@ fn load_or_default_config(base_dir: &Path, config_path: &Path) -> LauncherConfig
         shop_bypass: true,
         grant_belaz: true,
         unbreakable_belaz: true,
-        high_ram_mode: true,
+        high_ram_mode: false,
     }
 }
 
@@ -2087,8 +2087,10 @@ impl LauncherApp {
         }
         let rt_dir = PathBuf::from(self.cfg.runtime_dir.trim());
         let res_dir = rt_dir.join("Resources");
-        let _ = refresh_runtime_scripts(&res_dir);
-        let _ = write_mod_index_with_opts(&res_dir.join("mods"), Some(self.cfg.high_ram_mode));
+        if let Err(err) = prepare_runtime_launch(&res_dir, self.cfg.high_ram_mode) {
+            self.log(format!("Launch setup failed: {err:#}"));
+            return;
+        }
         self.save_config();
 
         if self.cfg.solar2d_override.trim().is_empty() {
@@ -3061,7 +3063,7 @@ impl LauncherApp {
                                 v.push((UiIcon::Wrench, "Unbreakable BelAZ".to_string()));
                             }
                             if self.cfg.high_ram_mode {
-                                v.push((UiIcon::Terminal, "4GB+ Boost".to_string()));
+                                v.push((UiIcon::Terminal, "Archive cache".to_string()));
                             }
                             v
                         };
@@ -3104,8 +3106,8 @@ impl LauncherApp {
 
                         ui.add_space(10.0);
                         let high_ram_lbl = match self.cfg.language {
-                            Lang::Vi => "Tăng tốc RAM 4 GB+ (Pin texture trên VRAM + Nạp CAR trên RAM + Giảm giật GC)",
-                            Lang::En => "4 GB+ RAM Performance Boost (VRAM Texture Pinning + Resident CAR + Fast GC)",
+                            Lang::Vi => "Giữ kho dữ liệu game trong RAM",
+                            Lang::En => "Keep the game archive in RAM",
                         };
                         if ui
                             .checkbox(
@@ -3330,12 +3332,12 @@ impl LauncherApp {
                         UiIcon::Terminal,
                         SAND_BRIGHT,
                         match self.cfg.language {
-                            Lang::Vi => "Tăng tốc hiệu năng (RAM 4 GB+)",
-                            Lang::En => "4 GB+ RAM Performance Boost",
+                            Lang::Vi => "Bộ đệm kho dữ liệu game",
+                            Lang::En => "Game archive cache",
                         },
                         match self.cfg.language {
-                            Lang::Vi => "Giữ texture mod trên VRAM, nạp toàn bộ CAR vào RAM 4 GB LAA, đệm 144 ô bản đồ & giảm giật Lua GC",
-                            Lang::En => "Pin mod textures in VRAM, keep CAR resident in 4 GB LAA RAM, cache 144 map tiles & cut Lua GC pauses",
+                            Lang::Vi => "Giữ toàn bộ tệp CAR trong RAM để giảm đọc đĩa. Tắt để dành bộ nhớ cho các gói mod lớn.",
+                            Lang::En => "Keep the entire CAR archive in RAM to reduce disk reads. Turn off to free memory for large mod packs.",
                         },
                         &mut self.cfg.high_ram_mode,
                         None,
@@ -5494,8 +5496,8 @@ impl LauncherApp {
 
                         ui.add_space(10.0);
                         let high_ram_lbl = match self.cfg.language {
-                            Lang::Vi => "Tăng tốc RAM 4 GB+ (Pin texture trên VRAM + Nạp CAR trên RAM + Giảm giật GC)",
-                            Lang::En => "4 GB+ RAM Performance Boost (VRAM Texture Pinning + Resident CAR + Fast GC)",
+                            Lang::Vi => "Giữ kho dữ liệu game trong RAM",
+                            Lang::En => "Keep the game archive in RAM",
                         };
                         if ui
                             .checkbox(

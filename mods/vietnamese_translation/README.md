@@ -1,4 +1,4 @@
-# Vietnamese Translation (`vietnamese_translation`) — 100% Complete (`v2.1.2`)
+# Vietnamese Translation (`vietnamese_translation`) — 100% Complete (`v2.1.3`)
 
 100% clean-room Vietnamese translation mod for **`1.920.1.2+`** (Windows, Android, macOS, and Linux, ModLoader v4.0), covering **all `19,830` vanilla strings**, **all `570` companion-mod strings**, and **native Vietnam Flag integration** in Day R's Language Settings.
 
@@ -34,4 +34,5 @@ Run from the repository root (`geiger_mod_catalog` / `ModAPI` localization linte
 - Verifies all `20,413` keys across `translations/*.json` load cleanly with UTF-8 diacritics.
 
 ## Changelog
+- **v2.1.3** recovers incomplete localization data during a live language switch and avoids building a duplicate index of the translation keys.
 - **v2.1.2**: Lazy-loaded translation packs only when the active language is `"vi"` (deferring all ~20,400 strings when running in English/other languages while preserving `"Tiếng Việt"` in the language list and all companion-mod VI strings), cached the active-language check, and added a zero-allocation pass-through fast path in `display.newText`.

@@ -501,9 +501,6 @@ local ModAPI = {
     _assetResolveCache = {},
     _assetOverlayInstalled = false,
     highRamMode = false,
-    _pinnedTextures = {},
-    _pinnedTextureMap = {},
-    _pinnedTextureCount = 0,
     _bytecodeCacheHits = 0,
     _logBuffer = {},
     _logPath = nil,
@@ -1230,40 +1227,6 @@ local function installSharedAssetOverlay()
     ModAPI._assetOverlayInstalled = true
 
     local origPathForFile = system.pathForFile
-    local rawNewTexture = (type(graphics) == "table" and type(graphics.newTexture) == "function") and graphics.newTexture or nil
-
-    local function pinTextureOnce(rel, dir, cacheKey)
-        if not rawNewTexture or not dir or type(rel) ~= "string" then
-            return
-        end
-        if ModAPI._pinnedTextureMap[cacheKey] ~= nil or ModAPI._pinnedTextureCount >= 512 then
-            return
-        end
-        local lower = string.lower(rel)
-        local ext4 = string.sub(lower, -4)
-        if ext4 ~= ".png" and ext4 ~= ".jpg" and string.sub(lower, -5) ~= ".jpeg" then
-            ModAPI._pinnedTextureMap[cacheKey] = false
-            return
-        end
-        local okT, tex = pcall(rawNewTexture, { type = "image", filename = rel, baseDir = dir })
-        if okT and tex ~= nil then
-            ModAPI._pinnedTextureMap[cacheKey] = tex
-            ModAPI._pinnedTextures[#ModAPI._pinnedTextures + 1] = tex
-            ModAPI._pinnedTextureCount = ModAPI._pinnedTextureCount + 1
-        else
-            ModAPI._pinnedTextureMap[cacheKey] = false
-        end
-    end
-
-    local function maybePinVanillaPath(vpath)
-        if not ModAPI.highRamMode or type(vpath) ~= "string" or not system.ResourceDirectory then
-            return
-        end
-        local p6 = string.sub(vpath, 1, 6)
-        if p6 == "image/" then
-            pinTextureOnce(vpath, system.ResourceDirectory, "v:" .. vpath)
-        end
-    end
 
     local function isReadableFile(absPath)
         if type(absPath) ~= "string" or absPath == "" then
@@ -1283,32 +1246,27 @@ local function installSharedAssetOverlay()
         if type(virtualPath) ~= "string" then
             return nil, nil, nil
         end
+        local norm = virtualPath
+        if string.find(norm, "\\", 1, true) or string.byte(norm, 1) == 47 then
+            norm = normalizeVirtualPath(norm)
+        end
+        local rel = norm and ModAPI._assetMap[norm]
+        if not rel then return nil, nil, nil end
+
+        -- Cache only registered paths so streaming vanilla tiles cannot fill the cache.
         local cache = ModAPI._assetResolveCache
-        local cached = cache[virtualPath]
+        local cached = cache[norm]
         if cached ~= nil then
-            if cached == false then
-                return nil, nil, nil
-            end
+            if cached == false then return nil, nil, nil end
             return cached[1], cached[2], cached[3]
         end
-        if assetCacheCount > 0 and next(cache) == nil then
+        if next(cache) == nil then assetCacheCount = 0 end
+        if assetCacheCount >= 8192 then
+            cache = {}
+            ModAPI._assetResolveCache = cache
             assetCacheCount = 0
         end
-        local norm = virtualPath
-        local rel = ModAPI._assetMap[norm]
-        if not rel then
-            if string.find(virtualPath, "\\", 1, true) or string.byte(virtualPath, 1) == 47 then
-                norm = normalizeVirtualPath(virtualPath)
-                rel = norm and ModAPI._assetMap[norm]
-            end
-            if not rel then
-                if assetCacheCount < 8192 then
-                    cache[virtualPath] = false
-                    assetCacheCount = assetCacheCount + 1
-                end
-                return nil, nil, nil
-            end
-        end
+        assetCacheCount = assetCacheCount + 1
         local d1 = system.DocumentsDirectory
         local d2 = system.ResourceDirectory
         local firstDir, secondDir = d1, d2
@@ -1318,23 +1276,18 @@ local function installSharedAssetOverlay()
         if firstDir ~= nil then
             local full = origPathForFile(rel, firstDir)
             if isReadableFile(full) then
-                cache[virtualPath] = { rel, firstDir, full }
-                assetCacheCount = assetCacheCount + 1
+                cache[norm] = { rel, firstDir, full }
                 return rel, firstDir, full
             end
         end
         if secondDir ~= nil then
             local full = origPathForFile(rel, secondDir)
             if isReadableFile(full) then
-                cache[virtualPath] = { rel, secondDir, full }
-                assetCacheCount = assetCacheCount + 1
+                cache[norm] = { rel, secondDir, full }
                 return rel, secondDir, full
             end
         end
-        if assetCacheCount < 8192 then
-            cache[virtualPath] = false
-            assetCacheCount = assetCacheCount + 1
-        end
+        cache[norm] = false
         return nil, nil, nil
     end
 
@@ -1352,10 +1305,8 @@ local function installSharedAssetOverlay()
         if type(a1) == "string" then
             local rel, dir = resolveAsset(a1)
             if not rel then
-                if ModAPI.highRamMode then maybePinVanillaPath(a1) end
                 return origFn(a1, a2, a3, a4, a5, ...)
             end
-            if ModAPI.highRamMode then pinTextureOnce(rel, dir, "m:" .. rel) end
             if isDirToken(a2) then
                 return origFn(rel, dir, a3, a4, a5, ...)
             end
@@ -1363,32 +1314,14 @@ local function installSharedAssetOverlay()
         elseif type(a2) == "string" then
             local rel, dir = resolveAsset(a2)
             if not rel then
-                if ModAPI.highRamMode then maybePinVanillaPath(a2) end
                 return origFn(a1, a2, a3, a4, a5, ...)
             end
-            if ModAPI.highRamMode then pinTextureOnce(rel, dir, "m:" .. rel) end
             if isDirToken(a3) then
                 return origFn(a1, rel, dir, a4, a5, ...)
             end
             return origFn(a1, rel, dir, a3, a4, a5, ...)
         end
         return origFn(a1, a2, a3, a4, a5, ...)
-    end
-
-    ModAPI._pinRegisteredAssets = function()
-        if not ModAPI.highRamMode or not rawNewTexture then
-            return 0
-        end
-        for vpath, _ in pairs(ModAPI._assetMap) do
-            if ModAPI._pinnedTextureCount >= 512 then
-                break
-            end
-            local rel, dir = resolveAsset(vpath)
-            if rel and dir then
-                pinTextureOnce(rel, dir, "m:" .. rel)
-            end
-        end
-        return ModAPI._pinnedTextureCount
     end
 
     system.pathForFile = function(filename, baseDir)
@@ -1423,10 +1356,8 @@ local function installSharedAssetOverlay()
                 if type(filename) == "string" then
                     local rel, dir = resolveAsset(filename)
                     if not rel then
-                        if ModAPI.highRamMode then maybePinVanillaPath(filename) end
                         return origNewImageSheet(filename, ...)
                     end
-                    if ModAPI.highRamMode then pinTextureOnce(rel, dir, "m:" .. rel) end
                     local a1 = select(1, ...)
                     if isDirToken(a1) then
                         return origNewImageSheet(rel, dir, select(2, ...))
@@ -1490,9 +1421,10 @@ function ModAPI.registerAsset(virtualPath, relPath)
     if not norm or not rel then
         return
     end
-    ModAPI._assetSource[norm] = ModAPI._loadingSource
-    if ModAPI._assetMap[norm] ~= rel then
+    local source = ModAPI._loadingSource
+    if ModAPI._assetMap[norm] ~= rel or ModAPI._assetSource[norm] ~= source then
         ModAPI._assetMap[norm] = rel
+        ModAPI._assetSource[norm] = source
         if next(ModAPI._assetResolveCache) ~= nil then
             ModAPI._assetResolveCache = {}
         end
@@ -2825,6 +2757,90 @@ function ModAPI._sendDiagReport(stage, opts)
     return true
 end
 
+do
+    local tileWidth = 512
+    local tilePixels = tileWidth * tileWidth
+    local groupWidth = 15
+    local partWidth = 32
+    local min, floor = math.min, math.floor
+    local digitPowers, repeatedDigits = {}, { [0] = 0 }
+    for width = 1, groupWidth do
+        digitPowers[width - 1] = 10 ^ (width - 1)
+        repeatedDigits[width] = repeatedDigits[width - 1] + digitPowers[width - 1]
+    end
+
+    local function decodeBiomeRuns(runs)
+        if type(runs) ~= "table" then return nil end
+        local packed, parts = {}, {}
+        for x = 1, tileWidth / partWidth do
+            parts[x] = {}
+            for y = 1, tileWidth / partWidth do parts[x][y] = {} end
+        end
+        local packedCount, group, used, pixel, index = 0, 0, 0, 0, 1
+        while index <= #runs do
+            local biome = runs[index]
+            if type(biome) ~= "number" then return nil end
+            local count = 1
+            if biome > 10 then
+                count = biome - 10
+                index = index + 1
+                biome = runs[index]
+            end
+            if type(biome) ~= "number" or biome < 0 or biome > 10 or biome ~= floor(biome)
+                or count ~= floor(count) or pixel + count > tilePixels then
+                return nil
+            end
+            local remaining = count
+            local head = min(groupWidth - used, remaining)
+            group = group + biome * repeatedDigits[head] * digitPowers[used]
+            used = used + head
+            remaining = remaining - head
+            if used == groupWidth then
+                packedCount = packedCount + 1
+                packed[packedCount] = group
+                used, group = 0, 0
+            end
+            local wholeGroups = floor(remaining / groupWidth)
+            local repeated = biome * repeatedDigits[groupWidth]
+            for offset = 1, wholeGroups do packed[packedCount + offset] = repeated end
+            packedCount = packedCount + wholeGroups
+            if remaining > 0 then
+                used = remaining - wholeGroups * groupWidth
+                group = biome * repeatedDigits[used]
+            end
+
+            local endPixel = pixel + count
+            while pixel < endPixel do
+                local partX = floor((pixel % tileWidth) / partWidth) + 1
+                local partY = floor(pixel / (tileWidth * partWidth)) + 1
+                local part = parts[partX][partY]
+                if part[biome] == nil then part[biome] = pixel + 1 end
+                pixel = min(endPixel, pixel + partWidth - pixel % partWidth)
+            end
+            index = index + 1
+        end
+        if pixel == tilePixels then return packed, parts end
+    end
+
+    ModAPI.onModule("lib.biome.biome_logic", function(biome)
+        if type(biome) ~= "table" or type(biome.decode) ~= "function" then return biome end
+        local originalDecode = biome.decode
+        biome.decode = function(self, tile, ...)
+            if CURRENT_VERSION ~= "1.920.1.2" or type(tile) ~= "table" or tile.id == nil then
+                return originalDecode(self, tile, ...)
+            end
+            local raw = main.file:load("lib/biome/map_biome/map_biome_v5_" .. tile.id .. ".jsn",
+                system.ResourceDirectory)
+            local runs = raw and json.decode(raw)
+            local packed, parts = decodeBiomeRuns(runs)
+            if not packed then return originalDecode(self, tile, ...) end
+            tile.isDecode, tile.biome, tile.partBiomeTable = true, packed, parts
+            main.cache:edit("сampIconTable", nil)
+        end
+        return biome
+    end)
+end
+
 function ModAPI._fireGameBoot()
     if type(CURRENT_VERSION) == "string" then
         ModAPI.gameVersion = CURRENT_VERSION
@@ -2853,18 +2869,20 @@ function ModAPI._fireGameBoot()
     ModAPI._flushLogs()
     collectgarbage("collect")
     local liveHeapKb = collectgarbage("count") or 0
-    if ModAPI.highRamMode then
-        collectgarbage("setpause", 320)
-        collectgarbage("setstepmul", 100)
-        writeModLog("4GB+ High-RAM Boost ON (lazy VRAM texture pinning active, gc_pause=320)")
-    elseif liveHeapKb >= 98304 then
+    if liveHeapKb >= 98304 then
         collectgarbage("setpause", 185)
         collectgarbage("setstepmul", 135)
         writeModLog(string.format("adaptive GC tuned for heavy mod heap (%.1f MB): pause=185, stepmul=135", liveHeapKb / 1024))
+    elseif ModAPI.highRamMode then
+        collectgarbage("setpause", 165)
+        collectgarbage("setstepmul", 150)
     else
         collectgarbage("setpause", 145)
         collectgarbage("setstepmul", 165)
     end
+    local textureBytes = system and type(system.getInfo) == "function" and system.getInfo("textureMemoryUsed")
+    writeModLog(string.format("boot_memory: lua=%.1f MiB texture=%.1f MiB car_resident=%s",
+        liveHeapKb / 1024, (tonumber(textureBytes) or 0) / 1048576, tostring(ModAPI._carRamResident == true)))
     pcall(ModAPI._sendDiagReport, "boot")
 end
 
@@ -9609,6 +9627,7 @@ struct FastModIndexScan {
     has_payload: bool,
     entry_exists: bool,
     cache_fresh: bool,
+    cache_stamp: Option<String>,
 }
 
 const DECLARATIVE_PAYLOAD_KEYS: &[&str] = &[
@@ -9700,6 +9719,9 @@ fn scan_enabled_mods_fast(mods_dir: &Path) -> Vec<FastModIndexScan> {
             if has_json {
                 if let Ok(raw) = fs::read_to_string(&meta_path) {
                     if let Ok(val) = serde_json::from_str::<serde_json::Value>(&raw) {
+                        if val.get("enabled").and_then(|v| v.as_bool()) == Some(false) {
+                            continue;
+                        }
                         if let Some(s) = val.get("id").and_then(|v| v.as_str()).filter(|s| !s.is_empty()) {
                             id = s.to_string();
                         }
@@ -9745,6 +9767,7 @@ fn scan_enabled_mods_fast(mods_dir: &Path) -> Vec<FastModIndexScan> {
                     has_payload,
                     entry_exists,
                     cache_fresh,
+                    cache_stamp: stamp,
                 });
             }
         } else if ft.is_file()
@@ -9766,6 +9789,7 @@ fn scan_enabled_mods_fast(mods_dir: &Path) -> Vec<FastModIndexScan> {
                 has_payload: true,
                 entry_exists: true,
                 cache_fresh: false,
+                cache_stamp: None,
             });
         }
     }
@@ -9785,6 +9809,14 @@ pub fn write_mod_index(mods_dir: &Path) -> Result<usize> {
 pub fn write_mod_index_with_opts(mods_dir: &Path, high_ram_mode: Option<bool>) -> Result<usize> {
     fs::create_dir_all(mods_dir)?;
     let mods = scan_enabled_mods_fast(mods_dir);
+    write_scanned_mod_index(mods_dir, high_ram_mode, mods)
+}
+
+fn write_scanned_mod_index(
+    mods_dir: &Path,
+    high_ram_mode: Option<bool>,
+    mods: Vec<FastModIndexScan>,
+) -> Result<usize> {
     let mut indexed = Vec::with_capacity(mods.len());
     for m in mods {
         match m.kind {
@@ -9853,45 +9885,53 @@ pub fn precompile_mods_bytecode(mods_dir: &Path, luac_override: Option<&Path>) -
         return 0;
     };
 
-    let mods = scan_enabled_mods_fast(mods_dir);
+    let mut mods = scan_enabled_mods_fast(mods_dir);
+    precompile_scanned_mods(mods_dir, &luac_bin, &mut mods)
+}
+
+fn precompile_scanned_mods(mods_dir: &Path, luac_bin: &Path, mods: &mut [FastModIndexScan]) -> usize {
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+
     let mut compiled_or_verified = 0usize;
-    struct PendingCompile {
-        id: String,
+    struct PendingCompile<'a> {
+        index: usize,
         mod_dir: PathBuf,
         script_path: PathBuf,
-        stamp: String,
+        entry_script: &'a str,
+        stamp: &'a str,
+        tag: String,
+        compiled: AtomicBool,
     }
     let mut pending = Vec::new();
 
-    for m in mods {
-        if m.kind != ModKind::FolderLua || !is_safe_mod_rel_path(&m.entry_script) {
+    for (index, m) in mods.iter().enumerate() {
+        let Some(stamp) = m.cache_stamp.as_deref() else {
             continue;
-        }
+        };
         if m.cache_fresh {
             compiled_or_verified += 1;
             continue;
         }
         let mod_dir = mods_dir.join(&m.entry_name);
         let script_path = mod_dir.join(&m.entry_script);
-        let Some(stamp) = mod_cache_stamp(&script_path, &m.entry_script) else {
-            continue;
-        };
         pending.push(PendingCompile {
-            id: m.id,
+            index,
             mod_dir,
             script_path,
+            entry_script: &m.entry_script,
             stamp,
+            tag: format!("modcache_{}", sanitize_mod_id(&m.id)),
+            compiled: AtomicBool::new(false),
         });
     }
 
     if !pending.is_empty() {
         let workers = pending.len().min(8);
-        let next_idx = std::sync::atomic::AtomicUsize::new(0);
-        let ok_count = std::sync::atomic::AtomicUsize::new(0);
+        let next_idx = AtomicUsize::new(0);
         std::thread::scope(|scope| {
             for _ in 0..workers {
                 scope.spawn(|| loop {
-                    let i = next_idx.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    let i = next_idx.fetch_add(1, Ordering::Relaxed);
                     let Some(job) = pending.get(i) else {
                         break;
                     };
@@ -9904,27 +9944,41 @@ pub fn precompile_mods_bytecode(mods_dir: &Path, luac_override: Option<&Path>) -
                     let Ok(src_str) = String::from_utf8(raw_src) else {
                         continue;
                     };
-                    let tag = format!("modcache_{}", sanitize_mod_id(&job.id));
-                    if let Ok(lu_bytes) = crate::android::compile_lua51(&luac_bin, &src_str, &tag) {
+                    if let Ok(lu_bytes) = crate::android::compile_lua51(luac_bin, &src_str, &job.tag) {
+                        if mod_cache_stamp(&job.script_path, job.entry_script).as_deref()
+                            != Some(job.stamp)
+                        {
+                            continue;
+                        }
                         let cache_lu_path = job.mod_dir.join(".dayr_cache.lu");
                         let cache_meta_path = job.mod_dir.join(".dayr_cache.meta");
                         if fs::write(&cache_lu_path, &lu_bytes).is_ok()
                             && fs::write(&cache_meta_path, job.stamp.as_bytes()).is_ok()
                         {
-                            ok_count.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                            job.compiled.store(true, Ordering::Relaxed);
                         }
                     }
                 });
             }
         });
-        compiled_or_verified += ok_count.load(std::sync::atomic::Ordering::Relaxed);
     }
 
+    let compiled = pending
+        .into_iter()
+        .filter_map(|job| job.compiled.into_inner().then_some(job.index))
+        .collect::<Vec<_>>();
+    for index in compiled {
+        mods[index].cache_fresh = true;
+        compiled_or_verified += 1;
+    }
     compiled_or_verified
 }
 
-pub fn refresh_runtime_scripts(resource_dir: &Path) -> Result<()> {
+fn refresh_runtime_scripts_with_index(resource_dir: &Path, high_ram_mode: Option<bool>) -> Result<()> {
     if !resource_dir.join("dayr_patched.car").is_file() {
+        if high_ram_mode.is_some() {
+            write_mod_index_with_opts(&resource_dir.join("mods"), high_ram_mode)?;
+        }
         return Ok(());
     }
     fs::create_dir_all(resource_dir)
@@ -9934,22 +9988,43 @@ pub fn refresh_runtime_scripts(resource_dir: &Path) -> Result<()> {
         &resource_dir.join("plugin_openssl_compat.lua"),
         PLUGIN_OPENSSL_COMPAT_LUA.as_bytes(),
     )?;
-    let ml_changed = write_if_changed(&resource_dir.join("modloader.lua"), MODLOADER_LUA.as_bytes())?;
+    let ml_source_path = resource_dir.join("modloader.lua");
     let ml_lu_path = resource_dir.join("modloader.lu");
+    let ml_changed = fs::read(&ml_source_path).as_deref().ok() != Some(MODLOADER_LUA.as_bytes());
+    // The runtime prefers bytecode. Clear the old copy before publishing changed source
+    // so setups without a working luac still execute the current loader.
+    if ml_changed {
+        if let Err(err) = fs::remove_file(&ml_lu_path) {
+            if err.kind() != std::io::ErrorKind::NotFound {
+                return Err(err).with_context(|| format!("failed to remove {}", ml_lu_path.display()));
+            }
+        }
+        write_if_changed(&ml_source_path, MODLOADER_LUA.as_bytes())?;
+    }
     let solar2d_hint = resource_dir
         .parent()
         .and_then(|rt| rt.parent())
         .map(|ws| ws.join("solar2d-runtime"));
-    if let Some(luac_bin) = crate::android::find_luac(solar2d_hint.as_deref()) {
+    let luac = crate::android::find_luac(solar2d_hint.as_deref());
+    if let Some(luac_bin) = luac.as_deref() {
         if ml_changed || !has_valid_lua51_header(&ml_lu_path) {
-            if let Ok(lu_bytes) = crate::android::compile_lua51(&luac_bin, MODLOADER_LUA, "pc_modloader") {
+            if let Ok(lu_bytes) = crate::android::compile_lua51(luac_bin, MODLOADER_LUA, "pc_modloader") {
                 let _ = write_if_changed(&ml_lu_path, &lu_bytes);
             }
         }
     }
     let mods_dir = resource_dir.join("mods");
-    if mods_dir.is_dir() {
-        let _ = precompile_mods_bytecode(&mods_dir, None);
+    if high_ram_mode.is_some() {
+        fs::create_dir_all(&mods_dir)?;
+    }
+    if mods_dir.is_dir() && (high_ram_mode.is_some() || luac.is_some()) {
+        let mut mods = scan_enabled_mods_fast(&mods_dir);
+        if let Some(luac_bin) = luac.as_deref() {
+            precompile_scanned_mods(&mods_dir, luac_bin, &mut mods);
+        }
+        if high_ram_mode.is_some() {
+            write_scanned_mod_index(&mods_dir, high_ram_mode, mods)?;
+        }
     }
     if let Some(rt_dir) = resource_dir.parent() {
         let exe = rt_dir.join("DayR.exe");
@@ -9959,6 +10034,14 @@ pub fn refresh_runtime_scripts(resource_dir: &Path) -> Result<()> {
         let _ = crate::installer::bundle_optional_native_plugin_win32(rt_dir);
     }
     Ok(())
+}
+
+pub fn refresh_runtime_scripts(resource_dir: &Path) -> Result<()> {
+    refresh_runtime_scripts_with_index(resource_dir, None)
+}
+
+pub fn prepare_runtime_launch(resource_dir: &Path, high_ram_mode: bool) -> Result<()> {
+    refresh_runtime_scripts_with_index(resource_dir, Some(high_ram_mode))
 }
 
 pub fn write_bootstrap_files(resource_dir: &Path, version_info: &GameVersionInfo) -> Result<()> {
@@ -10406,11 +10489,18 @@ mod tests {
             )
             .unwrap();
         }
+        let disabled = dir.join("disabled_mod");
+        fs::create_dir_all(&disabled).unwrap();
+        fs::write(disabled.join("mod.json"), br#"{"enabled": false}"#).unwrap();
+        fs::write(disabled.join("init.lua"), b"return true").unwrap();
+
+        let mut scan = scan_enabled_mods_fast(&dir);
         if luac.is_file() {
-            let compiled = precompile_mods_bytecode(&dir, Some(&luac));
+            let compiled = precompile_scanned_mods(&dir, &luac, &mut scan);
             assert_eq!(compiled, 4);
+            assert!(!disabled.join(".dayr_cache.lu").exists());
         }
-        let cnt = write_mod_index_with_opts(&dir, Some(true)).unwrap();
+        let cnt = write_scanned_mod_index(&dir, Some(true), scan).unwrap();
         assert_eq!(cnt, 4);
         let idx: ModIndexFile =
             serde_json::from_slice(&fs::read(dir.join("mod_index.json")).unwrap()).unwrap();

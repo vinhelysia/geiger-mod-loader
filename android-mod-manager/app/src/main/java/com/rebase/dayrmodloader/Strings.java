@@ -206,14 +206,14 @@ public final class Strings {
 
     public static String optHighRamTitle(String l) {
         return isVi(l)
-                ? "Tăng tốc hiệu năng (RAM 4 GB+)"
-                : "4 GB+ RAM Performance Boost";
+                ? "Tăng ngưỡng bộ nhớ Lua"
+                : "More Lua heap headroom";
     }
 
     public static String optHighRamDesc(String l) {
         return isVi(l)
-                ? "Giữ texture trên RAM, đệm 144 ô bản đồ & giảm giật GC"
-                : "Pin textures in VRAM, cache 144 map tiles & cut Lua GC pauses";
+                ? "Giảm tần suất thu gom rác Lua khi bộ nhớ lúc khởi động dưới 96 MiB."
+                : "Run Lua garbage collection less often when the startup heap is below 96 MiB.";
     }
 
     public static String step1Title(String l) {
