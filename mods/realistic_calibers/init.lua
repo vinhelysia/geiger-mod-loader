@@ -1,5 +1,5 @@
 -- =============================================================================
--- Realistic Caliber Overhaul (realistic_calibers) v1.0.1
+-- Realistic Caliber Overhaul (realistic_calibers) v1.1.0
 -- Target: 1.920.1.2+ (Windows PC & Geiger Offline, ModLoader v4.0, Lua 5.1)
 -- Author: VinhElysia
 -- =============================================================================
@@ -31,7 +31,7 @@ end
 
 local unpack = table.unpack or unpack
 local MOD_ID = "realistic_calibers"
-local MOD_VERSION = "1.0.1"
+local MOD_VERSION = "1.1.0"
 
 -- =============================================================================
 -- 0. WORKBENCH & BLUEPRINT PERFORMANCE FALLBACK (Idempotent with ModLoader v4.0+)
@@ -695,9 +695,9 @@ local CALIBER_DEFS = {
         reload = { lead = 2, gp = 1, cap = 1, bench = 2 },
         anchor = "tt_ammo", lootChance = 0.30, lootQty = { 6, 16 }, boxQty = 24, boxMass = 85,
         shopQty = 60, shopCaps = 45, shopWeight = 23, traderQty = 360, traderMult = 3,
-        en = { "9x19mm Parabellum", "World-standard 9x19mm Luger / Parabellum centerfire cartridge used by the trophy MP 40, Beretta M9, HK MP5A3, Saiga-9, STM-9, Uzi, and TEC-9.", "9x19mm Parabellum Shell", "Spent 9x19mm casing ready for workbench reloading." },
-        ru = { "Патрон 9x19 мм Парабеллум", "Единый пистолетный патрон 9x19 мм Люгер / Парабеллум для MP 40, Beretta M9, MP5A3, Сайги-9, STM-9, Uzi и TEC-9.", "Гильза 9x19 мм", "Стреляная гильза 9x19 мм для переснаряжения." },
-        vi = { "Đạn 9x19mm Parabellum", "Đạn 9x19mm Luger / Parabellum chuẩn quốc tế dùng cho tiểu liên MP 40, Beretta M9, HK MP5A3, Saiga-9, STM-9, Uzi và TEC-9.", "Vỏ đạn 9x19mm", "Vỏ đạn 9x19mm đã bắn dùng để nhồi lại tại Bàn chế tạo." },
+        en = { "9x19mm Parabellum", "World-standard 9x19mm Luger / Parabellum centerfire cartridge used by the MP 40, Beretta M9, HK MP5A3, Saiga-9, STM-9, Z111 SN9P, Uzi, and TEC-9.", "9x19mm Parabellum Shell", "Spent 9x19mm casing ready for workbench reloading." },
+        ru = { "Патрон 9x19 мм Парабеллум", "Единый пистолетный патрон 9x19 мм Люгер / Парабеллум для MP 40, Beretta M9, MP5A3, Сайги-9, STM-9, SN9P, Uzi и TEC-9.", "Гильза 9x19 мм", "Стреляная гильза 9x19 мм для переснаряжения." },
+        vi = { "Đạn 9x19mm Parabellum", "Đạn 9x19mm Luger / Parabellum chuẩn quốc tế dùng cho tiểu liên MP 40, Beretta M9, HK MP5A3, Saiga-9, STM-9, Z111 SN9P, Uzi và TEC-9.", "Vỏ đạn 9x19mm", "Vỏ đạn 9x19mm đã bắn dùng để nhồi lại tại Bàn chế tạo." },
     },
     -- [7] .50 Action Express (`ammo_50_ae`)
     {
@@ -771,9 +771,9 @@ local CALIBER_DEFS = {
         reload = { lead = 2, gp = 1, cap = 1, bench = 2 },
         anchor = "ak74_ammo", lootChance = 0.42, lootQty = { 6, 18 }, boxQty = 25, boxMass = 105,
         shopQty = 60, shopCaps = 45, shopWeight = 24, traderQty = 400, traderMult = 2,
-        en = { "7.62x39mm PS (57-N-231)", "Iconic Soviet M43 7.62x39mm intermediate cartridge with a steel-core bullet in an olive-lacquered tapered case. Fired by the AKM, AKMS, Golden AK-47, SKS, and RPK.", "7.62x39mm Shell", "Spent 7.62x39mm olive-lacquered steel casing." },
-        ru = { "Патрон 7,62x39 мм ПС (57-Н-231)", "Легендарный советский промежуточный патрон обр. 1943 г. калибра 7,62x39 мм для автоматов АКМ, АКМС, АК-47 и карабина СКС.", "Гильза 7,62x39 мм", "Стреляная лакированная стальная гильза 7,62x39 мм." },
-        vi = { "Đạn 7.62x39mm PS (M43)", "Đạn trung gian 7.62x39mm huyền thoại của Liên Xô (vỏ thép sơn xanh ô-liu, viền keo đỏ) dùng cho AKM, AKMS, AK-47 Midas, SKS và RPK.", "Vỏ đạn 7.62x39mm", "Vỏ thép 7.62x39mm đã bắn, nhồi lại được tại Bàn chế tạo." },
+        en = { "7.62x39mm PS (57-N-231)", "Iconic Soviet M43 7.62x39mm intermediate cartridge with a steel-core bullet in an olive-lacquered tapered case. Fired by the AKM, AKMS, Golden AK-47, SKS, RPK, STV-022/215/380, and Type 81.", "7.62x39mm Shell", "Spent 7.62x39mm olive-lacquered steel casing." },
+        ru = { "Патрон 7,62x39 мм ПС (57-Н-231)", "Легендарный советский промежуточный патрон обр. 1943 г. калибра 7,62x39 мм для автоматов АКМ, АКМС, АК-47, СКС, STV-215/380 и Type 81.", "Гильза 7,62x39 мм", "Стреляная лакированная стальная гильза 7,62x39 мм." },
+        vi = { "Đạn 7.62x39mm PS (M43)", "Đạn trung gian 7.62x39mm huyền thoại của Liên Xô (vỏ thép sơn xanh ô-liu, viền keo đỏ) dùng cho AKM, AKMS, AK-47 Midas, SKS, dòng STV và Type 81.", "Vỏ đạn 7.62x39mm", "Vỏ thép 7.62x39mm đã bắn, nhồi lại được tại Bàn chế tạo." },
     },
     -- [13] 9x39mm SP-6 (`ammo_9x39` — shared with arsenal_9x39)
     {
@@ -983,9 +983,9 @@ local CALIBER_DEFS = {
         reload = { lead = 2, gp = 2, cap = 1, bench = 3 },
         anchor = "ak74_ammo", lootChance = 0.20, lootQty = { 5, 14 }, boxQty = 18, boxMass = 65,
         shopQty = 50, shopCaps = 50, shopWeight = 25, traderQty = 240, traderMult = 3,
-        en = { "5.8x42mm DBP87", "High-velocity Chinese intermediate service cartridge in a brown-lacquered steel case for the QBZ-95, QBU-88 sniper rifle, and QJY-88/QJB-95 LMG.", "5.8x42mm Shell", "Spent 5.8x42mm brown-lacquered steel casing." },
-        ru = { "Патрон 5,8x42 мм DBP87", "Высокоскоростной китайский промежуточный патрон 5,8x42 мм для автомата QBZ-95, винтовки QBU-88 и пулемёта QJB-95.", "Гильза 5,8x42 мм", "Стреляная стальная гильза 5,8x42 мм." },
-        vi = { "Đạn 5.8x42mm DBP87", "Đạn súng trường tiêu chuẩn 5.8x42mm vỏ thép phủ sơn nâu dùng cho QBZ-95, bắn tỉa QBU-88 và trung liên QJB-95.", "Vỏ đạn 5.8x42mm", "Vỏ thép 5.8x42mm đã bắn." },
+        en = { "5.8x42mm DBP10 / DBP87", "High-velocity Chinese intermediate service cartridge in a brown-lacquered steel case for the QSZ-92, QCW-05, QBZ-95-1, QBZ-191, QBU-88 DMR, and QJB-95-1 LMG.", "5.8x42mm Shell", "Spent 5.8x42mm brown-lacquered steel casing." },
+        ru = { "Патрон 5,8x42 мм DBP10 / DBP87", "Высокоскоростной китайский промежуточный патрон 5,8x42 мм для пистолета QSZ-92, ПП QCW-05, автоматов QBZ-95-1 и QBZ-191, винтовки QBU-88 и пулемёта QJB-95-1.", "Гильза 5,8x42 мм", "Стреляная стальная гильза 5,8x42 мм." },
+        vi = { "Đạn 5.8x42mm DBP10 / DBP87", "Đạn súng trường tiêu chuẩn 5.8x42mm vỏ thép phủ sơn nâu của TQ dùng cho QSZ-92, QCW-05, QBZ-95-1, QBZ-191, bắn tỉa QBU-88 và trung liên QJB-95-1.", "Vỏ đạn 5.8x42mm", "Vỏ thép 5.8x42mm đã bắn." },
     },
     -- [28] 12.7x108mm B-32 (`ammo_127x108` — Soviet/PLA heavy AMR & HMG)
     {
@@ -997,9 +997,9 @@ local CALIBER_DEFS = {
         reload = { lead = 4, gp = 5, cap = 1, bench = 4 },
         anchor = "mosin_ammo", lootChance = 0.14, lootQty = { 2, 5 }, boxQty = 6, boxMass = 45,
         shopQty = 15, shopCaps = 75, shopWeight = 27, traderQty = 55, traderMult = 3,
-        en = { "12.7x108mm B-32 API", "Massive Soviet 12.7x108mm armor-piercing incendiary anti-materiel cartridge with a black-over-red projectile tip for KSVK/Ulcer and QBU-10 12.7mm rifles.", "12.7x108mm Shell", "Huge spent 12.7x108mm bimetallic casing." },
-        ru = { "Патрон 12,7x108 мм Б-32 БЗ", "Крупнокалиберный советский бронебойно-зажигательный патрон 12,7x108 мм для антиматериальных винтовок и тяжёлых пулемётов.", "Гильза 12,7x108 мм", "Массивная стреляная гильза 12,7x108 мм." },
-        vi = { "Đạn 12.7x108mm B-32 Xuyên Cháy", "Đạn đại liên & bắn tỉa công phá 12.7x108mm đầu đen-đỏ xuyên giáp gây cháy của Liên Xô dùng cho súng bắn tỉa hạng nặng 12.7mm.", "Vỏ đạn 12.7x108mm", "Vỏ đạn 12.7x108mm khổng lồ đã bắn." },
+        en = { "12.7x108mm B-32 API", "Massive Soviet 12.7x108mm armor-piercing incendiary anti-materiel cartridge with a black-over-red projectile tip for the SBT-12M7, KSVK/Ulcer, and QBU-10 12.7mm rifles.", "12.7x108mm Shell", "Huge spent 12.7x108mm bimetallic casing." },
+        ru = { "Патрон 12,7x108 мм Б-32 БЗ", "Крупнокалиберный бронебойно-зажигательный патрон 12,7x108 мм для антиматериальных винтовок SBT-12M7, КСВК и QBU-10.", "Гильза 12,7x108 мм", "Массивная стреляная гильза 12,7x108 мм." },
+        vi = { "Đạn 12.7x108mm B-32 Xuyên Cháy", "Đạn đại liên & bắn tỉa công phá 12.7x108mm đầu đen-đỏ xuyên giáp gây cháy dùng cho súng bắn tỉa công phá SBT-12M7 và QBU-10.", "Vỏ đạn 12.7x108mm", "Vỏ đạn 12.7x108mm khổng lồ đã bắn." },
     },
     -- [29] .338 Lapua Magnum (`ammo_338_lapua`)
     {
@@ -1224,7 +1224,7 @@ local SEASONAL_WEAPON_CHAMBERS = {
     crvn26_shotgun         = { "shotgun_ammo", "shotgun_shell" },
 }
 
--- Secondary calibers used by dual-ammo modded weapons (`nato_us_arsenal` & `ru_civilian_arsenal`)
+-- Secondary calibers used by dual-ammo modded weapons (`nato_us_arsenal`, `ru_civilian_arsenal`, `vn_z111_arsenal`, `cn_pla_arsenal`)
 local DUAL_AMMO_SECONDARY = {
     mossberg_590a1   = { "ammo_12g_nato", "shotgun_ammo" },
     benelli_m4       = { "ammo_12g_nato", "shotgun_ammo" },
@@ -1242,6 +1242,21 @@ local DUAL_AMMO_SECONDARY = {
     molot_vpo_215    = { "ammo_366_tkm_ap", "shotgun_ammo" },
     orsis_t5000m     = { "ammo_762x51_nato", "mosin_ammo" },
     lobaev_dvl10     = { "ammo_762x51_nato", "mosin_ammo" },
+    -- Vietnamese Z111 Arsenal
+    vn_k50m          = { "tt_ammo", "pm_ammo" },
+    vn_sn9p          = { "ammo_9x19_nato", "pm_ammo" },
+    vn_stv022        = { "ammo_762x39", "ammo_762x39_bp" },
+    vn_stv215        = { "ammo_762x39", "ammo_762x39_bp" },
+    vn_stv380        = { "ammo_762x39", "ammo_762x39_bp" },
+    vn_sbt12m7       = { "ammo_127x108" },
+    -- Chinese PLA Arsenal
+    cn_qsz92         = { "ammo_58x42", "tt_ammo", "ammo_9x19_nato" },
+    cn_qcw05         = { "ammo_58x42" },
+    cn_type81        = { "ammo_762x39", "ammo_762x39_bp" },
+    cn_qbz95         = { "ammo_58x42" },
+    cn_qbz191        = { "ammo_58x42" },
+    cn_qbu88         = { "ammo_58x42" },
+    cn_qjb95         = { "ammo_58x42" },
 }
 
 -- Known mod ID -> calibers used (enables instant pre-detection even before lib.items.obj_list.weapon loads!)
@@ -1254,10 +1269,30 @@ local MOD_CALIBER_HINTS = {
         "ammo_545x39_7n40", "ammo_762x39_bp", "ammo_366_tkm_ap",
         "ammo_9x19_nato", "ammo_12g_nato", "ammo_556x45_nato", "ammo_762x51_nato",
     },
+    vn_z111_arsenal = {
+        "tt_ammo", "pm_ammo", "ammo_9x19_nato", "ammo_762x39", "ammo_127x108",
+    },
+    cn_pla_arsenal = {
+        "ammo_58x42", "ammo_762x39", "tt_ammo",
+    },
+    asia_world_expansion = {
+        "ammo_58x42", "ammo_762x39", "ammo_9x19_nato", "ammo_127x108",
+    },
     arsenal_9x39 = { "ammo_9x39" },
     ash12_127x55 = { "ammo_127x55_ps12b" },
     ak50_m21     = { "ammo_50_bmg_m21" },
 }
+
+-- Calibers excluded from blanket vanilla-trader auto-stocking when `asia_world_expansion` manages regional stocks
+local ASIA_REGIONAL_TRADER_EXCLUDED = {
+    ammo_58x42 = true,
+    ammo_127x108 = true,
+}
+
+local function isAsiaExpansionActive()
+    return (type(ModAPI.hasMod) == "function" and ModAPI.hasMod("asia_world_expansion"))
+        or (type(ModAPI.modMeta) == "table" and ModAPI.modMeta["asia_world_expansion"] ~= nil)
+end
 
 -- =============================================================================
 -- 3. INDEXING & SHARED RUNTIME STATE
@@ -1804,6 +1839,7 @@ do
 
     local function syncTradersAndShop(active)
         -- 1. Settlement Traders (`trader_list`)
+        local hasAsia = isAsiaExpansionActive()
         local traderList = STATE.retained.traderList
         if type(traderList) == "table" then
             for i = 1, #traderList do
@@ -1824,7 +1860,8 @@ do
                         local has = {}
                         for j = 1, #plist do has[plist[j]] = true end
                         for _, def in ipairs(CALIBER_DEFS) do
-                            if not def.keepVanillaCore and def.traderQty and active[def.ammoId] and not has[def.ammoId] then
+                            if not def.keepVanillaCore and def.traderQty and active[def.ammoId] and not has[def.ammoId]
+                                and not (hasAsia and ASIA_REGIONAL_TRADER_EXCLUDED[def.ammoId]) then
                                 plist[#plist + 1] = def.ammoId
                                 has[def.ammoId] = true
                             end
@@ -2565,14 +2602,27 @@ do
     buildPairs(STR_VI, "vi", "%s (Nhồi lại vỏ)", "%s (Chế tạo lô)")
 
     local function isVietnameseActive()
+        local lang = (_G.main and _G.main.language and (_G.main.language.lang or _G.main.language.currentLang))
+        if type(lang) == "string" then
+            local low = string.lower(string.sub(lang, 1, 2))
+            if low == "vi" then return true end
+            if low == "en" or low == "ru" then return false end
+        end
+        if _G.main and _G.main.setting and type(_G.main.setting.get) == "function" then
+            local okS, sv = pcall(_G.main.setting.get, _G.main.setting, "language")
+            if okS and type(sv) == "string" then
+                local low = string.lower(string.sub(sv, 1, 2))
+                if low == "vi" then return true end
+                if low == "en" or low == "ru" then return false end
+            end
+        end
         if _G.__vi_translation_font_hooked then
             return true
         end
         if type(ModAPI.modMeta) == "table" and ModAPI.modMeta["vietnamese_translation"] ~= nil then
             return true
         end
-        local lang = (_G.main and _G.main.language and (_G.main.language.lang or _G.main.language.currentLang))
-        return type(lang) == "string" and string.sub(string.lower(lang), 1, 2) == "vi"
+        return false
     end
 
     local function isRussianActive()
@@ -2662,6 +2712,7 @@ do
     end
 
     STATE.syncStrings = syncGlobalCaliberStrings
+    _G.__rc_sync_lang = syncGlobalCaliberStrings
 end
 
 -- =============================================================================

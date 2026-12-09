@@ -1,0 +1,12 @@
+{
+    "id": "vn_medical_and_rations",
+    "name": "Cao Sao Vang & Vietnamese Field Medicine",
+    "version": "1.0.0",
+    "author": "VinhElysia",
+    "description": "Adds Golden Star Balm (Cao Sao Vang — scarce Soviet-import find in vanilla pharmacies & hospitals + full Vietnamese apothecary stock), Berberin, Xuyen Tam Lien, Ruou Thuoc, Truong Son Trauma Kit, Banh Chung, Hai Chau Ration Bar, and Saigon Iced Lime Tea. Standalone & native Asia Expansion integration.",
+    "game_version": "1.920.1.2+",
+    "entry": "init.lua",
+    "icon": "assets/vn_med_cao_sao_vang.png",
+    "dependencies": [],
+    "category": "Consumables & Medicine"
+}

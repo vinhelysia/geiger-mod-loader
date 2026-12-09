@@ -1,6 +1,6 @@
 -- =============================================================================
--- Realistic Calibers: Hardcore Ammo Tiers & Ballistics (`realistic_calibers_hardcore` v1.0.2)
--- Add-on for `realistic_calibers` (>= 1.0.0) on 1.920.1.2+ (Windows PC & Geiger Offline, ModLoader v4.0, Lua 5.1)
+-- Realistic Calibers: Hardcore Ammo Tiers & Ballistics (`realistic_calibers_hardcore` v1.1.0)
+-- Add-on for `realistic_calibers` (>= 1.1.0) on 1.920.1.2+ (Windows PC & Geiger Offline, ModLoader v4.0, Lua 5.1)
 -- Author: VinhElysia
 -- =============================================================================
 
@@ -15,15 +15,16 @@ local max = math.max
 local min = math.min
 
 local MOD_ID = "realistic_calibers_hardcore"
-local MOD_VERSION = "1.0.2"
+local MOD_VERSION = "1.1.0"
 
 -- =============================================================================
--- 1. REAL-WORLD & EFT-VERIFIED TIERED AMMUNITION DEFINITIONS (44 New Cartridges)
+-- 1. REAL-WORLD & EFT-VERIFIED TIERED AMMUNITION DEFINITIONS (53 New Cartridges)
 -- =============================================================================
 -- Strict Historical & Physical Rule:
 --   * Zero fictional High-Tier AP for .22 LR, 7.62x38R Nagant, 7.63x25 Mauser, .32 ACP,
 --     .357 Magnum, .50 AE, 10.75x58R Berdan, or 4.73x33 Caseless.
---   * Zero fictional Low-Tier civilian HP for 5.8x42 PLA, 12.7x108 Heavy, or 4.73x33 Caseless.
+--   * Zero fictional Low-Tier civilian HP for 5.8x42 PLA (uses military Subsonic DBX95),
+--     12.7x108 Heavy (uses BZT-44M / 7N34 / B-32), or 4.73x33 Caseless.
 --   * Shotguns (12x70mm & 23x75mmR) use tactical role shells (Buckshot, RIP Slug, Flechette,
 --     Poleva-6u, AP-20, Dragon's Breath, Shrapnel-25, Barrikada, Zvezda Flashbang).
 
@@ -52,7 +53,7 @@ local NEW_AMMO_DEFS = {
         vi = { "Đạn 9x18mm PM PBM gzh (7N25 Xuyên giáp)", "Đạn 9x18mm tăng áp lõi thép tôi lộ đầu của Nga. Xuyên thủng giáp mềm cấp 2-3, giảm sát thương trên mục tiêu không giáp." },
     },
 
-    -- [2] 7.62x25mm Tokarev: Low (LRNPC) + Mid (FMJ43) [tt_ammo = Pst gzh Class 2-3 cap]
+    -- [2] 7.62x25mm Tokarev: Low (LRNPC) + Mid (FMJ43, PT gzh) [tt_ammo = High Pst gzh Class 2-3]
     {
         id = "ammo_762x25_lrnpc", family = "762x25", shellId = "tt_shell", tier = "low", short = "7.62 LRNPC",
         pen = 0.9, flesh = 1.36, shred = 0.50, blunt = 0.04, bleed = 0.44, wear = 0.90,
@@ -74,6 +75,17 @@ local NEW_AMMO_DEFS = {
         en = { "7.62x25mm TT FMJ43", "Standard lead-core copper-jacketed 7.62x25mm ball cartridge. Balanced flesh transfer and Class 1-2 penetration for TT-33, PPS-43, and PPSh-41." },
         ru = { "Патрон 7,62x25 мм ТТ FMJ43", "Оболочечный патрон 7,62x25 мм со свинцовым сердечником. Сбалансированный урон и пробитие 1-2 класса." },
         vi = { "Đạn 7.62x25mm TT FMJ43", "Đạn bọc đồng lõi chì tiêu chuẩn 7.62x25mm cho TT-33, PPS-43 và PPSh-41, cân bằng sát thương và xuyên giáp nhẹ cấp 1-2." },
+    },
+    {
+        id = "ammo_762x25_pt", family = "762x25", shellId = "tt_shell", tier = "mid", short = "7.62 PT gzh",
+        pen = 2.1, flesh = 1.02, shred = 0.95, blunt = 0.04, bleed = 0.22, wear = 1.05,
+        rank = 2, weight = 11, worth = 10, anchor = "tt_ammo",
+        batch = { qty = 10, lead = 12, gp = 9, cap = 10, mat = "scrap_metal", matQty = 2, bench = 2, exp = 5, time = 8 },
+        reload = { lead = 1, gp = 1, cap = 1, bench = 2 },
+        loot = { 0.24, 5, 14, 20, 75 }, shop = { 50, 38, 20 }, trader = { 320, 2 },
+        en = { "7.62x25mm TT PT gzh (Tracer)", "Green-tipped Soviet 7.62x25mm Tokarev tracer cartridge for K-50M, PPSh-41, and TT-33 bursts. Improves target tracking and bridges FMJ43 and hardened Pst gzh penetration." },
+        ru = { "Патрон 7,62x25 мм ТТ ПТ гж (трассирующий)", "Советский трассирующий патрон 7,62x25 мм ТТ с зелёной головкой для очередей из ППШ-41, К-50М и ТТ-33." },
+        vi = { "Đạn 7.62x25mm TT PT gzh (Vạch đường)", "Đạn vạch đường chóp xanh 7.62x25mm của Liên Xô dùng cho K-50M, PPSh-41 và TT-33, giúp chỉnh đường đạn liên thanh và tăng xuyên phá." },
     },
 
     -- [3] 7.62x38mmR Nagant: Low (V-1 Target Lead) [No High AP in reality!]
@@ -115,11 +127,11 @@ local NEW_AMMO_DEFS = {
         vi = { "Đạn .32 ACP JHP (Đầu rỗng)", "Đạn .32 ACP đầu rỗng giúp loạt liên thanh Skorpion vz. 61 xé toạc mục tiêu không giáp (+35% sát thương máu)." },
     },
 
-    -- [6] 9x19mm Parabellum: Low (RIP) + Mid (M882 FMJ) [ammo_9x19_nato = High AP 6.3 / 7N31]
+    -- [6] 9x19mm Parabellum: Low (RIP) + Mid (M882 FMJ) + High (AP 6.3) [ammo_9x19_nato = High+ 7N31]
     {
         id = "ammo_9x19_rip", family = "9x19", shellId = "shell_9x19_nato", tier = "low", short = "9x19 RIP",
         pen = 0.3, flesh = 1.55, shred = 0.35, blunt = 0.02, bleed = 0.65, wear = 0.95,
-        rank = 3, weight = 11, worth = 14, anchor = "tt_ammo",
+        rank = 3, weight = 11, worth = 14, anchor = "ammo_9x19_nato", fallbackAnchor = "tt_ammo",
         batch = { qty = 10, lead = 12, gp = 8, cap = 10, mat = "metal_plate", matQty = 1, bench = 2, exp = 6, time = 9 },
         reload = { lead = 1, gp = 1, cap = 1, bench = 2 },
         loot = { 0.20, 5, 14, 20, 65 }, shop = { 50, 42, 22 }, trader = { 280, 2 },
@@ -130,13 +142,24 @@ local NEW_AMMO_DEFS = {
     {
         id = "ammo_9x19_m882", family = "9x19", shellId = "shell_9x19_nato", tier = "mid", short = "9x19 M882",
         pen = 2.0, flesh = 1.00, shred = 0.95, blunt = 0.04, bleed = 0.22, wear = 1.00,
-        rank = 2, weight = 12, worth = 10, anchor = "tt_ammo",
+        rank = 2, weight = 12, worth = 10, anchor = "ammo_9x19_nato", fallbackAnchor = "tt_ammo",
         batch = { qty = 12, lead = 14, gp = 8, cap = 12, mat = "scrap_metal", matQty = 2, bench = 2, exp = 5, time = 8 },
         reload = { lead = 1, gp = 1, cap = 1, bench = 2 },
         loot = { 0.32, 6, 16, 25, 85 }, shop = { 65, 34, 22 }, trader = { 380, 2 },
         en = { "9x19mm M882 / Pst Ball (FMJ)", "Standard military 124-grain full-metal-jacket 9x19mm Parabellum service load. Reliable baseline damage and GOST Class 2 penetration." },
         ru = { "Патрон 9x19 мм M882 / Пст (FMJ)", "Стандартный армейский оболочечный патрон 9x19 мм Парабеллум (пробитие 2 класса)." },
         vi = { "Đạn 9x19mm M882 / Pst (FMJ)", "Đạn quân dụng bọc đồng tiêu chuẩn 9x19mm Parabellum, sát thương ổn định và xuyên giáp nhẹ cấp 2." },
+    },
+    {
+        id = "ammo_9x19_ap63", family = "9x19", shellId = "shell_9x19_nato", tier = "high", short = "9x19 AP 6.3",
+        pen = 3.0, flesh = 0.94, shred = 1.12, blunt = 0.04, bleed = 0.20, wear = 1.15,
+        rank = 3, weight = 12, worth = 16, anchor = "ammo_9x19_nato", fallbackAnchor = "tt_ammo",
+        batch = { qty = 10, lead = 10, gp = 10, cap = 10, mat = "steel", matQty = 1, bench = 3, exp = 8, time = 10 },
+        reload = { lead = 1, gp = 1, cap = 1, mat = "steel", matQty = 1, bench = 3 },
+        loot = { 0.18, 5, 12, 18, 58 }, shop = { 45, 48, 23 }, trader = { 220, 3 },
+        en = { "9x19mm AP 6.3 (Black-Tip AP)", "Two-piece copper-sabot 9x19mm armor-piercing round with a hardened steel penetrator. Defeats GOST Class 3 vests in Z111 SN9P, MP5A3, and Beretta M9 without extreme 7N31 barrel wear." },
+        ru = { "Патрон 9x19 мм AP 6.3 (БП)", "Бронебойный патрон 9x19 мм с закалённым стальным сердечником в латунной оболочке (пробивает 3 класс без износа уровня 7Н31)." },
+        vi = { "Đạn 9x19mm AP 6.3 (Đầu đen xuyên giáp)", "Đạn xuyên giáp 9x19mm lõi thép tôi mũi đen xuyên thủng giáp cấp 3 hiệu quả trên SN9P, MP5A3 và Beretta M9 với độ mòn nòng vừa phải." },
     },
 
     -- [7] .45 ACP: Low (RIP) + Mid (Match FMJ) [ammo_45_acp = High .45 ACP AP]
@@ -350,30 +373,96 @@ local NEW_AMMO_DEFS = {
         vi = { "Đạn 5.56x45mm NATO M855 (Mũi xanh)", "Đạn quân dụng chuẩn NATO 5.56x45mm đầu xanh xuyên giáp cấp 3 ổn định cho mọi súng 5.56mm." },
     },
 
-    -- [16] 5.8x42mm PLA: High (DVC12 Heavy AP) [ammo_58x42 = Mid DBP87; NO civilian HP in reality!]
+    -- [16] 5.8x42mm PLA: Subsonic (DBX95) + Ball (DBP191) + AP-T (DVX12) + Heavy AP (DVC12) [ammo_58x42 = DBP87]
+    {
+        id = "ammo_58x42_dbx95", family = "58x42", shellId = "shell_58x42", tier = "low", short = "5.8 DBX95",
+        pen = 2.4, flesh = 1.18, shred = 0.88, blunt = 0.04, bleed = 0.34, wear = 0.90,
+        rank = 3, weight = 14, worth = 18, anchor = "ammo_58x42", fallbackAnchor = "ak74_ammo",
+        batch = { qty = 10, lead = 15, gp = 9, cap = 10, mat = "scrap_metal", matQty = 2, bench = 3, exp = 7, time = 9 },
+        reload = { lead = 2, gp = 1, cap = 1, bench = 3 },
+        loot = { 0.22, 5, 14, 20, 62 }, shop = { 50, 44, 24 }, trader = { 240, 2 },
+        en = { "5.8x42mm PLA DBX95 (Subsonic)", "Heavy-projectile subsonic 5.8x42mm special load built for the QCW-05 integrally suppressed SMG and suppressed QBZ carbines. Low flash, low wear (-10%), and strong soft-tissue transfer (+18%)." },
+        ru = { "Патрон 5,8x42 мм DBX95 (дозвуковой)", "Дозвуковой патрон НОАК 5,8x42 мм с тяжёлой пулей для бесшумного ПП QCW-05 и QBZ (+18% урона по плоти, минимальный износ)." },
+        vi = { "Đạn 5.8x42mm DBX95 (Cận âm)", "Đạn cận âm đầu nặng 5.8x42mm thiết kế cho tiểu liên giảm thanh QCW-05 và dòng QBZ (+18% sát thương thịt, giảm 10% mòn nòng)." },
+    },
+    {
+        id = "ammo_58x42_dbp191", family = "58x42", shellId = "shell_58x42", tier = "mid", short = "5.8 DBP191",
+        pen = 3.9, flesh = 1.04, shred = 1.12, blunt = 0.05, bleed = 0.28, wear = 1.05,
+        rank = 4, weight = 13, worth = 23, anchor = "ammo_58x42", fallbackAnchor = "ak74_ammo",
+        batch = { qty = 10, lead = 13, gp = 13, cap = 10, mat = "steel", matQty = 1, bench = 3, exp = 9, time = 10 },
+        reload = { lead = 1, gp = 2, cap = 1, bench = 3 },
+        loot = { 0.20, 5, 14, 18, 58 }, shop = { 48, 52, 25 }, trader = { 220, 3 },
+        en = { "5.8x42mm PLA DBP191 (QBZ-191 Service Ball)", "Next-generation boat-tail steel-core 5.8x42mm service cartridge paired with the QBZ-191 assault rifle. Bridges legacy DBP87/DBP10 and heavy AP to penetrate GOST Class 4 armor cleanly." },
+        ru = { "Патрон 5,8x42 мм DBP191 (штатный QBZ-191)", "Модернизированный штатный патрон НОАК 5,8x42 мм для автомата QBZ-191 (уверенно пробивает 4 класс защиты)." },
+        vi = { "Đạn 5.8x42mm DBP191 (Tiêu chuẩn QBZ-191)", "Đạn chiến đấu thế hệ mới 5.8x42mm đi kèm súng trường QBZ-191, nâng cao độ xuyên giáp lên cấp 4 và giữ độ bền nòng tối ưu." },
+    },
+    {
+        id = "ammo_58x42_dvx12", family = "58x42", shellId = "shell_58x42", tier = "high", short = "5.8 DVX12",
+        pen = 4.5, flesh = 0.94, shred = 1.20, blunt = 0.05, bleed = 0.24, wear = 1.18,
+        rank = 4, weight = 13, worth = 25, anchor = "ammo_58x42", fallbackAnchor = "ak74_ammo",
+        batch = { qty = 10, lead = 11, gp = 14, cap = 10, mat = "steel", matQty = 2, bench = 4, exp = 10, time = 11 },
+        reload = { lead = 1, gp = 2, cap = 1, mat = "steel", matQty = 1, bench = 4 },
+        loot = { 0.16, 4, 12, 16, 52 }, shop = { 42, 58, 25 }, trader = { 180, 3 },
+        en = { "5.8x42mm PLA DVX12 (AP-Tracer)", "Violet/red-tipped PLA 5.8x42mm armor-piercing tracer round with hardened penetrator for QJB-95-1 LMG bursts and QBZ-191. Punches Class 4-5 plates while tracing fall of shot." },
+        ru = { "Патрон 5,8x42 мм DVX12 (БЗТ)", "Бронебойно-трассирующий патрон НОАК 5,8x42 мм для пулемёта QJB-95-1 и автомата QBZ-191 (пробивает 4-5 класс)." },
+        vi = { "Đạn 5.8x42mm DVX12 (Xuyên giáp vạch đường)", "Đạn xuyên giáp vạch đường 5.8x42mm cho trung liên QJB-95-1 và QBZ-191, xuyên giáp cấp 4-5 kèm vệt lửa dẫn đường." },
+    },
     {
         id = "ammo_58x42_dvc12", family = "58x42", shellId = "shell_58x42", tier = "high", short = "5.8 DVC12",
-        pen = 5.1, flesh = 0.88, shred = 1.25, blunt = 0.05, bleed = 0.22, wear = 1.30,
-        rank = 5, weight = 13, worth = 26, anchor = "ak74_ammo",
+        pen = 5.2, flesh = 0.88, shred = 1.25, blunt = 0.05, bleed = 0.22, wear = 1.30,
+        rank = 5, weight = 13, worth = 26, anchor = "ammo_58x42", fallbackAnchor = "ak74_ammo",
         batch = { qty = 10, lead = 10, gp = 16, cap = 10, mat = "steel", matQty = 2, bench = 4, exp = 12, time = 12 },
         reload = { lead = 1, gp = 2, cap = 1, mat = "steel", matQty = 1, bench = 4 },
         loot = { 0.14, 4, 12, 16, 48 }, shop = { 40, 62, 26 }, trader = { 160, 3 },
-        en = { "5.8x42mm PLA DVC12 Heavy AP", "Heavy hardened-core Chinese 5.8x42mm sniper/MG armor-piercing round for QBZ-95, QJB-95, and QBU-88. Punches cleanly through GOST Class 5 plates." },
-        ru = { "Патрон 5,8x42 мм DVC12 (тяжёлый БП)", "Тяжёлый бронебойный патрон НОАК 5,8x42 мм для QBZ-95, QJB-95 и QBU-88 (пробивает 5 класс)." },
-        vi = { "Đạn 5.8x42mm DVC12 (Xuyên giáp hạng nặng)", "Đạn bắn tỉa/trung liên xuyên giáp lõi cứng 5.8x42mm cho QBZ-95, QJB-95 và QBU-88, đục thủng giáp cấp 5." },
+        en = { "5.8x42mm PLA DVC12 Heavy AP", "Heavy hardened-core Chinese 5.8x42mm sniper/MG armor-piercing round for QBZ-191, QBZ-95, QJB-95, and QBU-88. Punches cleanly through GOST Class 5 plates." },
+        ru = { "Патрон 5,8x42 мм DVC12 (тяжёлый БП)", "Тяжёлый бронебойный патрон НОАК 5,8x42 мм для QBZ-191, QBZ-95, QJB-95 и QBU-88 (пробивает 5 класс)." },
+        vi = { "Đạn 5.8x42mm DVC12 (Xuyên giáp hạng nặng)", "Đạn bắn tỉa/trung liên xuyên giáp lõi cứng 5.8x42mm cho QBZ-191, QBZ-95, QJB-95 và QBU-88, đục thủng giáp cấp 5." },
     },
 
-    -- [17] 7.62x39mm Soviet: Low (HP) [ammo_762x39 = Mid PS; ammo_762x39_bp = High BP/MAI AP]
+    -- [17] 7.62x39mm Soviet: Low (HP, US Subsonic) + Mid (PS, PP) + High (BP, MAI AP)
     {
         id = "ammo_762x39_hp", family = "762x39", shellId = "shell_762x39", tier = "low", short = "7.62x39 HP",
         pen = 1.5, flesh = 1.42, shred = 0.55, blunt = 0.04, bleed = 0.52, wear = 0.95,
-        rank = 2, weight = 16, worth = 12, anchor = "ak74_ammo",
+        rank = 2, weight = 16, worth = 12, anchor = "ammo_762x39", fallbackAnchor = "ak74_ammo",
         batch = { qty = 10, lead = 16, gp = 11, cap = 10, mat = "scrap_metal", matQty = 2, bench = 2, exp = 6, time = 8 },
         reload = { lead = 2, gp = 1, cap = 1, bench = 2 },
         loot = { 0.28, 5, 15, 22, 78 }, shop = { 55, 38, 23 }, trader = { 340, 2 },
         en = { "7.62x39mm Hunting HP", "Lead-core open-tip hollow-point 7.62x39mm hunting round. Hits unarmored beasts and bandits for +42% flesh damage and 52% bleed; deflected by Class 3+ plates." },
         ru = { "Патрон 7,62x39 мм HP (охотничий)", "Охотничий экспансивный патрон 7,62x39 мм для АКМ и СКС (+42% урона по плоти, 52% кровотечение)." },
-        vi = { "Đạn 7.62x39mm HP (Đầu rỗng săn bắn)", "Đạn 7.62x39mm đầu rỗng dùng cho AKM, AKMS, SKS và RPK: +42% sát thương máu và 52% chảy máu lên mục tiêu không giáp." },
+        vi = { "Đạn 7.62x39mm HP (Đầu rỗng săn bắn)", "Đạn 7.62x39mm đầu rỗng dùng cho AKM, STV và SKS: +42% sát thương máu và 52% chảy máu lên mục tiêu không giáp." },
+    },
+    {
+        id = "ammo_762x39_us", family = "762x39", shellId = "shell_762x39", tier = "low", short = "7.62x39 US",
+        pen = 2.9, flesh = 1.14, shred = 0.92, blunt = 0.05, bleed = 0.32, wear = 0.85,
+        rank = 3, weight = 19, worth = 15, anchor = "ammo_762x39", fallbackAnchor = "ak74_ammo",
+        batch = { qty = 10, lead = 20, gp = 8, cap = 10, mat = "scrap_metal", matQty = 2, bench = 2, exp = 7, time = 9 },
+        reload = { lead = 2, gp = 1, cap = 1, bench = 2 },
+        loot = { 0.24, 5, 14, 20, 70 }, shop = { 55, 42, 23 }, trader = { 300, 2 },
+        en = { "7.62x39mm US gzh (57-N-231U Subsonic)", "Green-black-tipped heavy 12.6g subsonic 7.62x39mm special load. Cuts barrel wear by 15% with boosted flesh shock (+14%) while piercing Class 3 armor." },
+        ru = { "Патрон 7,62x39 мм УС гж (дозвуковой)", "Тяжёлый дозвуковой патрон 7,62x39 мм (снижает износ ствола на 15%, +14% по плоти, пробивает 3 класс)." },
+        vi = { "Đạn 7.62x39mm US gzh (Cận âm)", "Đạn cận âm đầu nặng 57-N-231U của Liên Xô giúp giảm 15% độ mòn nòng, tăng 14% sát thương thịt và xuyên giáp cấp 3." },
+    },
+    {
+        id = "ammo_762x39_pp", family = "762x39", shellId = "shell_762x39", tier = "mid", short = "7.62x39 PP",
+        pen = 4.1, flesh = 0.96, shred = 1.18, blunt = 0.05, bleed = 0.26, wear = 1.12,
+        rank = 4, weight = 16, worth = 20, anchor = "ammo_762x39", fallbackAnchor = "ak74_ammo",
+        batch = { qty = 10, lead = 14, gp = 12, cap = 10, mat = "steel", matQty = 1, bench = 3, exp = 9, time = 10 },
+        reload = { lead = 1, gp = 2, cap = 1, mat = "steel", matQty = 1, bench = 3 },
+        loot = { 0.20, 5, 14, 18, 62 }, shop = { 48, 50, 24 }, trader = { 240, 3 },
+        en = { "7.62x39mm PP gzh (7N27 Enhanced)", "Enhanced-penetration hardened steel-core 7.62x39mm cartridge. Overmatches GOST Class 4 plates reliably in STV-215/380, Type 81, and AKM rifles." },
+        ru = { "Патрон 7,62x39 мм ПП гж (7Н27)", "Патрон повышенной пробиваемости 7,62x39 мм 7Н27 для STV-215/380, Type 81 и АКМ (пробивает 4 класс)." },
+        vi = { "Đạn 7.62x39mm PP gzh (7N27 Xuyên tăng cường)", "Đạn lõi thép tôi cường lực 7N27 cỡ 7.62x39mm cho STV-215/380, Type 81 và AKM, xuyên thủng giáp cấp 4 ổn định." },
+    },
+    {
+        id = "ammo_762x39_mai_ap", family = "762x39", shellId = "shell_762x39", tier = "high", short = "7.62 MAI AP",
+        pen = 5.8, flesh = 0.84, shred = 1.42, blunt = 0.05, bleed = 0.22, wear = 1.45,
+        rank = 5, weight = 16, worth = 34, anchor = "ammo_762x39", fallbackAnchor = "ak74_ammo",
+        batch = { qty = 8, lead = 10, gp = 16, cap = 8, mat = "steel", matQty = 2, bench = 5, exp = 14, time = 13 },
+        reload = { lead = 1, gp = 2, cap = 1, mat = "steel", matQty = 1, bench = 5 },
+        loot = { 0.08, 3, 8, 12, 34 }, shop = { 32, 74, 26 }, trader = { 110, 3 },
+        en = { "7.62x39mm MAI AP (Tungsten-Carbide)", "Experimental alloy tungsten-carbide armor-piercing 7.62x39mm cartridge with crimson/black sabot tip. Defeats GOST Class 5-6 plates with brutal armor shred and elevated barrel wear." },
+        ru = { "Патрон 7,62x39 мм MAI AP (вольфрамовый)", "Бронебойный патрон 7,62x39 мм с сердечником из карбида вольфрама (пробивает 5-6 класс брони)." },
+        vi = { "Đạn 7.62x39mm MAI AP (Lõi hợp kim vonfram)", "Đạn xuyên giáp tối thượng 7.62x39mm lõi vonfram-cacbua đâm xuyên cả giáp cấp 5-6 nhưng làm mòn nòng rất nhanh." },
     },
 
     -- [18] 9x39mm Subsonic: Low (KSO-9 FMJ) + Mid (SP-5 7N8) [ammo_9x39 = High SP-6 7N9]
@@ -520,17 +609,28 @@ local NEW_AMMO_DEFS = {
         vi = { "Đạn .50 BMG M33 Ball (Quân dụng tiêu chuẩn)", "Đạn bọc đồng tiêu chuẩn quân đội Mỹ 12.7x99mm xuyên giáp cấp 5 ổn định." },
     },
 
-    -- [24] 12.7x108mm Soviet Heavy: Mid (BZT-44M API-T) [ammo_127x108 = High B-32 API; NO civilian HP in reality!]
+    -- [24] 12.7x108mm Soviet Heavy: Mid (BZT-44M API-T) + Sniper (7N34) [ammo_127x108 = High B-32 API; NO civilian HP in reality!]
     {
         id = "ammo_127x108_bzt", family = "127x108", shellId = "shell_127x108", tier = "mid", short = "12.7 BZT-44",
         pen = 5.2, flesh = 1.05, shred = 1.35, blunt = 0.10, bleed = 0.38, wear = 1.25, ignite = true,
-        rank = 5, weight = 128, worth = 46, anchor = "mosin_ammo",
+        rank = 5, weight = 128, worth = 46, anchor = "ammo_127x108", fallbackAnchor = "mosin_ammo",
         batch = { qty = 4, lead = 14, gp = 26, cap = 4, mat = "steel", matQty = 2, bench = 5, exp = 15, time = 14 },
         reload = { lead = 3, gp = 4, cap = 1, mat = "steel", matQty = 1, bench = 5 },
         loot = { 0.08, 2, 5, 6, 32 }, shop = { 15, 88, 28 }, trader = { 70, 3 },
-        en = { "12.7x108mm BZT-44M (API-T)", "Soviet Armor-Piercing Incendiary Tracer heavy cartridge for KSVK/ASVK and QBU-10. Pierces GOST Class 5 armor and ignites targets on impact." },
+        en = { "12.7x108mm BZT-44M (API-T)", "Soviet Armor-Piercing Incendiary Tracer heavy cartridge for SBT-12M7, KSVK/ASVK, and QBU-10. Pierces GOST Class 5 armor and ignites targets on impact." },
         ru = { "Патрон 12,7x108 мм БЗТ-44М (БЗТ)", "Бронебойно-зажигательно-трассирующий патрон 12,7x108 мм. Пробивает 5 класс брони и поджигает цель." },
-        vi = { "Đạn 12.7x108mm BZT-44M (Xuyên giáp cháy vạch đường)", "Đạn trọng liên xuyên giáp gây cháy vạch đường Liên Xô cho KSVK và QBU-10: xuyên giáp cấp 5 và đốt cháy mục tiêu." },
+        vi = { "Đạn 12.7x108mm BZT-44M (Xuyên giáp cháy vạch đường)", "Đạn trọng liên xuyên giáp gây cháy vạch đường cho SBT-12M7, KSVK và QBU-10: xuyên giáp cấp 5 và đốt cháy mục tiêu." },
+    },
+    {
+        id = "ammo_127x108_7n34", family = "127x108", shellId = "shell_127x108", tier = "high", short = "12.7 7N34",
+        pen = 6.1, flesh = 1.14, shred = 1.50, blunt = 0.11, bleed = 0.45, wear = 1.20, critBonus = 0.12,
+        rank = 5, weight = 134, worth = 58, anchor = "ammo_127x108", fallbackAnchor = "mosin_ammo",
+        batch = { qty = 4, lead = 18, gp = 24, cap = 4, mat = "steel", matQty = 2, bench = 5, exp = 16, time = 15 },
+        reload = { lead = 4, gp = 4, cap = 1, mat = "steel", matQty = 1, bench = 5 },
+        loot = { 0.07, 2, 5, 6, 28 }, shop = { 15, 92, 28 }, trader = { 60, 3 },
+        en = { "12.7x108mm 7N34 Sniper (Match AP)", "Precision 59g 7N34 anti-materiel sniper match cartridge built for long-range rifles like the SBT-12M7 and KSVK (+12% crit, GOST Class 6 AP)." },
+        ru = { "Патрон 12,7x108 мм 7Н34 Снайперский", "Снайперский бронебойный патрон повышенной точности 12,7x108 мм 7Н34 для SBT-12M7 и КСВК (+12% крит, пробивает 6 класс)." },
+        vi = { "Đạn 12.7x108mm 7N34 Sniper (Bắn tỉa công phá)", "Đạn bắn tỉa hạng nặng độ chính xác cao 7N34 cỡ 12.7x108mm dành riêng cho súng công phá SBT-12M7 và KSVK (+12% chí mạng, xuyên giáp cấp 6)." },
     },
 
     -- [25] 40x46mm LV Grenade: M406 HE Frag + M576 MP-APERS Buckshot [ammo_40x46_he = M433 HEDP]
@@ -579,7 +679,7 @@ local EXISTING_BALLISTICS = {
     nagant_ammo           = { family = "762x38r",  shellId = "nagant_shell",        tier = "mid",  short = "7.62R FMJ",    pen = 1.3, flesh = 1.00, shred = 0.80, blunt = 0.03, bleed = 0.18, wear = 1.00 },
     ammo_763x25_mauser    = { family = "763x25",   shellId = "shell_763x25_mauser", tier = "mid",  short = "7.63 FMJ",     pen = 1.8, flesh = 1.00, shred = 0.90, blunt = 0.04, bleed = 0.22, wear = 1.00 },
     ammo_32_acp           = { family = "32acp",    shellId = "shell_32_acp",        tier = "mid",  short = ".32 FMJ",      pen = 1.3, flesh = 1.00, shred = 0.80, blunt = 0.02, bleed = 0.18, wear = 1.00 },
-    ammo_9x19_nato        = { family = "9x19",     shellId = "shell_9x19_nato",     tier = "high", short = "9x19 7N31",    pen = 3.3, flesh = 0.88, shred = 1.20, blunt = 0.04, bleed = 0.20, wear = 1.30 },
+    ammo_9x19_nato        = { family = "9x19",     shellId = "shell_9x19_nato",     tier = "high", short = "9x19 7N31",    pen = 3.8, flesh = 0.88, shred = 1.20, blunt = 0.04, bleed = 0.20, wear = 1.30 },
     ammo_45_acp           = { family = "45acp",    shellId = "shell_45_acp",        tier = "high", short = ".45 AP",       pen = 3.4, flesh = 0.90, shred = 1.20, blunt = 0.05, bleed = 0.22, wear = 1.25 },
     ammo_357_magnum       = { family = "357mag",   shellId = "shell_357_magnum",    tier = "low",  short = ".357 JHP",     pen = 1.4, flesh = 1.42, shred = 0.60, blunt = 0.05, bleed = 0.50, wear = 0.95 },
     ammo_50_ae            = { family = "50ae",     shellId = "shell_50_ae",         tier = "low",  short = ".50 AE JHP",   pen = 1.8, flesh = 1.48, shred = 0.70, blunt = 0.06, bleed = 0.58, wear = 1.00 },
@@ -593,7 +693,7 @@ local EXISTING_BALLISTICS = {
     ammo_556x45_nato      = { family = "556x45",   shellId = "shell_556x45_nato",   tier = "high", short = "5.56 M995",    pen = 5.2, flesh = 0.84, shred = 1.30, blunt = 0.04, bleed = 0.20, wear = 1.35 },
     ammo_58x42            = { family = "58x42",    shellId = "shell_58x42",         tier = "mid",  short = "5.8 DBP87",    pen = 3.3, flesh = 1.00, shred = 1.05, blunt = 0.04, bleed = 0.24, wear = 1.00 },
     ammo_762x39           = { family = "762x39",   shellId = "shell_762x39",        tier = "mid",  short = "7.62x39 PS",   pen = 3.3, flesh = 1.00, shred = 1.05, blunt = 0.05, bleed = 0.28, wear = 1.00 },
-    ammo_762x39_bp        = { family = "762x39",   shellId = "shell_762x39_bp",     tier = "high", short = "7.62x39 BP",   pen = 5.2, flesh = 0.88, shred = 1.35, blunt = 0.05, bleed = 0.24, wear = 1.35 },
+    ammo_762x39_bp        = { family = "762x39",   shellId = "shell_762x39_bp",     tier = "high", short = "7.62x39 BP",   pen = 4.8, flesh = 0.88, shred = 1.35, blunt = 0.05, bleed = 0.24, wear = 1.35 },
     ammo_9x39             = { family = "9x39",     shellId = "shell_9x39",          tier = "high", short = "9x39 SP-6",    pen = 5.0, flesh = 0.88, shred = 1.35, blunt = 0.05, bleed = 0.26, wear = 1.30 },
     ammo_762x51_nato      = { family = "762x51",   shellId = "shell_762x51_nato",   tier = "high", short = "7.62 M61",     pen = 6.1, flesh = 0.86, shred = 1.40, blunt = 0.07, bleed = 0.25, wear = 1.35 },
     mosin_ammo            = { family = "762x54r",  shellId = "mosin_shell",         tier = "mid",  short = "54R LPS",      pen = 4.1, flesh = 1.00, shred = 1.15, blunt = 0.06, bleed = 0.30, wear = 1.00 },
@@ -610,11 +710,11 @@ local EXISTING_BALLISTICS = {
 -- Ordered cycle lists for every Caliber Family (Low -> Mid -> High, or tactical shell lineup)
 local FAMILY_ORDERS = {
     ["9x18"]     = { "ammo_9x18_sp7", "pm_ammo", "ammo_9x18_pbm" },
-    ["762x25"]   = { "ammo_762x25_lrnpc", "ammo_762x25_fmj43", "tt_ammo" },
+    ["762x25"]   = { "ammo_762x25_lrnpc", "ammo_762x25_fmj43", "ammo_762x25_pt", "tt_ammo" },
     ["762x38r"]  = { "ammo_762x38r_lead", "nagant_ammo" },
     ["763x25"]   = { "ammo_763x25_jhp", "ammo_763x25_mauser" },
     ["32acp"]    = { "ammo_32_acp_jhp", "ammo_32_acp" },
-    ["9x19"]     = { "ammo_9x19_rip", "ammo_9x19_m882", "ammo_9x19_nato" },
+    ["9x19"]     = { "ammo_9x19_rip", "ammo_9x19_m882", "ammo_9x19_ap63", "ammo_9x19_nato" },
     ["45acp"]    = { "ammo_45_acp_rip", "ammo_45_acp_fmj", "ammo_45_acp" },
     ["357mag"]   = { "ammo_357_magnum", "ammo_357_fmj" },
     ["50ae"]     = { "ammo_50_ae", "ammo_50_ae_copper" },
@@ -624,8 +724,8 @@ local FAMILY_ORDERS = {
     ["366tkm"]   = { "ammo_366_geksa", "ammo_366_fmj", "ammo_366_tkm_ap" },
     ["545x39"]   = { "ammo_545x39_hp", "ak74_ammo", "ammo_545x39_7n40" },
     ["556x45"]   = { "ammo_556x45_warmageddon", "ammo_556x45_m855", "ammo_556x45_nato" },
-    ["58x42"]    = { "ammo_58x42", "ammo_58x42_dvc12" },
-    ["762x39"]   = { "ammo_762x39_hp", "ammo_762x39", "ammo_762x39_bp" },
+    ["58x42"]    = { "ammo_58x42_dbx95", "ammo_58x42", "ammo_58x42_dbp191", "ammo_58x42_dvx12", "ammo_58x42_dvc12" },
+    ["762x39"]   = { "ammo_762x39_hp", "ammo_762x39_us", "ammo_762x39", "ammo_762x39_pp", "ammo_762x39_bp", "ammo_762x39_mai_ap" },
     ["9x39"]     = { "ammo_9x39_fmj", "ammo_9x39_sp5", "ammo_9x39" },
     ["762x51"]   = { "ammo_762x51_nosler", "ammo_762x51_m80", "ammo_762x51_nato" },
     ["762x54r"]  = { "ammo_762x54r_spbt", "mosin_ammo", "ammo_762x54r_7n37" },
@@ -633,7 +733,7 @@ local FAMILY_ORDERS = {
     ["127x55"]   = { "ammo_127x55_ps12a", "ammo_127x55_ps12", "ammo_127x55_ps12b" },
     ["338lapua"] = { "ammo_338_tacx", "ammo_338_lapua", "ammo_338_ap" },
     ["50bmg"]    = { "ammo_50_bmg_hp", "ammo_50_bmg_m33", "ammo_50_bmg_m21" },
-    ["127x108"]  = { "ammo_127x108_bzt", "ammo_127x108" },
+    ["127x108"]  = { "ammo_127x108_bzt", "ammo_127x108_7n34", "ammo_127x108" },
     ["40x46"]    = { "ammo_40x46_m406", "ammo_40x46_he", "ammo_40x46_m576" },
     ["22lr"]     = { "ammo_22_lr", "ammo_22_lr_stinger" },
     ["473x33"]   = { "ammo_473x33_caseless" },
@@ -678,7 +778,9 @@ local HC = {
 -- 2. CROSS-PLATFORM CUSTOM ASSET OVERLAY (44 x 170x167 RGBA PNGs)
 -- =============================================================================
 do
-    local ASSET_MAP = {}
+    local ASSET_MAP = {
+        ["sound/android/weapon/rc_ammo_load.ogg"] = "mods/realistic_calibers_hardcore/sounds/rc_ammo_load.ogg",
+    }
     for _, d in ipairs(NEW_AMMO_DEFS) do
         ASSET_MAP["image/items/" .. d.id .. ".png"] = "mods/" .. MOD_ID .. "/assets/" .. d.id .. ".png"
     end
@@ -688,31 +790,55 @@ do
         return (p:gsub("\\", "/"):gsub("^/+", ""))
     end
 
+    local origPFF = (type(system) == "table" and type(system.pathForFile) == "function") and system.pathForFile or nil
+
+    local function readable(absP)
+        if type(absP) ~= "string" or absP == "" then return false end
+        local fh = io.open(absP, "rb")
+        if fh then fh:close() return true end
+        return false
+    end
+
+    local function resolve(vp)
+        if not origPFF or type(system) ~= "table" then return nil, nil, nil end
+        local rel = ASSET_MAP[normPath(vp) or ""]
+        if not rel then return nil, nil, nil end
+        local dirs = {}
+        if system.DocumentsDirectory ~= nil then dirs[#dirs + 1] = system.DocumentsDirectory end
+        if system.ResourceDirectory ~= nil then dirs[#dirs + 1] = system.ResourceDirectory end
+        for i = 1, #dirs do
+            local full = origPFF(rel, dirs[i])
+            if readable(full) then return rel, dirs[i], full end
+        end
+        return nil, nil, nil
+    end
+
+    local function installAudioOverlay()
+        if _G["__" .. MOD_ID .. "_audio_overlay"] then return end
+        if type(audio) ~= "table" or not origPFF then return end
+        _G["__" .. MOD_ID .. "_audio_overlay"] = true
+        if type(audio.loadSound) == "function" then
+            local origLoadSound = audio.loadSound
+            audio.loadSound = function(filename, baseDir)
+                local rel, dir = resolve(filename)
+                if rel then return origLoadSound(rel, dir) end
+                return origLoadSound(filename, baseDir)
+            end
+        end
+        if type(audio.loadStream) == "function" then
+            local origLoadStream = audio.loadStream
+            audio.loadStream = function(filename, baseDir)
+                local rel, dir = resolve(filename)
+                if rel then return origLoadStream(rel, dir) end
+                return origLoadStream(filename, baseDir)
+            end
+        end
+    end
+
     local function installOverlay()
         if _G["__" .. MOD_ID .. "_overlay"] then return end
-        if type(system) ~= "table" or type(system.pathForFile) ~= "function" then return end
+        if type(system) ~= "table" or not origPFF then return end
         _G["__" .. MOD_ID .. "_overlay"] = true
-        local origPFF = system.pathForFile
-
-        local function readable(absP)
-            if type(absP) ~= "string" or absP == "" then return false end
-            local fh = io.open(absP, "rb")
-            if fh then fh:close() return true end
-            return false
-        end
-
-        local function resolve(vp)
-            local rel = ASSET_MAP[normPath(vp) or ""]
-            if not rel then return nil, nil, nil end
-            local dirs = {}
-            if system.DocumentsDirectory ~= nil then dirs[#dirs + 1] = system.DocumentsDirectory end
-            if system.ResourceDirectory ~= nil then dirs[#dirs + 1] = system.ResourceDirectory end
-            for i = 1, #dirs do
-                local full = origPFF(rel, dirs[i])
-                if readable(full) then return rel, dirs[i], full end
-            end
-            return nil, nil, nil
-        end
 
         local function isDirTok(v)
             return v ~= nil and (
@@ -782,6 +908,7 @@ do
     else
         installOverlay()
     end
+    installAudioOverlay()
 end
 
 -- =============================================================================
@@ -791,16 +918,34 @@ local isRussianActive, isVietnameseActive, getOwnedAmmoCount, reconcileHardcoreV
 local switchWeaponAmmo, installWeaponSwitchButtons, syncAllSavedWeaponModes, nextAmmoInFamily
 
 do
+    local function isAsiaExpansionActive()
+        return (type(ModAPI.hasMod) == "function" and ModAPI.hasMod("asia_world_expansion"))
+            or (type(ModAPI.modMeta) == "table" and ModAPI.modMeta["asia_world_expansion"] ~= nil)
+    end
+
     isRussianActive = function()
         local lang = (_G.main and _G.main.language and (_G.main.language.lang or _G.main.language.currentLang or _G.main.language.id))
         return type(lang) == "string" and string.sub(string.lower(lang), 1, 2) == "ru"
     end
 
     isVietnameseActive = function()
+        local lang = (_G.main and _G.main.language and (_G.main.language.lang or _G.main.language.currentLang))
+        if type(lang) == "string" then
+            local low = string.lower(string.sub(lang, 1, 2))
+            if low == "vi" then return true end
+            if low == "en" or low == "ru" then return false end
+        end
+        if _G.main and _G.main.setting and type(_G.main.setting.get) == "function" then
+            local okS, sv = pcall(_G.main.setting.get, _G.main.setting, "language")
+            if okS and type(sv) == "string" then
+                local low = string.lower(string.sub(sv, 1, 2))
+                if low == "vi" then return true end
+                if low == "en" or low == "ru" then return false end
+            end
+        end
         if _G.__vi_translation_font_hooked then return true end
         if type(ModAPI.modMeta) == "table" and ModAPI.modMeta["vietnamese_translation"] ~= nil then return true end
-        local lang = (_G.main and _G.main.language and (_G.main.language.lang or _G.main.language.currentLang))
-        return type(lang) == "string" and string.sub(string.lower(lang), 1, 2) == "vi"
+        return false
     end
 
     getOwnedAmmoCount = function(ammoId)
@@ -808,13 +953,20 @@ do
         local m = _G.main
         local inv = type(m) == "table" and m.inventory or nil
         if type(inv) ~= "table" then return 0 end
+        local best = 0
         if type(inv.getItemCount) == "function" then
-            local ok1, c1 = pcall(inv.getItemCount, ammoId)
-            if ok1 and type(c1) == "number" then return c1 end
             local ok2, c2 = pcall(inv.getItemCount, inv, ammoId)
-            if ok2 and type(c2) == "number" then return c2 end
+            if ok2 and type(c2) == "number" and c2 > best then best = c2 end
+            if best <= 0 then
+                local ok1, c1 = pcall(inv.getItemCount, ammoId)
+                if ok1 and type(c1) == "number" and c1 > best then best = c1 end
+            end
         end
-        return 0
+        if best <= 0 and type(inv.getItemCountAll) == "function" then
+            local ok3, c3 = pcall(inv.getItemCountAll, inv, ammoId)
+            if ok3 and type(c3) == "number" and c3 > best then best = c3 end
+        end
+        return best
     end
 
     local function appendUniqueById(list, entries)
@@ -1031,6 +1183,7 @@ do
         end
 
         -- 4. Traders, Caps Shop, World Loot & Lootboxes (add active, prune inactive!)
+        local hasAsia = isAsiaExpansionActive()
         local trList = HC.retained.traderList
         if type(trList) == "table" then
             for i = 1, #trList do
@@ -1044,7 +1197,8 @@ do
                     local has = {}
                     for j = 1, #pl do has[pl[j]] = true end
                     for _, d in ipairs(NEW_AMMO_DEFS) do
-                        if ammoActive[d.id] and d.trader and has[d.anchor] and not has[d.id] then
+                        local anchored = has[d.anchor] or (not hasAsia and d.fallbackAnchor and has[d.fallbackAnchor])
+                        if ammoActive[d.id] and d.trader and anchored and not has[d.id] then
                             pl[#pl + 1] = d.id
                             has[d.id] = true
                         end
@@ -1101,7 +1255,8 @@ do
                         end
                     end
                     for _, d in ipairs(NEW_AMMO_DEFS) do
-                        if ammoActive[d.id] and d.loot and anchors[d.anchor] and not seen[d.id] then
+                        local anchored = anchors[d.anchor] or (not hasAsia and d.fallbackAnchor and anchors[d.fallbackAnchor])
+                        if ammoActive[d.id] and d.loot and anchored and not seen[d.id] then
                             il[#il + 1] = { { id = d.id, chance = d.loot[1], quantity = { d.loot[2], d.loot[3] } } }
                             seen[d.id] = true
                         end
@@ -1133,7 +1288,8 @@ do
                         end
                     end
                     for _, d in ipairs(NEW_AMMO_DEFS) do
-                        if ammoActive[d.id] and d.loot and anchors[d.anchor] and not seen[d.id] then
+                        local anchored = anchors[d.anchor] or (not hasAsia and d.fallbackAnchor and anchors[d.fallbackAnchor])
+                        if ammoActive[d.id] and d.loot and anchored and not seen[d.id] then
                             if isMass then
                                 il[#il + 1] = { id = d.id, quantity = d.loot[4], chanceText = 0.06, mass = d.loot[5] }
                             else
@@ -1161,6 +1317,12 @@ do
     end
 
     -- Module Hooks for New Cartridges, Recipes, Shop, Traders & Loot
+    ModAPI.onModule("lib.audio.obj_list.sound_list", function(list)
+        if type(list) ~= "table" then return list end
+        appendUniqueById(list, { { id = "rc_ammo_load", pathFile = "sound/android/weapon/rc_ammo_load.ogg" } })
+        return list
+    end)
+
     ModAPI.onModule("lib.items.obj_list.ammo", function(list)
         if type(list) ~= "table" then return list end
         HC.retained.ammoList = list
@@ -1527,6 +1689,7 @@ do
         if nxt then
             obj.events.use = {
                 name = formatSwitchLabel(nxt),
+                sound = "rc_ammo_load",
                 spendTime = 0,
                 action = function()
                     local switched = switchWeaponAmmo(wId, nil, false)
@@ -1984,6 +2147,9 @@ do
             if prof.rangeOverride then bw.range = prof.rangeOverride end
         end
         if type(hero.updateHeroWeaponList) == "function" then pcall(hero.updateHeroWeaponList, hero) end
+        if type(_G.main) == "table" and type(_G.main.sound) == "table" and type(_G.main.sound.play) == "function" then
+            pcall(_G.main.sound.play, _G.main.sound, "rc_ammo_load")
+        end
         local tb = _G.__tacticalBattlefield
         if type(tb) == "table" then
             if type(tb.popupCell) == "function" then
@@ -2285,7 +2451,9 @@ do
                 end
             end
         end
+        pcall(installWeaponSwitchButtons)
     end
+    _G.__rc_hc_sync_lang = syncLiveStrings
 
     local function hookBaseRealisticCalibers()
         local rc = _G.RealisticCalibers

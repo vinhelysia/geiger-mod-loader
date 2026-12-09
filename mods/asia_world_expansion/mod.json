@@ -1,0 +1,29 @@
+{
+  "id": "asia_world_expansion",
+  "name": "East & Southeast Asia World Expansion (16x18)",
+  "version": "1.7.0",
+  "author": "VinhElysia",
+  "game_version": "1.920.1.2+",
+  "entry": "init.lua",
+  "icon": "assets/landmarks/asia_lm_hanoi_mausoleum.png",
+  "description": "CurseForge-style 16x18 East & Southeast Asia expansion modpack requiring Vietnam Z111 & Resistance Arsenal (vn_z111_arsenal >= 1.1.0), China PLA & Norinco 5.8x42mm Arsenal (cn_pla_arsenal >= 1.1.0), Asian Motorbikes, Trucks & Rivercraft (asia_regional_vehicles >= 1.0.0), and Cao Sao Vang & Vietnamese Field Medicine (vn_medical_and_rations >= 1.0.0). Extends vanilla Day R Russia/Siberia seamlessly across Mongolia, China, Vietnam, Laos, Cambodia, and Thailand with 3,891 balanced cities, 17 unique 1-of-1 Asian architectural landmarks, 100+ automated river-crossing bridges, 18 checkpoints, 24 marauder camps, 12 Bandit Fortresses, 24 Old Man & world encounters, 13 differentiated regional Survivor Bases with Z111/PLA traders, regional vehicles, and Vietnamese apothecary crates, live EN/VI switching, interactive Trans-Asian Railway, and O(1) runtime optimizations.",
+  "dependencies": [
+    {
+      "id": "vn_z111_arsenal",
+      "min_version": "1.1.0"
+    },
+    {
+      "id": "cn_pla_arsenal",
+      "min_version": "1.1.0"
+    },
+    {
+      "id": "asia_regional_vehicles",
+      "min_version": "1.0.0"
+    },
+    {
+      "id": "vn_medical_and_rations",
+      "min_version": "1.0.0"
+    }
+  ],
+  "strict_dependencies": true
+}

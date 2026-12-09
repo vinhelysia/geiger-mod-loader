@@ -1,16 +1,16 @@
 {
   "id": "realistic_calibers_hardcore",
   "name": "Realistic Calibers: Hardcore Ammo Tiers & Ballistics",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "author": "VinhElysia",
   "game_version": "1.920.1.2+",
-  "description": "Hardcore EFT-referenced ammunition and GOST Class 1-6 ballistics add-on for Realistic Caliber Overhaul. Adds 44 real-world Low (Flesh/HP/RIP), Mid (FMJ/Ball), and High (AP) cartridges strictly where real-world loads exist, 6 diverse 12-gauge tactical shells (Magnum Buck, RIP Slug, Flechette, Poleva-6u, AP-20, Dragon's Breath), 3 KS-23 23x75mmR shells (Shrapnel-25, Barrikada, Zvezda Flashbang), 3 40x46mm grenades, universal inventory + 1-AP in-battle ammo switching, and dynamic caliber visibility.",
+  "description": "Hardcore EFT-referenced ammunition and GOST Class 1-6 ballistics add-on for Realistic Caliber Overhaul. Adds 53 real-world Low (Flesh/HP/Subsonic/RIP), Mid (FMJ/Ball/PP), and High (AP) cartridges strictly where real-world loads exist — including full 5-tier 5.8x42mm PLA (DBX95, DBP87, DBP191, DVX12, DVC12), 6-tier 7.62x39mm (HP, US, PS, PP, BP, MAI AP), 4-tier 9x19mm (RIP, M882, AP 6.3, 7N31), 4-tier 7.62x25mm, and 3-tier 12.7x108mm — plus EFT cartridge-loading audio, universal inventory + 1-AP in-battle ammo switching, and regional trader awareness.",
   "entry": "init.lua",
   "icon": "assets/ammo_9x19_rip.png",
   "dependencies": [
     {
       "id": "realistic_calibers",
-      "min_version": "1.0.0"
+      "min_version": "1.1.0"
     }
   ],
   "enabled": true

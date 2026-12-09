@@ -1,0 +1,11 @@
+{
+  "id": "cn_pla_arsenal",
+  "name": "China PLA & Norinco 5.8x42mm Arsenal",
+  "version": "1.1.0",
+  "author": "VinhElysia",
+  "description": "Adds 7 iconic Chinese PLA & Norinco firearms (QSZ-92 5.8mm, QCW-05 Suppressed SMG, Type 81-1, QBZ-95-1, EFT 3D QBZ-191, QBU-88 DMR, QJB-95-1 LMG) chambered in 5.8x42mm DBP87 and 7.62x39mm with Escape from Tarkov 3D QBZ-191 artwork, Tarkov gunshot & bolt audio, 1-tap Dual-Ammo switching, Workbench crafting, and seamless realistic_calibers + realistic_calibers_hardcore + asia_world_expansion integration.",
+  "game_version": "1.920.1.2+",
+  "entry": "init.lua",
+  "icon": "assets/cn_qbz191.png",
+  "dependencies": []
+}

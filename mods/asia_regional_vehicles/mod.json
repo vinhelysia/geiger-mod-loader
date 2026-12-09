@@ -1,0 +1,12 @@
+{
+    "id": "asia_regional_vehicles",
+    "name": "Asian Motorbikes, Trucks & Rivercraft",
+    "version": "1.0.0",
+    "author": "VinhElysia",
+    "description": "Adds 6 iconic Asian transport vehicles across all tiers: Honda Super Cub 81, Ba Gac Cargo Trike, Bangkok Auto-Tuk-Tuk, Mekong Vo Lai Longtail Sampan, Beijing BJ212 4x4 Jeep, and Dongfeng EQ240 6x6 Truck — plus repairable damaged variants, Workbench L2-L5 blueprints, Caps Shop support, and EN/VI/RU localization. Standalone & native Asia Expansion integration.",
+    "game_version": "1.920.1.2+",
+    "entry": "init.lua",
+    "icon": "assets/asia_veh_super_cub.png",
+    "dependencies": [],
+    "category": "Transport"
+}
