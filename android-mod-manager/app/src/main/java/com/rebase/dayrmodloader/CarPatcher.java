@@ -45,15 +45,47 @@ public final class CarPatcher {
         }
     }
 
+    static final class CarEntry {
+        final byte[] buf;
+        final int off;
+        final int len;
+
+        CarEntry(byte[] buf, int off, int len) {
+            this.buf = buf;
+            this.off = off;
+            this.len = len;
+        }
+
+        byte[] copyBytes() {
+            if (off == 0 && len == buf.length) {
+                return buf;
+            }
+            return Arrays.copyOfRange(buf, off, off + len);
+        }
+    }
+
     static final class CarArchive {
         final int version;
         final List<String> names = new ArrayList<>();
-        final Map<String, byte[]> map = new LinkedHashMap<>();
-        byte[] trailer;
+        final Map<String, CarEntry> map = new LinkedHashMap<>();
+        byte[] trailerBuf;
+        int trailerOff;
+        int trailerLen;
 
-        CarArchive(int version, byte[] trailer) {
+        CarArchive(int version) {
             this.version = version;
-            this.trailer = trailer;
+            this.trailerBuf = new byte[0];
+            this.trailerOff = 0;
+            this.trailerLen = 0;
+        }
+
+        boolean contains(String name) {
+            return map.containsKey(name);
+        }
+
+        byte[] getBytes(String name) {
+            CarEntry e = map.get(name);
+            return e != null ? e.copyBytes() : null;
         }
 
         static CarArchive parse(byte[] raw) throws IOException {
@@ -65,7 +97,6 @@ public final class CarPatcher {
             int idxSize = bb.getInt(8);
             int count = bb.getInt(12);
             int pos = 16;
-            long maxEnd = 16L + idxSize;
 
             List<String> entryNames = new ArrayList<>(count);
             List<Integer> dataOffsets = new ArrayList<>(count);
@@ -83,7 +114,7 @@ public final class CarPatcher {
                 dataOffsets.add(dataOff);
             }
 
-            CarArchive car = new CarArchive(ver, new byte[0]);
+            CarArchive car = new CarArchive(ver);
             long highestEnd = pos;
             for (int i = 0; i < count; i++) {
                 int off = dataOffsets.get(i);
@@ -93,16 +124,20 @@ public final class CarPatcher {
                 }
                 int blockLen = bb.getInt(off + 4);
                 int payloadLen = bb.getInt(off + 8);
-                byte[] payload = Arrays.copyOfRange(raw, off + 12, off + 12 + payloadLen);
+                if (off + 12 + payloadLen > raw.length || payloadLen < 0) {
+                    throw new IOException("CAR payload out of bounds for " + entryNames.get(i));
+                }
                 car.names.add(entryNames.get(i));
-                car.map.put(entryNames.get(i), payload);
+                car.map.put(entryNames.get(i), new CarEntry(raw, off + 12, payloadLen));
                 long blockEnd = (long) off + 8L + (long) blockLen;
                 if (blockEnd > highestEnd) {
                     highestEnd = blockEnd;
                 }
             }
             if (highestEnd < raw.length) {
-                car.trailer = Arrays.copyOfRange(raw, (int) highestEnd, raw.length);
+                car.trailerBuf = raw;
+                car.trailerOff = (int) highestEnd;
+                car.trailerLen = raw.length - (int) highestEnd;
             }
             return car;
         }
@@ -111,12 +146,11 @@ public final class CarPatcher {
             if (!map.containsKey(name)) {
                 names.add(name);
             }
-            map.put(name, data);
+            map.put(name, new CarEntry(data, 0, data.length));
         }
 
         byte[] serialize() throws IOException {
             int count = names.size();
-            int indexBytes = 4; // count field fits inside idxSize? Wait: match CAR header layout!
             int dirSize = 0;
             List<byte[]> nameBytesList = new ArrayList<>(count);
             for (String n : names) {
@@ -124,17 +158,15 @@ public final class CarPatcher {
                 nameBytesList.add(nb);
                 dirSize += 12 + ((nb.length + 4) & ~3);
             }
-            // In Solar2D CAR v1: header[8..12] is (dirSize + 4) when pos starts at 16 -> first dataOff = 16 + dirSize?
-            // Wait: verify from original offset delta cleanly below; standard Solar2D puts data starting at 16 + dirSize (+4 for end tag if any, no: exact header[8] = dirSize + 4? Let's match exact!).
             int firstDataOff = 16 + dirSize;
             int totalData = 0;
             for (String n : names) {
-                int len = map.get(n).length;
+                int len = map.get(n).len;
                 int dlenUnaligned = 4 + len;
                 int dlenAligned = (dlenUnaligned + 3) & ~3;
                 totalData += 8 + dlenAligned;
             }
-            byte[] out = new byte[firstDataOff + totalData + trailer.length];
+            byte[] out = new byte[firstDataOff + totalData + trailerLen];
             ByteBuffer bb = ByteBuffer.wrap(out).order(ByteOrder.LITTLE_ENDIAN);
             out[0] = 'r';
             out[1] = 'a';
@@ -149,8 +181,8 @@ public final class CarPatcher {
             for (int i = 0; i < count; i++) {
                 String n = names.get(i);
                 byte[] nb = nameBytesList.get(i);
-                byte[] payload = map.get(n);
-                int dlenUnaligned = 4 + payload.length;
+                CarEntry entry = map.get(n);
+                int dlenUnaligned = 4 + entry.len;
                 int dlenAligned = (dlenUnaligned + 3) & ~3;
 
                 bb.putInt(dirPos, 1);
@@ -161,12 +193,12 @@ public final class CarPatcher {
 
                 bb.putInt(dataPos, 2);
                 bb.putInt(dataPos + 4, dlenAligned);
-                bb.putInt(dataPos + 8, payload.length);
-                System.arraycopy(payload, 0, out, dataPos + 12, payload.length);
+                bb.putInt(dataPos + 8, entry.len);
+                System.arraycopy(entry.buf, entry.off, out, dataPos + 12, entry.len);
                 dataPos += 8 + dlenAligned;
             }
-            if (trailer.length > 0) {
-                System.arraycopy(trailer, 0, out, dataPos, trailer.length);
+            if (trailerLen > 0) {
+                System.arraycopy(trailerBuf, trailerOff, out, dataPos, trailerLen);
             }
             return out;
         }
@@ -657,9 +689,9 @@ public final class CarPatcher {
         CarArchive car = CarArchive.parse(rawCar);
         int patched = 0;
 
-        byte[] origMainRaw = car.map.containsKey("dayr_orig_main.lu")
-                ? car.map.get("dayr_orig_main.lu")
-                : car.map.get("main.lu");
+        byte[] origMainRaw = car.contains("dayr_orig_main.lu")
+                ? car.getBytes("dayr_orig_main.lu")
+                : car.getBytes("main.lu");
         if (origMainRaw == null) {
             throw new IOException("main.lu missing from Android resource.car");
         }
@@ -672,32 +704,32 @@ public final class CarPatcher {
 
         // Apply signature patches to auth, shop, licensing bypasses
         String authName = "lib.auth.auth.lu";
-        if (car.map.containsKey(authName)) {
-            LuaChunk c = LuaChunk.parse(car.map.get(authName));
+        if (car.contains(authName)) {
+            LuaChunk c = LuaChunk.parse(car.getBytes(authName));
             if (patchAuthNoGpgsAndReconnect(c.proto)) {
                 car.upsert(authName, c.serialize());
                 patched++;
             }
         }
         String srvName = "lib.config.server_config.lu";
-        if (car.map.containsKey(srvName)) {
-            LuaChunk c = LuaChunk.parse(car.map.get(srvName));
+        if (car.contains(srvName)) {
+            LuaChunk c = LuaChunk.parse(car.getBytes(srvName));
             if (patchServerConfigShopAccess(c.proto)) {
                 car.upsert(srvName, c.serialize());
                 patched++;
             }
         }
         String shopV2Name = "lib.shop.shop_v2_partial_logic.lu";
-        if (car.map.containsKey(shopV2Name)) {
-            LuaChunk c = LuaChunk.parse(car.map.get(shopV2Name));
+        if (car.contains(shopV2Name)) {
+            LuaChunk c = LuaChunk.parse(car.getBytes(shopV2Name));
             if (patchShopV2Wrapper(c.proto)) {
                 car.upsert(shopV2Name, c.serialize());
                 patched++;
             }
         }
         String mscName = "lib.multiplayer.master.master_saves_controller.lu";
-        if (car.map.containsKey(mscName)) {
-            LuaChunk c = LuaChunk.parse(car.map.get(mscName));
+        if (car.contains(mscName)) {
+            LuaChunk c = LuaChunk.parse(car.getBytes(mscName));
             if (patchMscLicensing(c.proto)) {
                 car.upsert(mscName, c.serialize());
                 patched++;
@@ -705,12 +737,12 @@ public final class CarPatcher {
         }
         String profName = "lib.profile.lu";
         String origProfBackup = "dayr_orig_profile.lu";
-        if (car.map.containsKey(profName)) {
+        if (car.contains(profName)) {
             if (infiniteCaps || unlockPremium) {
-                if (!car.map.containsKey(origProfBackup)) {
-                    car.upsert(origProfBackup, car.map.get(profName));
+                if (!car.contains(origProfBackup)) {
+                    car.upsert(origProfBackup, car.getBytes(profName));
                 }
-                LuaChunk c = LuaChunk.parse(car.map.get(origProfBackup));
+                LuaChunk c = LuaChunk.parse(car.getBytes(origProfBackup));
                 boolean profChanged = false;
                 if (infiniteCaps && patchProfileCaps(c.proto, INFINITE_CAPS_VALUE)) {
                     profChanged = true;
@@ -722,25 +754,25 @@ public final class CarPatcher {
                     car.upsert(profName, c.serialize());
                     patched++;
                 }
-            } else if (car.map.containsKey(origProfBackup)) {
-                car.upsert(profName, car.map.get(origProfBackup));
+            } else if (car.contains(origProfBackup)) {
+                car.upsert(profName, car.getBytes(origProfBackup));
                 patched++;
             }
         }
         String pmName = "lib.managers.premium_manager.lu";
         String origPmBackup = "dayr_orig_premium_manager.lu";
-        if (car.map.containsKey(pmName)) {
+        if (car.contains(pmName)) {
             if (unlockPremium) {
-                if (!car.map.containsKey(origPmBackup)) {
-                    car.upsert(origPmBackup, car.map.get(pmName));
+                if (!car.contains(origPmBackup)) {
+                    car.upsert(origPmBackup, car.getBytes(pmName));
                 }
-                LuaChunk c = LuaChunk.parse(car.map.get(origPmBackup));
+                LuaChunk c = LuaChunk.parse(car.getBytes(origPmBackup));
                 if (patchPremiumManager(c.proto)) {
                     car.upsert(pmName, c.serialize());
                     patched++;
                 }
-            } else if (car.map.containsKey(origPmBackup)) {
-                car.upsert(pmName, car.map.get(origPmBackup));
+            } else if (car.contains(origPmBackup)) {
+                car.upsert(pmName, car.getBytes(origPmBackup));
                 patched++;
             }
         }

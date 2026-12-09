@@ -197,6 +197,7 @@ public final class MainActivity extends Activity {
 
     private String pendingExportSnapshot;
     private String pendingDebugZipName;
+    private List<ModEntry> cachedInstalledMods = Collections.emptyList();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -906,7 +907,12 @@ public final class MainActivity extends Activity {
             public void onTextChanged(CharSequence s, int start, int before, int count) {
                 catalogSearchQuery = s != null ? s.toString() : "";
                 catalogVisibleLimit = CATALOG_PAGE_SIZE;
-                renderGitHubModsList(modStore.listMods());
+                List<ModEntry> installed = cachedInstalledMods;
+                if (installed == null || installed.isEmpty()) {
+                    installed = modStore.listMods();
+                    cachedInstalledMods = installed;
+                }
+                renderGitHubModsList(installed);
             }
             @Override
             public void afterTextChanged(Editable s) {}
@@ -1206,6 +1212,7 @@ public final class MainActivity extends Activity {
         }
 
         List<ModEntry> mods = modStore.listMods();
+        cachedInstalledMods = mods;
         int enabledCount = 0;
         for (ModEntry m : mods) {
             if (m.enabled) enabledCount++;

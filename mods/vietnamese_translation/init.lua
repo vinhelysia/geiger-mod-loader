@@ -9,7 +9,7 @@ end
 local unpack = table.unpack or unpack
 
 local MOD_ID = "vietnamese_translation"
-local MOD_VERSION = "2.1.3"
+local MOD_VERSION = "2.1.4"
 local VI_FONT_FILE = "freemono_bold.ttf"
 local VI_FONT_NAME = "freemono_bold"
 local CACHE_FILE = "dayr_vi_dict_v2.cache"
@@ -163,7 +163,7 @@ if debug and type(debug.getinfo) == "function" then
     end
 end
 
-local function readFileRelative(relPath)
+local function resolveExistingFile(relPath, lfs)
     local dirs = {}
     if type(system) == "table" then
         if system.DocumentsDirectory ~= nil then dirs[#dirs + 1] = system.DocumentsDirectory end
@@ -173,18 +173,44 @@ local function readFileRelative(relPath)
         for _, dir in ipairs(dirs) do
             local full = system.pathForFile(relPath, dir)
             if type(full) == "string" and full ~= "" then
-                local fh = io.open(full, "rb")
-                if fh then
-                    local raw = fh:read("*a")
-                    fh:close()
-                    return raw
+                if lfs and type(lfs.attributes) == "function" then
+                    local attr = lfs.attributes(full)
+                    if type(attr) == "table" and attr.mode == "file" then
+                        return full, attr
+                    end
+                else
+                    local fh = io.open(full, "rb")
+                    if fh then
+                        fh:close()
+                        return full, nil
+                    end
                 end
             end
         end
     end
     if scriptDir ~= "" then
         local subRel = string.gsub(relPath, "^mods/" .. MOD_ID .. "/", "")
-        local fh = io.open(scriptDir .. subRel, "rb")
+        local p = scriptDir .. subRel
+        if lfs and type(lfs.attributes) == "function" then
+            local attr = lfs.attributes(p)
+            if type(attr) == "table" and attr.mode == "file" then
+                return p, attr
+            end
+        else
+            local fh = io.open(p, "rb")
+            if fh then
+                fh:close()
+                return p, nil
+            end
+        end
+    end
+    return nil, nil
+end
+
+local function readFileRelative(relPath)
+    local full = resolveExistingFile(relPath, nil)
+    if full then
+        local fh = io.open(full, "rb")
         if fh then
             local raw = fh:read("*a")
             fh:close()
@@ -360,26 +386,28 @@ local function resolveDictCachePath()
 end
 
 local function computeManifestStamp(manifest, lfs)
-    if type(system) ~= "table" or type(system.pathForFile) ~= "function" then
-        return nil
-    end
     local parts = {}
     for i = 1, #manifest do
         local fname = manifest[i]
         if type(fname) == "string" and fname ~= "" then
             local rel = "mods/vietnamese_translation/translations/" .. fname
             local sz = 0
-            local abs = system.pathForFile(rel, system.DocumentsDirectory) or system.pathForFile(rel, system.ResourceDirectory)
-            if abs and lfs then
-                local attr = lfs.attributes(abs)
-                if attr and attr.size then
-                    sz = attr.size
+            local mtime = 0
+            local abs, attr = resolveExistingFile(rel, lfs)
+            if type(attr) == "table" then
+                sz = tonumber(attr.size) or 0
+                mtime = tonumber(attr.modification) or 0
+            elseif abs then
+                local fh = io.open(abs, "rb")
+                if fh then
+                    sz = tonumber(fh:seek("end")) or 0
+                    fh:close()
                 end
             end
-            parts[#parts + 1] = fname .. "=" .. tostring(sz)
+            parts[#parts + 1] = fname .. "=" .. tostring(sz) .. ":" .. tostring(mtime)
         end
     end
-    return "VIDICT2:" .. MOD_VERSION .. ":" .. table.concat(parts, ",")
+    return "VIDICT3:" .. MOD_VERSION .. ":" .. table.concat(parts, ",")
 end
 
 local function tryLoadDictCache(expectedStamp)
@@ -461,7 +489,7 @@ local function loadTranslationPacks()
         lfs = nil
     end
     local stamp = computeManifestStamp(manifest, lfs)
-    if lfs and stamp and tryLoadDictCache(stamp) then
+    if stamp and tryLoadDictCache(stamp) then
         for i = 1, #VI_FLAG_STRINGS do
             VI_MAP[VI_FLAG_STRINGS[i][1]] = VI_FLAG_STRINGS[i][2]
         end
@@ -473,7 +501,7 @@ local function loadTranslationPacks()
     for _, fname in ipairs(manifest) do
         if type(fname) == "string" and fname ~= "" then
             local raw = readFileRelative("mods/vietnamese_translation/translations/" .. fname)
-            stampParts[#stampParts + 1] = fname .. "=" .. tostring(type(raw) == "string" and #raw or 0)
+            stampParts[#stampParts + 1] = fname .. "=" .. tostring(type(raw) == "string" and #raw or 0) .. ":0"
             local tbl = decodeJsonSafe(raw)
             if type(tbl) == "table" then
                 loadedPacks = loadedPacks + 1
@@ -494,7 +522,8 @@ local function loadTranslationPacks()
         VI_MAP[VI_FLAG_STRINGS[i][1]] = VI_FLAG_STRINGS[i][2]
     end
     if VI_COUNT > 0 then
-        writeDictCache("VIDICT2:" .. MOD_VERSION .. ":" .. table.concat(stampParts, ","))
+        local cacheStamp = stamp or ("VIDICT3:" .. MOD_VERSION .. ":" .. table.concat(stampParts, ","))
+        writeDictCache(cacheStamp)
     end
     ModAPI.log(string.format("%s: loaded %d translation key(s) from %d pack(s)", MOD_ID, VI_COUNT, loadedPacks))
     return true

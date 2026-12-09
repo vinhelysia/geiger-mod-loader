@@ -13647,16 +13647,16 @@
     {
       "id": "geiger_performance_pack",
       "name": "Geiger Performance Suite (No-Rebuild ModLoader Optimizations)",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "author": "VinhElysia",
       "description": "Standalone 1-mod mirror of the ModLoader v1.7.5 heavy-mod optimization suite (Grouped Fast RLE Biome Decoder, Heavy-Mod Adaptive GC Tuning, O(1) Workbench Blueprint Cache & Virtualized UI, Virtualized Caps Shop v2, and Bounded Asset Cache Guard). Delivers runtime optimization updates without rebuilding your Android APK, with safe zero-double-hook guards on v1.7.5+ builds.",
       "kind": "folder",
       "entry": "init.lua",
       "dependencies": [],
-      "total_bytes": 137895,
+      "total_bytes": 139024,
       "zip_path": "mod_packages/geiger_performance_pack.zip",
-      "zip_size": 47059,
-      "zip_sha256": "e9fd03c7ce7335bd4d923c7b5642ac0f4bca887fd081e848e59c078227230e90",
+      "zip_size": 47282,
+      "zip_sha256": "3c8d2f72fd2ebaebcbea39d3c98dd760e0dc99cea65120cb5b6c8113c7f18bdd",
       "files": [
         {
           "path": "README.md",
@@ -13671,7 +13671,7 @@
         {
           "path": "init.lua",
           "repo_path": "mods/geiger_performance_pack/init.lua",
-          "size": 12979
+          "size": 14108
         },
         {
           "path": "mod.json",
@@ -15335,16 +15335,16 @@
     {
       "id": "vietnamese_translation",
       "name": "Vietnamese Translation (Tiếng Việt 100%)",
-      "version": "2.1.3",
+      "version": "2.1.4",
       "author": "VinhElysia",
       "description": "Adds Tiếng Việt (Vietnamese) with a native Vietnam flag directly into Day R's Language Settings alongside genuine English and all base languages, with instant live language switching, full Vietnamese diacritic font support, 19,830+ base game strings, and 100% Vietnamese localization for Geiger LAN Co-op, Wasteland PMC Squadmate, and all companion mods.",
       "kind": "folder",
       "entry": "init.lua",
       "dependencies": [],
-      "total_bytes": 3002596,
+      "total_bytes": 3003530,
       "zip_path": "mod_packages/vietnamese_translation.zip",
-      "zip_size": 863177,
-      "zip_sha256": "2bc62626e911a88bc0570aec9822919129ccaadf2daa80cf219383b8a660768a",
+      "zip_size": 863375,
+      "zip_sha256": "746d8ab4e7e20329585fe4ad40f7d14df1a3fa1de3436b899b010b57a69b4900",
       "files": [
         {
           "path": "README.md",
@@ -15364,7 +15364,7 @@
         {
           "path": "init.lua",
           "repo_path": "mods/vietnamese_translation/init.lua",
-          "size": 38168
+          "size": 39102
         },
         {
           "path": "mod.json",

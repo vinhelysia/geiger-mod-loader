@@ -882,18 +882,19 @@ fn fetch_url_bytes(agent: &ureq::Agent, url: &str, max_bytes: usize) -> Result<V
     read_response_capped(resp, url, max_bytes)
 }
 
-enum ZipFetchOutcome {
-    Bytes(Vec<u8>),
+enum ZipFileFetchOutcome {
+    File { path: std::path::PathBuf, sha256_hex: String },
     NotFoundFallback,
 }
 
-fn fetch_zip_bytes_with_progress<F>(
+fn download_zip_to_file_with_progress<F>(
     agent: &ureq::Agent,
     url: &str,
-    max_bytes: usize,
+    max_bytes: u64,
     declared_size: Option<u64>,
+    dest_path: &Path,
     mut on_chunk: F,
-) -> Result<ZipFetchOutcome>
+) -> Result<ZipFileFetchOutcome>
 where
     F: FnMut(u64, Option<u64>),
 {
@@ -906,7 +907,7 @@ where
         .call()
     {
         Ok(r) => r,
-        Err(ureq::Error::Status(404, _)) => return Ok(ZipFetchOutcome::NotFoundFallback),
+        Err(ureq::Error::Status(404, _)) => return Ok(ZipFileFetchOutcome::NotFoundFallback),
         Err(e) => return Err(anyhow::anyhow!("GET {url} failed: {e}")),
     };
 
@@ -915,40 +916,59 @@ where
         .and_then(|s| s.parse::<u64>().ok())
         .or(declared_size);
     if let Some(len) = header_len {
-        if len > max_bytes as u64 {
+        if len > max_bytes {
             bail!("response from {url} exceeds {max_bytes} byte limit");
         }
     }
 
-    let mut reader = resp.into_reader();
-    let mut out = Vec::with_capacity(header_len.unwrap_or(65_536).min(8 * 1024 * 1024) as usize);
-    let mut buf = [0u8; 32_768];
-    loop {
-        let n = reader.read(&mut buf)?;
-        if n == 0 {
-            break;
-        }
-        if out.len() + n > max_bytes {
-            bail!("download from {url} exceeded {max_bytes} byte limit");
-        }
-        out.extend_from_slice(&buf[..n]);
-        on_chunk(out.len() as u64, header_len);
+    if let Some(parent) = dest_path.parent() {
+        fs::create_dir_all(parent)?;
     }
-    Ok(ZipFetchOutcome::Bytes(out))
+    let out_file = fs::File::create(dest_path)
+        .with_context(|| format!("failed to create temp archive {}", dest_path.display()))?;
+    let mut writer = std::io::BufWriter::with_capacity(65_536, out_file);
+    let mut reader = resp.into_reader();
+    let mut hasher = Sha256::new();
+    let mut downloaded: u64 = 0;
+    let mut buf = [0u8; 32_768];
+
+    let dl_res: Result<()> = (|| {
+        loop {
+            let n = reader.read(&mut buf)?;
+            if n == 0 {
+                break;
+            }
+            downloaded = downloaded.saturating_add(n as u64);
+            if downloaded > max_bytes {
+                bail!("download from {url} exceeded {max_bytes} byte limit");
+            }
+            hasher.update(&buf[..n]);
+            std::io::Write::write_all(&mut writer, &buf[..n])?;
+            on_chunk(downloaded, header_len);
+        }
+        std::io::Write::flush(&mut writer)?;
+        Ok(())
+    })();
+
+    drop(writer);
+    if let Err(e) = dl_res {
+        let _ = fs::remove_file(dest_path);
+        return Err(e);
+    }
+
+    let digest = hasher.finalize();
+    let mut sha256_hex = String::with_capacity(64);
+    for b in digest {
+        sha256_hex.push_str(&format!("{b:02x}"));
+    }
+    Ok(ZipFileFetchOutcome::File {
+        path: dest_path.to_path_buf(),
+        sha256_hex,
+    })
 }
 
-pub fn extract_mod_zip_bytes_to_stage(
-    zip_bytes: &[u8],
-    expected_sha256: Option<&str>,
-    entry_script: &str,
-    stage: &Path,
-) -> Result<()> {
+fn verify_zip_sha256_hex(actual_hex: &str, expected_sha256: Option<&str>) -> Result<()> {
     if let Some(exp) = expected_sha256 {
-        let digest = Sha256::digest(zip_bytes);
-        let mut actual_hex = String::with_capacity(64);
-        for b in digest {
-            actual_hex.push_str(&format!("{b:02x}"));
-        }
         if !actual_hex.eq_ignore_ascii_case(exp.trim()) {
             bail!(
                 "SHA-256 mismatch on downloaded mod archive (expected {}, got {})",
@@ -957,8 +977,21 @@ pub fn extract_mod_zip_bytes_to_stage(
             );
         }
     }
+    Ok(())
+}
 
-    let mut archive = zip::ZipArchive::new(std::io::Cursor::new(zip_bytes))
+fn is_ignored_zip_metadata(raw_name: &str) -> bool {
+    raw_name.starts_with("__MACOSX/")
+        || raw_name.ends_with("/.DS_Store")
+        || raw_name == ".DS_Store"
+}
+
+fn extract_mod_zip_reader_to_stage<R: Read + std::io::Seek>(
+    reader: R,
+    entry_script: &str,
+    stage: &Path,
+) -> Result<()> {
+    let mut archive = zip::ZipArchive::new(reader)
         .context("downloaded mod package is not a valid .zip archive")?;
     if archive.len() > MAX_MOD_FILES * 2 {
         bail!(
@@ -968,87 +1001,167 @@ pub fn extract_mod_zip_bytes_to_stage(
         );
     }
 
-    let raw_extract = stage.join("__zip_extract_raw");
-    if raw_extract.exists() {
-        let _ = fs::remove_dir_all(&raw_extract);
-    }
-    fs::create_dir_all(&raw_extract)?;
+    let mut has_root_manifest = false;
+    let mut single_top: Option<String> = None;
+    let mut top_mixed = false;
+    let mut wrapper_has_manifest = false;
 
-    let extract_res: Result<()> = (|| {
-        let mut total_uncompressed: u64 = 0;
-        let mut file_count: usize = 0;
-
-        for i in 0..archive.len() {
-            let mut zf = archive.by_index(i)?;
-            let raw_name = zf.name().replace('\\', "/");
-            if raw_name.starts_with("__MACOSX/")
-                || raw_name.ends_with("/.DS_Store")
-                || raw_name == ".DS_Store"
-            {
-                continue;
+    for i in 0..archive.len() {
+        let zf = archive.by_index(i)?;
+        let raw_name = zf.name().replace('\\', "/");
+        if is_ignored_zip_metadata(&raw_name) {
+            continue;
+        }
+        if zf.enclosed_name().is_none() {
+            bail!("blocked unsafe zip path `{}`", zf.name());
+        }
+        if zf.is_dir() {
+            continue;
+        }
+        let trimmed = raw_name.trim_start_matches('/');
+        if !trimmed.contains('/') {
+            if trimmed == "mod.json" || trimmed == entry_script || trimmed == "init.lua" {
+                has_root_manifest = true;
             }
-            let Some(enclosed) = zf.enclosed_name() else {
-                bail!("blocked unsafe zip path `{}`", zf.name());
-            };
-            if zf.is_dir() {
-                continue;
+            top_mixed = true;
+        } else if let Some((top, rest)) = trimmed.split_once('/') {
+            match &single_top {
+                None => single_top = Some(top.to_string()),
+                Some(prev) if prev != top => top_mixed = true,
+                _ => {}
             }
-            file_count += 1;
-            if file_count > MAX_MOD_FILES {
-                bail!("mod zip exceeds {MAX_MOD_FILES} file limit");
-            }
-            if zf.size() > MAX_MOD_TOTAL_BYTES {
-                bail!("mod zip entry `{raw_name}` exceeds 256 MB limit");
-            }
-            let out_path = raw_extract.join(enclosed);
-            if let Some(parent) = out_path.parent() {
-                fs::create_dir_all(parent)?;
-            }
-            let mut out_f = fs::File::create(&out_path)?;
-            let mut buf = [0u8; 16_384];
-            loop {
-                let n = zf.read(&mut buf)?;
-                if n == 0 {
-                    break;
-                }
-                total_uncompressed = total_uncompressed.saturating_add(n as u64);
-                if total_uncompressed > MAX_MOD_TOTAL_BYTES {
-                    bail!("decompressed mod zip exceeds 256 MB limit");
-                }
-                std::io::Write::write_all(&mut out_f, &buf[..n])?;
+            if rest == "mod.json" || rest == entry_script || rest == "init.lua" {
+                wrapper_has_manifest = true;
             }
         }
+    }
 
-        let mod_root = if raw_extract.join("mod.json").is_file()
-            || raw_extract.join(entry_script).is_file()
-            || raw_extract.join("init.lua").is_file()
-        {
-            raw_extract.clone()
-        } else {
-            let mut subdirs = Vec::new();
-            for item in fs::read_dir(&raw_extract)? {
-                let p = item?.path();
-                if p.is_dir() {
-                    subdirs.push(p);
-                }
-            }
-            if subdirs.len() == 1
-                && (subdirs[0].join("mod.json").is_file()
-                    || subdirs[0].join(entry_script).is_file()
-                    || subdirs[0].join("init.lua").is_file())
-            {
-                subdirs.remove(0)
-            } else {
-                bail!("mod zip archive is missing mod.json and {entry_script}");
-            }
+    let strip_prefix: Option<String> = if has_root_manifest {
+        None
+    } else if !top_mixed && wrapper_has_manifest {
+        single_top.map(|t| format!("{t}/"))
+    } else {
+        bail!("mod zip archive is missing mod.json and {entry_script}");
+    };
+
+    let mut total_uncompressed: u64 = 0;
+    let mut file_count: usize = 0;
+    let mut created_dirs: HashSet<std::path::PathBuf> = HashSet::new();
+    let mut buf = [0u8; 32_768];
+
+    for i in 0..archive.len() {
+        let mut zf = archive.by_index(i)?;
+        let raw_name = zf.name().replace('\\', "/");
+        if is_ignored_zip_metadata(&raw_name) || zf.is_dir() {
+            continue;
+        }
+        let rel_owned = match &strip_prefix {
+            Some(pfx) => raw_name
+                .trim_start_matches('/')
+                .strip_prefix(pfx.as_str())
+                .unwrap_or(&raw_name)
+                .to_string(),
+            None => raw_name.trim_start_matches('/').to_string(),
         };
+        if rel_owned.is_empty()
+            || !is_safe_mod_rel_path(&rel_owned)
+            || should_skip_repo_mod_path(&rel_owned)
+        {
+            continue;
+        }
+        file_count += 1;
+        if file_count > MAX_MOD_FILES {
+            bail!("mod zip exceeds {MAX_MOD_FILES} file limit");
+        }
+        if zf.size() > MAX_MOD_TOTAL_BYTES {
+            bail!("mod zip entry `{rel_owned}` exceeds 256 MB limit");
+        }
 
-        copy_dir_filtered(&mod_root, stage)?;
-        Ok(())
-    })();
+        let mut out_path = stage.to_path_buf();
+        for seg in rel_owned.split('/') {
+            out_path.push(seg);
+        }
+        if let Some(parent) = out_path.parent() {
+            if !created_dirs.contains(parent) {
+                fs::create_dir_all(parent)?;
+                created_dirs.insert(parent.to_path_buf());
+            }
+        }
+        let mut out_f = fs::File::create(&out_path)?;
+        loop {
+            let n = zf.read(&mut buf)?;
+            if n == 0 {
+                break;
+            }
+            total_uncompressed = total_uncompressed.saturating_add(n as u64);
+            if total_uncompressed > MAX_MOD_TOTAL_BYTES {
+                bail!("decompressed mod zip exceeds 256 MB limit");
+            }
+            std::io::Write::write_all(&mut out_f, &buf[..n])?;
+        }
+    }
 
-    let _ = fs::remove_dir_all(&raw_extract);
-    extract_res
+    Ok(())
+}
+
+pub fn extract_mod_zip_bytes_to_stage(
+    zip_bytes: &[u8],
+    expected_sha256: Option<&str>,
+    entry_script: &str,
+    stage: &Path,
+) -> Result<()> {
+    let digest = Sha256::digest(zip_bytes);
+    let mut actual_hex = String::with_capacity(64);
+    for b in digest {
+        actual_hex.push_str(&format!("{b:02x}"));
+    }
+    verify_zip_sha256_hex(&actual_hex, expected_sha256)?;
+    extract_mod_zip_reader_to_stage(std::io::Cursor::new(zip_bytes), entry_script, stage)
+}
+
+pub fn swap_stage_into_dest_with_rollback(
+    stage: &Path,
+    final_dest: &Path,
+    backup_path: &Path,
+) -> Result<()> {
+    if backup_path.exists() {
+        let _ = fs::remove_dir_all(backup_path);
+    }
+    let had_existing = final_dest.exists();
+    if had_existing {
+        fs::rename(final_dest, backup_path).with_context(|| {
+            format!(
+                "failed moving existing mod {} to rollback backup",
+                final_dest.display()
+            )
+        })?;
+    }
+
+    let swap_res = match fs::rename(stage, final_dest) {
+        Ok(()) => Ok(()),
+        Err(rename_err) => copy_dir_filtered(stage, final_dest).with_context(|| {
+            format!(
+                "failed placing staged mod {} -> {} (rename error: {rename_err})",
+                stage.display(),
+                final_dest.display()
+            )
+        }),
+    };
+
+    if let Err(e) = swap_res {
+        if final_dest.exists() {
+            let _ = fs::remove_dir_all(final_dest);
+        }
+        if had_existing && backup_path.exists() {
+            let _ = fs::rename(backup_path, final_dest);
+        }
+        return Err(e);
+    }
+
+    if backup_path.exists() {
+        let _ = fs::remove_dir_all(backup_path);
+    }
+    Ok(())
 }
 
 pub fn load_cached_catalog(cache_dir: &Path) -> Option<RemoteCatalogResult> {
@@ -1413,12 +1526,10 @@ where
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_nanos())
         .unwrap_or(0);
-    let stage = std::env::temp_dir().join(format!(
-        "dayr_gh_mod_{}_{}_{}",
-        mod_id,
-        std::process::id(),
-        stamp
-    ));
+    let pid = std::process::id();
+    let stage = mods_dir.join(format!(".geiger_stage_{mod_id}_{pid}_{stamp}"));
+    let backup = mods_dir.join(format!(".geiger_bak_{mod_id}_{pid}_{stamp}"));
+    let tmp_zip_path = mods_dir.join(format!(".geiger_dl_{mod_id}_{pid}_{stamp}.zip"));
     if stage.exists() {
         let _ = fs::remove_dir_all(&stage);
     }
@@ -1429,11 +1540,12 @@ where
         if let Some(zip_repo_path) = entry.zip_repo_path.as_deref() {
             let zip_url = raw_github_url(zip_repo_path);
             on_progress(0.05, format!("Downloading {mod_id}.zip..."));
-            match fetch_zip_bytes_with_progress(
+            match download_zip_to_file_with_progress(
                 agent,
                 &zip_url,
-                MAX_MOD_TOTAL_BYTES as usize,
+                MAX_MOD_TOTAL_BYTES,
                 entry.zip_size,
+                &tmp_zip_path,
                 |done, total| {
                     let pct = match total.filter(|&t| t > 0) {
                         Some(tot) => ((done as f32) / (tot as f32) * 0.88).clamp(0.05, 0.88),
@@ -1449,17 +1561,18 @@ where
                     on_progress(pct, msg);
                 },
             )? {
-                ZipFetchOutcome::Bytes(zip_bytes) => {
+                ZipFileFetchOutcome::File { path, sha256_hex } => {
                     on_progress(0.92, format!("Extracting {mod_id}.zip..."));
-                    extract_mod_zip_bytes_to_stage(
-                        &zip_bytes,
-                        entry.zip_sha256.as_deref(),
-                        &entry.entry_script,
-                        &stage,
-                    )?;
+                    let ext_res = (|| -> Result<()> {
+                        verify_zip_sha256_hex(&sha256_hex, entry.zip_sha256.as_deref())?;
+                        let zf = fs::File::open(&path)?;
+                        extract_mod_zip_reader_to_stage(zf, &entry.entry_script, &stage)
+                    })();
+                    let _ = fs::remove_file(&path);
+                    ext_res?;
                     extracted_from_zip = true;
                 }
-                ZipFetchOutcome::NotFoundFallback => {}
+                ZipFileFetchOutcome::NotFoundFallback => {}
             }
         }
 
@@ -1605,15 +1718,13 @@ where
             }
         }
         let disabled_dest = mods_dir.join(format!("{mod_id}.disabled"));
-        if disabled_dest.exists() {
-            let _ = fs::remove_dir_all(&disabled_dest);
-        }
         let dest = mods_dir.join(&mod_id);
-        if dest.exists() {
-            fs::remove_dir_all(&dest)?;
-        }
         let final_dest = if keep_disabled { &disabled_dest } else { &dest };
-        copy_dir_filtered(&stage, final_dest)?;
+        let other_dest = if keep_disabled { &dest } else { &disabled_dest };
+        swap_stage_into_dest_with_rollback(&stage, final_dest, &backup)?;
+        if other_dest.exists() {
+            let _ = fs::remove_dir_all(other_dest);
+        }
         if finalize_index {
             if !keep_disabled {
                 let _ = crate::bootstrap::precompile_mods_bytecode(mods_dir, None);
@@ -1624,7 +1735,9 @@ where
         Ok(mod_id.clone())
     })();
 
+    let _ = fs::remove_file(&tmp_zip_path);
     let _ = fs::remove_dir_all(&stage);
+    let _ = fs::remove_dir_all(&backup);
     install_res
 }
 
@@ -2102,5 +2215,50 @@ mod tests {
                 ("enabled_overhaul", false),
             ]
         );
+    }
+
+    #[test]
+    fn single_pass_zip_extractor_and_atomic_swap_handle_rollback() {
+        use std::io::Write;
+
+        let base = std::env::temp_dir().join(format!("dayr_swap_test_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        let stage_flat = base.join("stage_flat");
+        fs::create_dir_all(&stage_flat).unwrap();
+
+        // 1) Flat zip without top-level folder extracts directly in a single pass
+        let mut flat_zip = Vec::new();
+        {
+            let mut zw = zip::ZipWriter::new(std::io::Cursor::new(&mut flat_zip));
+            let opts = zip::write::SimpleFileOptions::default();
+            zw.start_file("mod.json", opts).unwrap();
+            zw.write_all(br#"{"id":"flat_mod","version":"1.0.0"}"#).unwrap();
+            zw.start_file("init.lua", opts).unwrap();
+            zw.write_all(b"return 1\n").unwrap();
+            zw.start_file("art/skip.blend", opts).unwrap();
+            zw.write_all(b"SKIP").unwrap();
+            zw.finish().unwrap();
+        }
+        extract_mod_zip_bytes_to_stage(&flat_zip, None, "init.lua", &stage_flat).unwrap();
+        assert!(stage_flat.join("mod.json").is_file());
+        assert!(stage_flat.join("init.lua").is_file());
+        assert!(!stage_flat.join("art").exists());
+
+        // 2) Atomic swap replaces existing destination cleanly
+        let dest = base.join("mods").join("flat_mod");
+        fs::create_dir_all(&dest).unwrap();
+        fs::write(dest.join("old_marker.txt"), b"old").unwrap();
+        let backup = base.join("mods").join(".bak_flat_mod");
+        swap_stage_into_dest_with_rollback(&stage_flat, &dest, &backup).unwrap();
+        assert!(dest.join("init.lua").is_file());
+        assert!(!dest.join("old_marker.txt").exists());
+        assert!(!backup.exists());
+
+        // 3) Rollback restores original mod when stage is missing
+        let missing_stage = base.join("does_not_exist");
+        assert!(swap_stage_into_dest_with_rollback(&missing_stage, &dest, &backup).is_err());
+        assert!(dest.join("init.lua").is_file());
+
+        let _ = fs::remove_dir_all(&base);
     }
 }

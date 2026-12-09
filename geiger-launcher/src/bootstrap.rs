@@ -2842,17 +2842,42 @@ do
         if pixel == tilePixels then return packed, parts end
     end
 
+    local nativeBiomeMod = nil
+    local nativeBiomeChecked = false
+    local function getNativeDecodePacked()
+        if not nativeBiomeChecked then
+            nativeBiomeChecked = true
+            local okN, modN = pcall(require, "plugin.geiger_native")
+            if okN and type(modN) == "table" and type(modN.decode_biome_packed) == "function" then
+                nativeBiomeMod = modN
+            end
+        end
+        return nativeBiomeMod and nativeBiomeMod.decode_biome_packed or nil
+    end
+
     ModAPI.onModule("lib.biome.biome_logic", function(biome)
         if type(biome) ~= "table" or type(biome.decode) ~= "function" then return biome end
         local originalDecode = biome.decode
+        biome._geigerOrigDecode = originalDecode
+        biome._geigerFastDecodeVer = 2
         biome.decode = function(self, tile, ...)
             if CURRENT_VERSION ~= "1.920.1.2" or type(tile) ~= "table" or tile.id == nil then
                 return originalDecode(self, tile, ...)
             end
             local raw = main.file:load("lib/biome/map_biome/map_biome_v5_" .. tile.id .. ".jsn",
                 system.ResourceDirectory)
-            local runs = raw and json.decode(raw)
-            local packed, parts = decodeBiomeRuns(runs)
+            local packed, parts
+            local natFn = type(raw) == "string" and getNativeDecodePacked() or nil
+            if natFn then
+                local okP, p, pt = pcall(natFn, raw)
+                if okP and p and pt then
+                    packed, parts = p, pt
+                end
+            end
+            if not packed then
+                local runs = raw and json.decode(raw)
+                packed, parts = decodeBiomeRuns(runs)
+            end
             if not packed then return originalDecode(self, tile, ...) end
             tile.isDecode, tile.biome, tile.partBiomeTable = true, packed, parts
             main.cache:edit("сampIconTable", nil)
@@ -3509,37 +3534,37 @@ function ModAPI._syncFromAndroidManager(opts)
                 batchBytes = batchBytes + sz
                 idx = idx + 1
             end
-            if #reqLines < 2 then
-                idx = startIdx + 1
-                break
-            end
-            local bCode, bBody = httpRequest("POST", "/bundle", table.concat(reqLines, "\n"), 15.0)
-            if bCode == 200 and type(bBody) == "string" and #bBody >= 4 then
-                usedBundle = true
-                local pos = 1
-                local bodyLen = #bBody
-                while pos <= bodyLen do
-                    if string.sub(bBody, pos, pos + 3) == "END\n" then
-                        break
+            if #reqLines >= 2 then
+                local bCode, bBody = httpRequest("POST", "/bundle", table.concat(reqLines, "\n"), 15.0)
+                if bCode == 200 and type(bBody) == "string" and #bBody >= 4 then
+                    usedBundle = true
+                    local pos = 1
+                    local bodyLen = #bBody
+                    while pos <= bodyLen do
+                        if string.sub(bBody, pos, pos + 3) == "END\n" then
+                            break
+                        end
+                        local _, hEnd, rLenS, dLenS = string.find(bBody, "^FILE (%d+) (%d+)\n", pos)
+                        if not hEnd then
+                            break
+                        end
+                        local rLen = tonumber(rLenS) or 0
+                        local dLen = tonumber(dLenS) or 0
+                        local dataEnd = hEnd + rLen + dLen
+                        if dataEnd > bodyLen then
+                            break
+                        end
+                        local rel = string.sub(bBody, hEnd + 1, hEnd + rLen)
+                        local rawData = string.sub(bBody, hEnd + rLen + 1, dataEnd)
+                        local entry = needByRel[rel]
+                        if entry and not entry.fetched then
+                            writeSyncedFile(entry, rawData)
+                        end
+                        pos = dataEnd + 1
                     end
-                    local _, hEnd, rLenS, dLenS = string.find(bBody, "^FILE (%d+) (%d+)\n", pos)
-                    if not hEnd then
-                        break
-                    end
-                    local rLen = tonumber(rLenS) or 0
-                    local dLen = tonumber(dLenS) or 0
-                    local dataEnd = hEnd + rLen + dLen
-                    if dataEnd > bodyLen then
-                        break
-                    end
-                    local rel = string.sub(bBody, hEnd + 1, hEnd + rLen)
-                    local rawData = string.sub(bBody, hEnd + rLen + 1, dataEnd)
-                    local entry = needByRel[rel]
-                    if entry and not entry.fetched then
-                        writeSyncedFile(entry, rawData)
-                    end
-                    pos = dataEnd + 1
                 end
+            elseif idx <= startIdx then
+                idx = startIdx + 1
             end
         end
     end
@@ -9553,6 +9578,9 @@ pub fn discover_mods(mods_dir: &Path) -> Vec<DiscoveredMod> {
         let Some(fname) = p.file_name().and_then(|s| s.to_str()) else {
             continue;
         };
+        if fname.starts_with('.') {
+            continue;
+        }
 
         if p.is_dir() {
             let disabled = fname.ends_with(".disabled");
@@ -9727,6 +9755,9 @@ fn scan_enabled_mods_fast(mods_dir: &Path) -> Vec<FastModIndexScan> {
         let Some(fname) = p.file_name().and_then(|s| s.to_str()) else {
             continue;
         };
+        if fname.starts_with('.') {
+            continue;
+        }
         if fname.starts_with('.') || fname.ends_with(".disabled") {
             continue;
         }

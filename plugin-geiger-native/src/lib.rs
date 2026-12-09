@@ -94,6 +94,32 @@ pub const TILE_SIZE: usize = 512;
 pub const TILE_BYTES: usize = TILE_SIZE * TILE_SIZE;
 pub const BIOME_WATER: u8 = 4;
 pub const BIOME_CITY: u8 = 10;
+const BIOME_GROUP_WIDTH: usize = 15;
+const BIOME_PART_WIDTH: usize = 32;
+const BIOME_PARTS_PER_AXIS: usize = TILE_SIZE / BIOME_PART_WIDTH;
+const BIOME_PACKED_LEN: usize = TILE_BYTES / BIOME_GROUP_WIDTH;
+
+const DIGIT_POWERS: [f64; BIOME_GROUP_WIDTH] = [
+    1e0, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11, 1e12, 1e13, 1e14,
+];
+const REPEATED_DIGITS: [f64; BIOME_GROUP_WIDTH + 1] = [
+    0.0,
+    1.0,
+    11.0,
+    111.0,
+    1111.0,
+    11111.0,
+    111111.0,
+    1111111.0,
+    11111111.0,
+    111111111.0,
+    1111111111.0,
+    11111111111.0,
+    111111111111.0,
+    1111111111111.0,
+    11111111111111.0,
+    111111111111111.0,
+];
 
 #[repr(C)]
 pub struct LuaState {
@@ -110,6 +136,7 @@ struct LuaApi {
     lua_pushcclosure: unsafe extern "C" fn(*mut LuaState, LuaCFunction, c_int),
     lua_pushlstring: unsafe extern "C" fn(*mut LuaState, *const c_char, usize),
     lua_pushinteger: unsafe extern "C" fn(*mut LuaState, LuaInteger),
+    lua_pushnumber: unsafe extern "C" fn(*mut LuaState, c_double),
     lua_pushboolean: unsafe extern "C" fn(*mut LuaState, c_int),
     lua_pushnil: unsafe extern "C" fn(*mut LuaState),
     lua_rawseti: unsafe extern "C" fn(*mut LuaState, c_int, c_int),
@@ -216,6 +243,7 @@ unsafe fn build_lua_api() -> Option<LuaApi> {
         lua_pushcclosure: sym!("lua_pushcclosure"),
         lua_pushlstring: sym!("lua_pushlstring"),
         lua_pushinteger: sym!("lua_pushinteger"),
+        lua_pushnumber: sym!("lua_pushnumber"),
         lua_pushboolean: sym!("lua_pushboolean"),
         lua_pushnil: sym!("lua_pushnil"),
         lua_rawseti: sym!("lua_rawseti"),
@@ -305,6 +333,141 @@ pub fn decode_biome_rle_bytes(raw: &[u8]) -> Option<Vec<u8>> {
     } else {
         None
     }
+}
+
+pub type BiomePartsGrid = [[[u32; 11]; BIOME_PARTS_PER_AXIS]; BIOME_PARTS_PER_AXIS];
+
+pub fn decode_biome_packed(raw: &[u8]) -> Option<(Vec<f64>, alloc::boxed::Box<BiomePartsGrid>)> {
+    let mut s = raw;
+    if s.starts_with(&[0xEF, 0xBB, 0xBF]) {
+        s = &s[3..];
+    }
+    let len = s.len();
+    let mut i = 0usize;
+    while i < len && s[i].is_ascii_whitespace() {
+        i += 1;
+    }
+    if i >= len || s[i] != b'[' {
+        return None;
+    }
+    i += 1;
+
+    let mut packed: Vec<f64> = Vec::with_capacity(BIOME_PACKED_LEN);
+    let mut parts: alloc::boxed::Box<BiomePartsGrid> = alloc::boxed::Box::new([[[0u32; 11]; BIOME_PARTS_PER_AXIS]; BIOME_PARTS_PER_AXIS]);
+    let mut packed_count = 0usize;
+    let mut group = 0.0f64;
+    let mut used = 0usize;
+    let mut pixel = 0usize;
+    let mut pending_count: Option<usize> = None;
+    let mut expect_comma_or_end = false;
+
+    loop {
+        while i < len && s[i].is_ascii_whitespace() {
+            i += 1;
+        }
+        if i >= len {
+            return None;
+        }
+        if s[i] == b']' {
+            if !expect_comma_or_end {
+                return None;
+            }
+            i += 1;
+            break;
+        }
+        if expect_comma_or_end {
+            if s[i] != b',' {
+                return None;
+            }
+            i += 1;
+            while i < len && s[i].is_ascii_whitespace() {
+                i += 1;
+            }
+            if i >= len {
+                return None;
+            }
+        }
+        if !s[i].is_ascii_digit() {
+            return None;
+        }
+        let mut val: usize = 0;
+        while i < len && s[i].is_ascii_digit() {
+            let d = (s[i] - b'0') as usize;
+            val = val.checked_mul(10)?.checked_add(d)?;
+            i += 1;
+        }
+        expect_comma_or_end = true;
+
+        if let Some(count) = pending_count.take() {
+            if val > 10 || pixel + count > TILE_BYTES {
+                return None;
+            }
+            let b_f = val as f64;
+            let mut remaining = count;
+            let head = (BIOME_GROUP_WIDTH - used).min(remaining);
+            group += b_f * REPEATED_DIGITS[head] * DIGIT_POWERS[used];
+            used += head;
+            remaining -= head;
+            if used == BIOME_GROUP_WIDTH {
+                packed.push(group);
+                packed_count += 1;
+                used = 0;
+                group = 0.0;
+            }
+            if remaining > 0 {
+                let whole_groups = remaining / BIOME_GROUP_WIDTH;
+                let repeated = b_f * REPEATED_DIGITS[BIOME_GROUP_WIDTH];
+                for _ in 0..whole_groups {
+                    packed.push(repeated);
+                }
+                packed_count += whole_groups;
+                used = remaining - whole_groups * BIOME_GROUP_WIDTH;
+                group = b_f * REPEATED_DIGITS[used];
+            }
+            let end_pixel = pixel + count;
+            while pixel < end_pixel {
+                let part_x = (pixel % TILE_SIZE) / BIOME_PART_WIDTH;
+                let part_y = pixel / (TILE_SIZE * BIOME_PART_WIDTH);
+                if parts[part_x][part_y][val] == 0 {
+                    parts[part_x][part_y][val] = (pixel + 1) as u32;
+                }
+                pixel = end_pixel.min(pixel + BIOME_PART_WIDTH - (pixel % BIOME_PART_WIDTH));
+            }
+        } else if val > 10 {
+            let count = val - 10;
+            if pixel + count > TILE_BYTES {
+                return None;
+            }
+            pending_count = Some(count);
+        } else {
+            if pixel + 1 > TILE_BYTES {
+                return None;
+            }
+            let b_f = val as f64;
+            group += b_f * REPEATED_DIGITS[1] * DIGIT_POWERS[used];
+            used += 1;
+            if used == BIOME_GROUP_WIDTH {
+                packed.push(group);
+                packed_count += 1;
+                used = 0;
+                group = 0.0;
+            }
+            let part_x = (pixel % TILE_SIZE) / BIOME_PART_WIDTH;
+            let part_y = pixel / (TILE_SIZE * BIOME_PART_WIDTH);
+            if parts[part_x][part_y][val] == 0 {
+                parts[part_x][part_y][val] = (pixel + 1) as u32;
+            }
+            pixel += 1;
+        }
+    }
+
+    while i < len && s[i].is_ascii_whitespace() {
+        i += 1;
+    }
+    if i != len || pending_count.is_some() || pixel != TILE_BYTES || packed_count != BIOME_PACKED_LEN {
+        return None;
+    }
+    Some((packed, parts))
 }
 
 #[derive(Copy, Clone)]
@@ -561,9 +724,45 @@ unsafe fn get_lua_bytes<'a>(api: &LuaApi, l: *mut LuaState, idx: c_int) -> Optio
 
 unsafe extern "C" fn l_version(l: *mut LuaState) -> c_int {
     let Some(api) = load_lua_api() else { return 0 };
-    let v = b"1.0.0";
+    let v = b"1.1.0";
     (api.lua_pushlstring)(l, v.as_ptr() as *const c_char, v.len());
     1
+}
+
+unsafe extern "C" fn l_decode_biome_packed(l: *mut LuaState) -> c_int {
+    let Some(api) = load_lua_api() else { return 0 };
+    let Some(raw) = get_lua_bytes(api, l, 1) else {
+        (api.lua_pushnil)(l);
+        return 1;
+    };
+    let Some((packed, parts)) = decode_biome_packed(raw) else {
+        (api.lua_pushnil)(l);
+        return 1;
+    };
+
+    (api.lua_createtable)(l, packed.len() as c_int, 0);
+    for (idx, &val) in packed.iter().enumerate() {
+        (api.lua_pushnumber)(l, val);
+        (api.lua_rawseti)(l, -2, (idx + 1) as c_int);
+    }
+
+    (api.lua_createtable)(l, BIOME_PARTS_PER_AXIS as c_int, 0);
+    for px in 0..BIOME_PARTS_PER_AXIS {
+        (api.lua_createtable)(l, BIOME_PARTS_PER_AXIS as c_int, 0);
+        for py in 0..BIOME_PARTS_PER_AXIS {
+            (api.lua_createtable)(l, 10, 1);
+            for b in 0..=10usize {
+                let first_px = parts[px][py][b];
+                if first_px != 0 {
+                    (api.lua_pushinteger)(l, first_px as LuaInteger);
+                    (api.lua_rawseti)(l, -2, b as c_int);
+                }
+            }
+            (api.lua_rawseti)(l, -2, (py + 1) as c_int);
+        }
+        (api.lua_rawseti)(l, -2, (px + 1) as c_int);
+    }
+    2
 }
 
 unsafe extern "C" fn l_decode_biome_rows(l: *mut LuaState) -> c_int {
@@ -645,6 +844,7 @@ pub unsafe extern "C" fn luaopen_plugin_geiger_native(l: *mut LuaState) -> c_int
     let reg: &[(&[u8], LuaCFunction)] = &[
         (b"version\0", l_version),
         (b"decode_biome_rows\0", l_decode_biome_rows),
+        (b"decode_biome_packed\0", l_decode_biome_packed),
         (b"astar_subgrid\0", l_astar_subgrid),
     ];
     for &(name, func) in reg {
@@ -674,6 +874,32 @@ mod tests {
         assert_eq!(decoded[262_141], 3);
         assert_eq!(decoded[262_142], 10);
         assert_eq!(decoded[262_143], 2);
+    }
+
+    #[test]
+    fn decode_biome_packed_emits_exact_groups_and_parts_and_rejects_malformed() {
+        // 262140 -> 262130x biome 1 (= 17475*15 + 5), 20 -> 10x biome 10 (= total 262140), plus 4 tail pixels
+        let raw = b" [ 262140 , 1 , 20 , 10 , 2 , 0 , 3 , 4 ] ";
+        let (packed, parts) = decode_biome_packed(raw).expect("valid packed tile");
+        assert_eq!(packed.len(), 17_476);
+        assert_eq!(packed[0], 111_111_111_111_111.0);
+        assert_eq!(packed[17_474], 111_111_111_111_111.0);
+        // Group 17476 has 5x biome=1 followed by 10x biome=10:
+        // digits[0..4] = 1 -> 11111.0, digits[5..14] = 10 * 1111111111 * 1e5
+        let expected_last = 11_111.0 + 10.0 * 1_111_111_111.0 * 100_000.0;
+        assert_eq!(packed[17_475], expected_last);
+        assert_eq!(parts[0][0][1], 1);
+        assert_eq!(parts[15][15][10], 262_131);
+        assert_eq!(parts[15][15][2], 262_141);
+        assert_eq!(parts[15][15][0], 262_142);
+        assert_eq!(parts[15][15][3], 262_143);
+        assert_eq!(parts[15][15][4], 262_144);
+
+        assert!(decode_biome_packed(b"[-1,4]").is_none());
+        assert!(decode_biome_packed(b"[262154,4] trailing").is_none());
+        assert!(decode_biome_packed(b"[1.5,4]").is_none());
+        assert!(decode_biome_packed(b"[262153,4]").is_none());
+        assert!(decode_biome_packed(b"[262154,11]").is_none());
     }
 
     #[test]

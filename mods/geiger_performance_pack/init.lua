@@ -14,8 +14,8 @@ if not ModAPI then
 end
 
 local MOD_ID = "geiger_performance_pack"
-local MOD_VERSION = "1.0.0"
-local MOD_BIOME_VER = 1
+local MOD_VERSION = "1.1.0"
+local MOD_BIOME_VER = 2
 local MOD_GC_VER = 1
 local MAX_ASSET_CACHE_ENTRIES = 8192
 
@@ -36,6 +36,7 @@ if type(suite) ~= "table" then
         status = {},
         stats = {
             biomeDecodes = 0,
+            nativeBiomeDecodes = 0,
             biomeFallbacks = 0,
             assetCacheClears = 0,
         },
@@ -44,7 +45,7 @@ if type(suite) ~= "table" then
 else
     suite.version = MOD_VERSION
     suite.status = suite.status or {}
-    suite.stats = suite.stats or { biomeDecodes = 0, biomeFallbacks = 0, assetCacheClears = 0 }
+    suite.stats = suite.stats or { biomeDecodes = 0, nativeBiomeDecodes = 0, biomeFallbacks = 0, assetCacheClears = 0 }
 end
 
 local function loadModChunk(relFilename)
@@ -184,6 +185,18 @@ do
             end
             return jsonMod
         end
+        local nativeDecodeFn = nil
+        local nativeDecodeChecked = false
+        local function getNativeDecodePacked()
+            if not nativeDecodeChecked then
+                nativeDecodeChecked = true
+                local okN, modN = pcall(require, "plugin.geiger_native")
+                if okN and type(modN) == "table" and type(modN.decode_biome_packed) == "function" then
+                    nativeDecodeFn = modN.decode_biome_packed
+                end
+            end
+            return nativeDecodeFn
+        end
 
         biome.decode = function(self, tile, ...)
             local gVer = _G.CURRENT_VERSION or (type(ModAPI) == "table" and ModAPI.gameVersion) or nil
@@ -199,9 +212,20 @@ do
             local okF, raw = pcall(gMain.file.load, gMain.file,
                 "lib/biome/map_biome/map_biome_v5_" .. tostring(tile.id) .. ".jsn",
                 system.ResourceDirectory)
-            local jm = okF and raw and getJson() or nil
-            local runs = jm and jm.decode(raw) or nil
-            local packed, parts = decodeBiomeRuns(runs)
+            local packed, parts
+            local natFn = (okF and type(raw) == "string") and getNativeDecodePacked() or nil
+            if natFn then
+                local okN, p, pt = pcall(natFn, raw)
+                if okN and p and pt then
+                    packed, parts = p, pt
+                    suite.stats.nativeBiomeDecodes = (suite.stats.nativeBiomeDecodes or 0) + 1
+                end
+            end
+            if not packed then
+                local jm = okF and raw and getJson() or nil
+                local runs = jm and jm.decode(raw) or nil
+                packed, parts = decodeBiomeRuns(runs)
+            end
             if not packed then
                 suite.stats.biomeFallbacks = (suite.stats.biomeFallbacks or 0) + 1
                 return baseDecode(self, tile, ...)
@@ -215,7 +239,7 @@ do
             suite.stats.biomeDecodes = (suite.stats.biomeDecodes or 0) + 1
         end
         biome._geigerFastDecodeVer = MOD_BIOME_VER
-        suite.status.biome = "active"
+        suite.status.biome = getNativeDecodePacked() and "native_v2" or "active"
         return biome
     end
 

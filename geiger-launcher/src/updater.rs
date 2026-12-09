@@ -2219,6 +2219,7 @@ mod tests {
         assert!(is_version_newer("1.7.5", "1.7.4"));
         assert!(is_version_newer("1.7.6", "1.7.5"));
         assert!(is_version_newer("1.7.7", "1.7.6"));
+        assert!(is_version_newer("1.7.8", "1.7.7"));
         assert!(is_version_newer("99.0.0", APP_VERSION));
     }
 
