@@ -1,4 +1,4 @@
--- Offline Item Spawner (Android) v1.1.1
+-- Offline Item Spawner (Android) v1.1.2
 -- Authentic vanilla leather-parchment Quartermaster Supply menu for 1.920.1.2+ on Android (offline saves only).
 local ModAPI = (...) or _G.ModAPI
 local MOD_ID = "item_spawner_android"
@@ -701,6 +701,10 @@ local function readSafeInsets()
             right = type(r) == "number" and max(0, r) or 0
         end
     end
+    local nw = tonumber(_G.NOTCH_WIDTH) or 0
+    if left == 0 and right == 0 and nw > 0 then
+        left, right = nw, nw
+    end
     return top, left, bottom, right
 end
 
@@ -711,8 +715,18 @@ local function getLiveScreenMetrics()
         local n = max(0, tonumber(simViewport.notch) or 0)
         return 0, 0, sw, sh, min(sw, sh * 16 / 9), min(sh, sw * 9 / 16), 0, n, 0, n
     end
-    local ox = tonumber(type(display) == "table" and display.screenOriginX) or 0
-    local oy = tonumber(type(display) == "table" and display.screenOriginY) or 0
+    -- Vanilla lib.utils.screen_fix shifts stage.x/y by screenOriginX/Y at boot; subtract stage/layer offsets
+    -- so stage-local origin starts at 0 while still tracking post-boot foldable/split-screen resizes.
+    local stage = (type(display) == "table" and type(display.getCurrentStage) == "function") and display.getCurrentStage() or nil
+    local stageX = (type(stage) == "table" and tonumber(stage.x)) or 0
+    local stageY = (type(stage) == "table" and tonumber(stage.y)) or 0
+    local layer = (type(ModAPI) == "table" and type(ModAPI._overlayLayer) == "table") and ModAPI._overlayLayer or nil
+    local layerX = (layer and layer ~= stage and tonumber(layer.x)) or 0
+    local layerY = (layer and layer ~= stage and tonumber(layer.y)) or 0
+    local rawOx = tonumber(type(display) == "table" and display.screenOriginX) or 0
+    local rawOy = tonumber(type(display) == "table" and display.screenOriginY) or 0
+    local ox = rawOx - stageX - layerX
+    local oy = rawOy - stageY - layerY
     local sw = tonumber(type(display) == "table" and display.actualContentWidth)
         or (tonumber(_G.SW) and _G.SW > 0 and _G.SW)
         or tonumber(type(display) == "table" and display.contentWidth)

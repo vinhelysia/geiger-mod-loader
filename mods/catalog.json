@@ -1591,16 +1591,16 @@
     {
       "id": "item_spawner_android",
       "name": "Offline Item Spawner (Android)",
-      "version": "1.1.1",
+      "version": "1.1.2",
       "author": "VinhElysia",
       "description": "Touch-first in-game item spawner mod menu built for Android phones and tablets (offline saves only). Features a draggable floating MOD button inside safe-area bounds, tap/swipe pagination, live search, category chips, large quantity pills, and instant offline inventory injection for all vanilla and modded items.",
       "kind": "folder",
       "entry": "init.lua",
       "dependencies": [],
-      "total_bytes": 85222,
+      "total_bytes": 86185,
       "zip_path": "mod_packages/item_spawner_android.zip",
-      "zip_size": 21277,
-      "zip_sha256": "e69e4b4068c9724ed729a71906682f1b4583d625b6dda059709a8dd48f847b91",
+      "zip_size": 21560,
+      "zip_sha256": "0414b8dda1b0ac210956a2dc521b35bd25798072e1a4bdf7bf485aba42481b16",
       "files": [
         {
           "path": "icon.png",
@@ -1610,7 +1610,7 @@
         {
           "path": "init.lua",
           "repo_path": "mods/item_spawner_android/init.lua",
-          "size": 81681
+          "size": 82644
         },
         {
           "path": "mod.json",
