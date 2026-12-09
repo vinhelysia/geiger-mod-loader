@@ -1,7 +1,8 @@
--- Offline Item Spawner (Android) v1.1.2
+-- Offline Item Spawner (Android) v1.2.0
 -- Authentic vanilla leather-parchment Quartermaster Supply menu for 1.920.1.2+ on Android (offline saves only).
 local ModAPI = (...) or _G.ModAPI
 local MOD_ID = "item_spawner_android"
+local MOD_VERSION = "1.2.0"
 
 local platform = (ModAPI and ModAPI.platform)
     or (type(system) == "table" and type(system.getInfo) == "function" and system.getInfo("platform"))
@@ -15,6 +16,7 @@ if (platform == "win32" or platform == "macos" or platform == "linux") and not _
 end
 
 local abs, ceil, floor, max, min = math.abs, math.ceil, math.floor, math.max, math.min
+local ui
 
 local function clamp(v, lo, hi)
     if v < lo then return lo end
@@ -94,9 +96,19 @@ local function isDeadPlaceholder(obj)
     return false
 end
 
+local function safeCheckCurrency(obj)
+    if type(obj) ~= "table" then return false end
+    if obj.isCurrency == true then return true end
+    if type(obj.checkCurrency) == "function" then
+        local ok, res = pcall(obj.checkCurrency, obj)
+        return ok and res == true
+    end
+    return false
+end
+
 local function classifyItem(obj)
     if type(obj) ~= "table" then return "other" end
-    if obj.isCaps or obj.isCurrency or (type(obj.checkCurrency) == "function" and obj:checkCurrency()) then
+    if obj.isCaps or safeCheckCurrency(obj) then
         return "currency"
     end
     local id = tostring(obj.id or "")
@@ -234,7 +246,7 @@ local function getOwnedCount(itemOrId)
         local okC, c = pcall(mainTbl.profile.getCaps, mainTbl.profile)
         if okC and type(c) == "number" then return max(0, floor(c)) end
     end
-    if obj and ((type(obj.checkCurrency) == "function" and obj:checkCurrency()) or obj.isCurrency)
+    if safeCheckCurrency(obj)
         and type(mainTbl.level) == "table" and type(mainTbl.level.getCurrency) == "function" then
         local okCur, curVal = pcall(mainTbl.level.getCurrency, mainTbl.level, itemId)
         if okCur and type(curVal) == "number" then return max(0, floor(curVal)) end
@@ -333,28 +345,47 @@ local function buildCatalog(showHidden)
                 local name = resolveItemName(obj)
                 local idLower = string.lower(obj.id)
                 local cat = classifyItem(obj)
+                local isDamaged = (cat == "transport" and idLower:find("_damaged$") ~= nil) or false
+                local rawPos = type(obj.posInList) == "number" and obj.posInList or 999999
+                -- Offset damaged vehicles past undamaged ones without breaking strict weak ordering across other categories.
+                local sortPos = (cat == "transport" and isDamaged) and (1000000 + rawPos) or rawPos
+                local equipKind, equipSlot = getEquipKind(obj)
                 out[#out + 1] = {
                     id = obj.id,
                     name = name,
                     nameLower = string.lower(name),
                     idLower = idLower,
                     category = cat,
-                    isDamaged = (cat == "transport" and idLower:find("_damaged$") ~= nil) or false,
+                    isDamaged = isDamaged,
                     rank = resolveItemRank(obj),
-                    pos = type(obj.posInList) == "number" and obj.posInList or 999999,
+                    pos = rawPos,
+                    sortPos = sortPos,
+                    equipKind = equipKind,
+                    equipSlot = equipSlot,
+                    isGroundItem = (obj.alwaysOnDrop == true and not obj.notDrop),
+                    shortTag = CAT_SHORT_TAG[cat] or "ITEM",
                     obj = obj,
                 }
             end
         end
     end
     table.sort(out, function(a, b)
-        if a.category == "transport" and b.category == "transport" and a.isDamaged ~= b.isDamaged then
-            return not a.isDamaged
-        end
-        if a.pos ~= b.pos then return a.pos < b.pos end
+        if a.sortPos ~= b.sortPos then return a.sortPos < b.sortPos end
         if a.nameLower ~= b.nameLower then return a.nameLower < b.nameLower end
         return a.idLower < b.idLower
     end)
+
+    local byCat = { all = out }
+    for _, c in ipairs(CATEGORY_LIST) do
+        if c.id ~= "all" then byCat[c.id] = {} end
+    end
+    for i = 1, #out do
+        local it = out[i]
+        local bucket = byCat[it.category]
+        if bucket then bucket[#bucket + 1] = it end
+    end
+    out._byCat = byCat
+
     catalogMemo[memoKey] = out
     return out
 end
@@ -363,9 +394,15 @@ local function filterCatalog(catalog, category, query)
     if type(catalog) ~= "table" then return {} end
     local cat = (type(category) == "string" and category ~= "") and category or "all"
     local q = type(query) == "string" and string.lower(query):gsub("^%s+", ""):gsub("%s+$", "") or ""
+    local source = (type(catalog._byCat) == "table" and catalog._byCat[cat]) or nil
+    if q == "" and source ~= nil then
+        return source
+    end
+    local scanList = source or catalog
     local out = {}
-    for _, item in ipairs(catalog) do
-        if cat == "all" or item.category == cat then
+    for i = 1, #scanList do
+        local item = scanList[i]
+        if source ~= nil or cat == "all" or item.category == cat then
             if q == "" or item.nameLower:find(q, 1, true) or item.idLower:find(q, 1, true) then
                 out[#out + 1] = item
             end
@@ -398,23 +435,36 @@ local function isInOfflineGame()
     if type(mainTbl.character) ~= "table" or type(mainTbl.character.get) ~= "function" then
         return false, "no_character"
     end
-    if mainTbl.character:get("online") == true then
-        return false, "online"
+    if _G.DAYR_OFFLINE_NO_GPGS ~= true then
+        local okOn, isOn = pcall(mainTbl.character.get, mainTbl.character, "online")
+        local hero = type(mainTbl.multiplayer) == "table" and mainTbl.multiplayer.hero or nil
+        local isAuthed = false
+        if type(hero) == "table" and type(hero.IsAuthorized) == "function" then
+            local okA, authed = pcall(hero.IsAuthorized, hero)
+            isAuthed = (okA and authed == true)
+        end
+        if (okOn and isOn == true) or isAuthed then
+            return false, "online"
+        end
     end
-    if mainTbl.character:get("inventory") == nil then
+    local okInv, invTbl = pcall(mainTbl.character.get, mainTbl.character, "inventory")
+    if not okInv or invTbl == nil then
         return false, "no_save"
     end
     if type(mainTbl.interface) ~= "table" or not mainTbl.interface.isCreated then
         return false, "no_hud"
     end
-    if type(mainTbl.cache) == "table" and type(mainTbl.cache.get) == "function" and mainTbl.cache:get("isBattle") == true then
-        return false, "battle"
+    if type(mainTbl.cache) == "table" and type(mainTbl.cache.get) == "function" then
+        local okB, isB = pcall(mainTbl.cache.get, mainTbl.cache, "isBattle")
+        if okB and isB == true then
+            return false, "battle"
+        end
     end
     if type(mainTbl.interface.getObj) == "function" then
-        for _, uiId in ipairs({ "main_menu", "loading", "loading_game", "profile", "game_new", "game_new_first", "battle_ui" }) do
-            local obj = mainTbl.interface:getObj(uiId)
-            if type(obj) == "table" and obj.isOpen then
-                return false, "menu"
+        for _, uiId in ipairs({ "main_menu", "loading_game", "game_new", "game_new_first", "battle_ui" }) do
+            local okObj, obj = pcall(mainTbl.interface.getObj, mainTbl.interface, uiId)
+            if okObj and type(obj) == "table" and obj.isOpen then
+                return false, "menu:" .. uiId
             end
         end
     end
@@ -547,7 +597,7 @@ local function spawnItem(itemObj, quantity)
             else
                 error("profile:addCaps unavailable")
             end
-        elseif (type(itemObj.checkCurrency) == "function" and itemObj:checkCurrency()) or itemObj.isCurrency then
+        elseif safeCheckCurrency(itemObj) then
             if type(mainTbl.level) == "table" and type(mainTbl.level.addCurrency) == "function" then
                 mainTbl.level:addCurrency(itemObj.id, qty)
             else
@@ -691,6 +741,10 @@ local function readSafeInsets()
         local n = max(0, tonumber(simViewport.notch) or 0)
         return 0, n, 0, n
     end
+    if type(ui) == "table" and type(ui.cachedInsets) == "table" then
+        local c = ui.cachedInsets
+        return c[1], c[2], c[3], c[4]
+    end
     local top, left, bottom, right = 0, 0, 0, 0
     if type(display) == "table" and type(display.getSafeAreaInsets) == "function" then
         local ok, t, l, b, r = pcall(display.getSafeAreaInsets)
@@ -704,6 +758,9 @@ local function readSafeInsets()
     local nw = tonumber(_G.NOTCH_WIDTH) or 0
     if left == 0 and right == 0 and nw > 0 then
         left, right = nw, nw
+    end
+    if type(ui) == "table" then
+        ui.cachedInsets = { top, left, bottom, right }
     end
     return top, left, bottom, right
 end
@@ -1018,9 +1075,14 @@ local function createSafeItemIcon(parentGroup, itemObj, boxSize, fallbackLabel)
     end
 
     if not created then
-        local path = (type(itemObj.getItemIcon) == "function" and itemObj:getItemIcon())
-            or itemObj.image
-            or ("image/items/" .. tostring(itemObj.imageFile or itemObj.id) .. ".png")
+        local path = nil
+        if type(itemObj.getItemIcon) == "function" then
+            local okIco, pIco = pcall(itemObj.getItemIcon, itemObj)
+            if okIco and type(pIco) == "string" and pIco ~= "" then
+                path = pIco
+            end
+        end
+        path = path or itemObj.image or ("image/items/" .. tostring(itemObj.imageFile or itemObj.id) .. ".png")
         local baseDir = nil
         if type(mainTbl) == "table" and type(mainTbl.images) == "table"
             and type(mainTbl.images.get) == "function" and mainTbl.images:get(path)
@@ -1065,7 +1127,7 @@ local function createSafeItemIcon(parentGroup, itemObj, boxSize, fallbackLabel)
     return holder
 end
 
-local ui = {
+ui = {
     isOpen = false,
     category = "all",
     query = "",
@@ -1078,8 +1140,17 @@ local ui = {
     statusText = "",
     statusColor = { 0.75, 0.88, 0.56 },
     rootGroup = nil,
-    bodyGroup = nil,
+    catsGroup = nil,
+    gridGroup = nil,
+    dockGroup = nil,
+    cardWidgets = {},
+    qtyPills = {},
+    spawnBtnTxt = nil,
     searchField = nil,
+    searchTimer = nil,
+    cachedInsets = nil,
+    lastDiagState = nil,
+    sentReadyDiag = false,
     floatBtn = nil,
     floatX = nil,
     floatY = nil,
@@ -1112,7 +1183,18 @@ local function getOverlayParent()
     return nil
 end
 
+local function cancelSearchTimer()
+    if ui.searchTimer then
+        local t = ui.searchTimer
+        ui.searchTimer = nil
+        if type(timer) == "table" and type(timer.cancel) == "function" then
+            pcall(timer.cancel, t)
+        end
+    end
+end
+
 local function destroySearchField()
+    cancelSearchTimer()
     if ui.searchField then
         local tf = ui.searchField
         ui.searchField = nil
@@ -1126,9 +1208,21 @@ local function destroySearchField()
 end
 
 local destroyMenu
+local rebuildCategories
+local rebuildDock
+local rebuildGridAndDock
 local rebuildBody
 local openMenu
 local updateFloatingButton
+local ensureResizeListener
+
+local function safeRemoveGroup(fieldName)
+    local g = ui[fieldName]
+    if g then
+        ui[fieldName] = nil
+        pcall(function() if g.removeSelf then g:removeSelf() end end)
+    end
+end
 
 local function buildSearchField(root, cx, cy, w, h)
     if type(native) ~= "table" or type(native.newTextField) ~= "function" then return nil end
@@ -1147,10 +1241,23 @@ local function buildSearchField(root, cx, cy, w, h)
         if not ui.isOpen then return end
         if e.phase == "editing" then
             ui.query = tostring(e.text or "")
-            refreshFiltered(true)
-            rebuildBody()
+            cancelSearchTimer()
+            if type(timer) == "table" and type(timer.performWithDelay) == "function" then
+                ui.searchTimer = timer.performWithDelay(80, function()
+                    ui.searchTimer = nil
+                    if not ui.isOpen then return end
+                    refreshFiltered(true)
+                    rebuildGridAndDock()
+                end)
+            else
+                refreshFiltered(true)
+                rebuildGridAndDock()
+            end
         elseif e.phase == "ended" or e.phase == "submitted" then
             ui.query = tostring((e.target and e.target.text) or ui.query or "")
+            cancelSearchTimer()
+            refreshFiltered(true)
+            rebuildGridAndDock()
             if e.phase == "submitted" then
                 pcall(function() native.setKeyboardFocus(nil) end)
             end
@@ -1162,33 +1269,28 @@ end
 destroyMenu = function()
     destroySearchField()
     ui.isOpen = false
-    if ui.rootGroup then
-        local g = ui.rootGroup
-        ui.rootGroup = nil
-        ui.bodyGroup = nil
-        pcall(function() if g.removeSelf then g:removeSelf() end end)
-    end
-    if type(Runtime) == "table" and type(Runtime.addEventListener) == "function" and not Runtime.__dayrSpawnerAndroidResize then
-        Runtime.__dayrSpawnerAndroidResize = true
-        Runtime:addEventListener("resize", function()
-            if ui.floatBtn then
-                local oldBtn = ui.floatBtn
-                ui.floatBtn = nil
-                pcall(function() if oldBtn.removeSelf then oldBtn:removeSelf() end end)
-            end
-            updateFloatingButton()
-            if ui.isOpen then
-                openMenu()
-            end
-        end)
-    end
+    ui.cardWidgets = {}
+    ui.qtyPills = {}
+    ui.spawnBtnTxt = nil
+    safeRemoveGroup("dockGroup")
+    safeRemoveGroup("gridGroup")
+    safeRemoveGroup("catsGroup")
+    safeRemoveGroup("rootGroup")
     updateFloatingButton()
 end
 
 -- ============================================================================
--- Modular Vanilla Sub-Views (Keeps Lua 5.1 Function Locals Compact)
+-- Modular Vanilla Sub-Views (3-Zone Split: Categories / Grid+Pager / Dock)
 -- ============================================================================
-local function buildCategoryChips(body, lay)
+rebuildCategories = function(lay)
+    if not ui.isOpen or not ui.rootGroup then return end
+    lay = lay or getActiveAndroidLayout()
+    safeRemoveGroup("catsGroup")
+
+    local catsGrp = display.newGroup()
+    ui.rootGroup:insert(catsGrp)
+    ui.catsGroup = catsGrp
+
     local colsCat = 6
     local chipGap = lay.innerPad * 0.50
     local chipW = (lay.gridW - chipGap * (colsCat - 1)) / colsCat
@@ -1202,7 +1304,7 @@ local function buildCategoryChips(body, lay)
         local cy = lay.catTop + (row + 0.5) * chipH + row * chipGap
         local active = ui.category == cat.id
 
-        makeVanillaButton(body, cx, cy, chipW, chipH, {
+        makeVanillaButton(catsGrp, cx, cy, chipW, chipH, {
             sprite = "image/interface/buttons/button_gray2_short.png",
             tint = active and { 0.745, 0.749, 0.341, 1 } or { 1.0, 0.820, 0.557, 0.96 },
             ink = { 0.11, 0.08, 0.04, 1 },
@@ -1213,10 +1315,35 @@ local function buildCategoryChips(body, lay)
             onTap = function()
                 ui.category = cat.id
                 refreshFiltered(true)
-                rebuildBody()
+                local activeLay = getActiveAndroidLayout()
+                rebuildCategories(activeLay)
+                rebuildGridAndDock(activeLay)
             end,
         })
     end
+end
+
+local function selectCardInPlace(itemEntry)
+    if not itemEntry then return end
+    ui.selectedItem = itemEntry
+    local selId = itemEntry.id
+    for i = 1, #ui.cardWidgets do
+        local w = ui.cardWidgets[i]
+        local isSel = (w.id == selId)
+        if w.qLight then w.qLight.isVisible = isSel end
+        if w.brFrame then w.brFrame.isVisible = isSel end
+        if w.footBand then
+            w.footBand:setFillColor(0.09, 0.06, 0.03, isSel and 0.92 or 0.84)
+        end
+        if w.lbl then
+            if isSel then
+                w.lbl:setFillColor(0.86, 1.0, 0.58, 1)
+            else
+                w.lbl:setFillColor(0.97, 0.91, 0.76, 1)
+            end
+        end
+    end
+    rebuildDock(getActiveAndroidLayout())
 end
 
 local function buildSingleSlotCard(body, lay, itemEntry, cx, cy, cellW, cellH, totalPages)
@@ -1245,11 +1372,15 @@ local function buildSingleSlotCard(body, lay, itemEntry, cx, cy, cellW, cellH, t
         if rarGlow then rarGlow.alpha = 0.46 end
     end
 
-    if isSel then
-        local qLight = newVanillaImage(card, "image/interface/light/quest_light.png", 0, 0, cellW * 0.96, cellH * 0.96)
-        if qLight then qLight.alpha = 0.46 end
-        local brFrame = newVanillaImage(card, "image/interface/bg/frame_bright.png", 0, 0, cellW * 1.02, cellH * 1.02)
-        if brFrame then brFrame:setFillColor(0.76, 1.0, 0.45, 0.96) end
+    local qLight = newVanillaImage(card, "image/interface/light/quest_light.png", 0, 0, cellW * 0.96, cellH * 0.96)
+    if qLight then
+        qLight.alpha = 0.46
+        qLight.isVisible = isSel
+    end
+    local brFrame = newVanillaImage(card, "image/interface/bg/frame_bright.png", 0, 0, cellW * 1.02, cellH * 1.02)
+    if brFrame then
+        brFrame:setFillColor(0.76, 1.0, 0.45, 0.96)
+        brFrame.isVisible = isSel
     end
 
     -- High-impact 76%-82% artwork sized per dayr-custom-ui
@@ -1260,7 +1391,10 @@ local function buildSingleSlotCard(body, lay, itemEntry, cx, cy, cellW, cellH, t
     -- Top price_plate.png equipped / owned / ground / category tag ribbon
     local equipped = isItemEquipped(itemEntry.obj)
     local owned = getOwnedCount(itemEntry.obj)
-    local isGroundItem = itemEntry.obj and itemEntry.obj.alwaysOnDrop and not itemEntry.obj.notDrop
+    local isGroundItem = itemEntry.isGroundItem
+    if isGroundItem == nil then
+        isGroundItem = itemEntry.obj and itemEntry.obj.alwaysOnDrop and not itemEntry.obj.notDrop
+    end
     local plateH = clamp(floor(cellH * 0.185), 14, 28)
     local plateW = cellW * 0.92
     local plateY = -cellH * 0.5 + plateH * 0.56
@@ -1277,7 +1411,7 @@ local function buildSingleSlotCard(body, lay, itemEntry, cx, cy, cellW, cellH, t
         topTagText = "OWN x" .. formatCompactCount(owned)
     else
         if topPlate then topPlate:setFillColor(1.0, 0.902, 0.706, 0.92) end
-        topTagText = CAT_SHORT_TAG[itemEntry.category] or "ITEM"
+        topTagText = itemEntry.shortTag or CAT_SHORT_TAG[itemEntry.category] or "ITEM"
     end
     local tagLbl = display.newText({
         parent = card,
@@ -1317,6 +1451,15 @@ local function buildSingleSlotCard(body, lay, itemEntry, cx, cy, cellW, cellH, t
         lbl:setFillColor(0.97, 0.91, 0.76, 1)
     end
 
+    ui.cardWidgets[#ui.cardWidgets + 1] = {
+        id = itemEntry.id,
+        entry = itemEntry,
+        qLight = qLight,
+        brFrame = brFrame,
+        footBand = footBand,
+        lbl = lbl,
+    }
+
     local tapStartX = nil
     card:addEventListener("touch", function(e)
         if e.phase == "began" then
@@ -1329,13 +1472,12 @@ local function buildSingleSlotCard(body, lay, itemEntry, cx, cy, cellW, cellH, t
                 local dx = e.x - tapStartX
                 if dx < -lay.shk * 0.06 and ui.page < totalPages then
                     ui.page = ui.page + 1
-                    rebuildBody()
+                    rebuildGridAndDock()
                 elseif dx > lay.shk * 0.06 and ui.page > 1 then
                     ui.page = ui.page - 1
-                    rebuildBody()
+                    rebuildGridAndDock()
                 else
-                    ui.selectedItem = itemEntry
-                    rebuildBody()
+                    selectCardInPlace(itemEntry)
                 end
             end
             tapStartX = nil
@@ -1373,10 +1515,10 @@ local function buildItemGrid(body, lay, pageItems, totalPages)
                 local dx = e.x - swipeStartX
                 if dx < -lay.shk * 0.06 and ui.page < totalPages then
                     ui.page = ui.page + 1
-                    rebuildBody()
+                    rebuildGridAndDock()
                 elseif dx > lay.shk * 0.06 and ui.page > 1 then
                     ui.page = ui.page - 1
-                    rebuildBody()
+                    rebuildGridAndDock()
                 end
             end
             swipeStartX = nil
@@ -1415,7 +1557,7 @@ local function buildItemGrid(body, lay, pageItems, totalPages)
     end
 end
 
-local function buildPaginationAndDock(body, lay, curPage, totalPages, totalMatched)
+local function buildPaginationBar(body, lay, curPage, totalPages, totalMatched)
     local navW = max(lay.shk * 0.15, lay.gridW * 0.19)
     local navH = lay.pageH * 0.88
     local canPrev = curPage > 1
@@ -1432,7 +1574,7 @@ local function buildPaginationAndDock(body, lay, curPage, totalPages, totalMatch
         onTap = function()
             if ui.page > 1 then
                 ui.page = ui.page - 1
-                rebuildBody()
+                rebuildGridAndDock()
             end
         end,
     })
@@ -1464,41 +1606,72 @@ local function buildPaginationAndDock(body, lay, curPage, totalPages, totalMatch
         onTap = function()
             if ui.page < totalPages then
                 ui.page = ui.page + 1
-                rebuildBody()
+                rebuildGridAndDock()
             end
         end,
     })
+end
+
+local function updateQtyInPlace(newQty)
+    ui.qty = clamp(floor(tonumber(newQty) or 1), 1, 99999999)
+    if ui.spawnBtnTxt then
+        pcall(function() ui.spawnBtnTxt.text = "SPAWN\nx" .. tostring(ui.qty) end)
+    end
+    for i = 1, #ui.qtyPills do
+        local pill = ui.qtyPills[i]
+        local active = (ui.qty == pill.value)
+        local r, g, b, a = active and 0.745 or 1.0, active and 0.749 or 0.820, active and 0.341 or 0.557, active and 1 or 0.96
+        if pill.tint then
+            pill.tint[1], pill.tint[2], pill.tint[3], pill.tint[4] = r, g, b, a
+        end
+        if pill.btnBg and pill.btnBg.setFillColor then
+            pcall(pill.btnBg.setFillColor, pill.btnBg, r, g, b, a)
+        end
+    end
+end
+
+rebuildDock = function(lay)
+    if not ui.isOpen or not ui.rootGroup then return end
+    lay = lay or getActiveAndroidLayout()
+    safeRemoveGroup("dockGroup")
+    ui.qtyPills = {}
+    ui.spawnBtnTxt = nil
+
+    local dockGrp = display.newGroup()
+    ui.rootGroup:insert(dockGrp)
+    ui.dockGroup = dockGrp
 
     -- Bottom Quartermaster Dock (name_bg.png + leather trim + selected slot + qty pills + button1_green SPAWN)
-    local dockBg = newVanillaImage(body, "image/interface/bg/name_bg.png", lay.cx, lay.dockY, lay.gridW, lay.dockH)
+    local dockBg = newVanillaImage(dockGrp, "image/interface/bg/name_bg.png", lay.cx, lay.dockY, lay.gridW, lay.dockH)
     if dockBg then
         dockBg:setFillColor(0.20, 0.13, 0.06, 0.94)
     else
-        dockBg = display.newRect(body, lay.cx, lay.dockY, lay.gridW, lay.dockH)
+        dockBg = display.newRect(dockGrp, lay.cx, lay.dockY, lay.gridW, lay.dockH)
         dockBg:setFillColor(0.18, 0.12, 0.06, 0.94)
     end
-    local dockTrim = newVanillaImage(body, "image/texture/edge_leather.png", lay.cx, lay.dockY - lay.dockH * 0.5 + 3, lay.gridW, max(5, 6 * lay.U))
+    local dockTrim = newVanillaImage(dockGrp, "image/texture/edge_leather.png", lay.cx, lay.dockY - lay.dockH * 0.5 + 3, lay.gridW, max(5, 6 * lay.U))
     if dockTrim then dockTrim.yScale = -1 end
 
     local dockLeft = lay.cx - lay.gridW * 0.5 + lay.innerPad
     local sel = ui.selectedItem
-    local canEquipSel = sel and (getEquipKind(sel.obj) ~= nil) or false
+    local equipKind = sel and (sel.equipKind or getEquipKind(sel.obj)) or nil
+    local canEquipSel = (equipKind ~= nil)
     local infoW = canEquipSel and (lay.gridW * 0.28) or (lay.gridW * 0.30)
     if sel then
         local slotS = lay.dockH * 0.78
         local slotX = dockLeft + slotS * 0.5
         local selRank = sel.rank or resolveItemRank(sel.obj)
-        local miniFrame = newVanillaImage(body, "image/interface/item_rarity/slot_bg_ragged_r" .. tostring(selRank) .. ".png", slotX, lay.dockY, slotS, slotS)
+        local miniFrame = newVanillaImage(dockGrp, "image/interface/item_rarity/slot_bg_ragged_r" .. tostring(selRank) .. ".png", slotX, lay.dockY, slotS, slotS)
         if not miniFrame then
-            newVanillaImage(body, "image/interface/bg/slot_bg_ragged.png", slotX, lay.dockY, slotS, slotS)
+            newVanillaImage(dockGrp, "image/interface/bg/slot_bg_ragged.png", slotX, lay.dockY, slotS, slotS)
         end
-        local ih = createSafeItemIcon(body, sel.obj, slotS * 0.84, sel.name)
+        local ih = createSafeItemIcon(dockGrp, sel.obj, slotS * 0.84, sel.name)
         ih.x, ih.y = slotX, lay.dockY
 
         local tx = dockLeft + slotS + lay.innerPad * 0.70
         local tw = max(60, infoW - slotS - lay.innerPad)
         local nTxt = display.newText({
-            parent = body,
+            parent = dockGrp,
             text = sel.name,
             x = tx + tw * 0.5,
             y = lay.dockY - lay.dockH * 0.20,
@@ -1517,7 +1690,7 @@ local function buildPaginationAndDock(body, lay, curPage, totalPages, totalMatch
             or ("ID: " .. sel.id .. eqTag)
         local stLine = ui.statusText ~= "" and ui.statusText or defaultLine
         local sTxt = display.newText({
-            parent = body,
+            parent = dockGrp,
             text = stLine,
             x = tx + tw * 0.5,
             y = lay.dockY + lay.dockH * 0.23,
@@ -1536,7 +1709,7 @@ local function buildPaginationAndDock(body, lay, curPage, totalPages, totalMatch
 
     local spawnW = canEquipSel and max(lay.shk * 0.165, lay.gridW * 0.165) or max(lay.shk * 0.20, lay.gridW * 0.21)
     local spawnX = lay.cx + lay.gridW * 0.5 - lay.innerPad - spawnW * 0.5
-    makeVanillaButton(body, spawnX, lay.dockY, spawnW, lay.dockH * 0.78, {
+    local _, _, spawnTxt = makeVanillaButton(dockGrp, spawnX, lay.dockY, spawnW, lay.dockH * 0.78, {
         sprite = "image/interface/buttons/button1_green.png",
         tint = { 1, 1, 1, 1 },
         ink = { 0.09, 0.11, 0.04, 1 },
@@ -1545,16 +1718,17 @@ local function buildPaginationAndDock(body, lay, curPage, totalPages, totalMatch
         onTap = function()
             local ok, msg = spawnItem(ui.selectedItem and ui.selectedItem.obj, ui.qty)
             setStatus(msg, not ok)
-            rebuildBody()
+            rebuildGridAndDock()
         end,
     })
+    ui.spawnBtnTxt = spawnTxt
 
     local actionLeftEdge = spawnX - spawnW * 0.5
     if canEquipSel then
         local isEq = isItemEquipped(sel.obj)
         local equipW = max(lay.shk * 0.135, lay.gridW * 0.132)
         local equipX = actionLeftEdge - lay.innerPad * 0.55 - equipW * 0.5
-        makeVanillaButton(body, equipX, lay.dockY, equipW, lay.dockH * 0.78, {
+        makeVanillaButton(dockGrp, equipX, lay.dockY, equipW, lay.dockH * 0.78, {
             sprite = "image/interface/buttons/button_gray2_short.png",
             tint = isEq and { 0.745, 0.749, 0.341, 1 } or { 1.0, 0.820, 0.557, 1 },
             ink = { 0.11, 0.08, 0.04, 1 },
@@ -1563,7 +1737,7 @@ local function buildPaginationAndDock(body, lay, curPage, totalPages, totalMatch
             onTap = function()
                 local okE, msgE = toggleEquipItem(ui.selectedItem and ui.selectedItem.obj)
                 setStatus(msgE, not okE)
-                rebuildBody()
+                rebuildGridAndDock()
             end,
         })
         actionLeftEdge = equipX - equipW * 0.5
@@ -1585,65 +1759,67 @@ local function buildPaginationAndDock(body, lay, curPage, totalPages, totalMatch
         local px = pillsLeft + (col + 0.5) * pW + col * pGap
         local py = pRow1Y + row * (pH + pGap)
         local active = ui.qty == preset.value
-        makeVanillaButton(body, px, py, pW, pH, {
+        local pillTint = active and { 0.745, 0.749, 0.341, 1 } or { 1.0, 0.820, 0.557, 0.96 }
+        local _, pillBg = makeVanillaButton(dockGrp, px, py, pW, pH, {
             sprite = "image/interface/buttons/button_gray2_short.png",
-            tint = active and { 0.745, 0.749, 0.341, 1 } or { 1.0, 0.820, 0.557, 0.96 },
+            tint = pillTint,
             ink = { 0.11, 0.08, 0.04, 1 },
             label = preset.label,
             fontSize = pillFontSz,
             onTap = function()
-                ui.qty = preset.value
-                rebuildBody()
+                updateQtyInPlace(preset.value)
             end,
         })
+        ui.qtyPills[#ui.qtyPills + 1] = { btnBg = pillBg, tint = pillTint, value = preset.value }
     end
 
     local r2Y = pRow1Y + pH + pGap
     local pm3X = pillsLeft + 2.5 * pW + 2 * pGap
     local pm4X = pillsLeft + 3.5 * pW + 3 * pGap
-    makeVanillaButton(body, pm3X, r2Y, pW, pH, {
+    makeVanillaButton(dockGrp, pm3X, r2Y, pW, pH, {
         sprite = "image/interface/buttons/button_gray2_short.png",
         tint = { 0.94, 0.76, 0.50, 0.96 },
         ink = { 0.11, 0.08, 0.04, 1 },
         label = "-1",
         fontSize = pillFontSz,
         onTap = function()
-            ui.qty = max(1, ui.qty - 1)
-            rebuildBody()
+            updateQtyInPlace(ui.qty - 1)
         end,
     })
-    makeVanillaButton(body, pm4X, r2Y, pW, pH, {
+    makeVanillaButton(dockGrp, pm4X, r2Y, pW, pH, {
         sprite = "image/interface/buttons/button_gray2_short.png",
         tint = { 0.94, 0.76, 0.50, 0.96 },
         ink = { 0.11, 0.08, 0.04, 1 },
         label = "+1",
         fontSize = pillFontSz,
         onTap = function()
-            ui.qty = min(99999999, ui.qty + 1)
-            rebuildBody()
+            updateQtyInPlace(ui.qty + 1)
         end,
     })
 end
 
-rebuildBody = function()
+rebuildGridAndDock = function(lay)
     if not ui.isOpen or not ui.rootGroup then return end
-    if ui.bodyGroup then
-        local old = ui.bodyGroup
-        ui.bodyGroup = nil
-        pcall(function() if old.removeSelf then old:removeSelf() end end)
-    end
+    lay = lay or getActiveAndroidLayout()
+    safeRemoveGroup("gridGroup")
+    ui.cardWidgets = {}
 
-    local lay = getActiveAndroidLayout()
+    local gridGrp = display.newGroup()
+    ui.rootGroup:insert(gridGrp)
+    ui.gridGroup = gridGrp
 
-    local body = display.newGroup()
-    ui.rootGroup:insert(body)
-    ui.bodyGroup = body
-
-    buildCategoryChips(body, lay)
     local pageItems, curPage, totalPages, totalMatched = paginate(ui.filtered, ui.page, lay.cols * lay.rows)
     ui.page = curPage
-    buildItemGrid(body, lay, pageItems, totalPages)
-    buildPaginationAndDock(body, lay, curPage, totalPages, totalMatched)
+    buildItemGrid(gridGrp, lay, pageItems, totalPages)
+    buildPaginationBar(gridGrp, lay, curPage, totalPages, totalMatched)
+    rebuildDock(lay)
+end
+
+rebuildBody = function()
+    if not ui.isOpen or not ui.rootGroup then return end
+    local lay = getActiveAndroidLayout()
+    rebuildCategories(lay)
+    rebuildGridAndDock(lay)
 end
 
 openMenu = function()
@@ -1658,135 +1834,147 @@ openMenu = function()
     if not parent then return false end
 
     destroyMenu()
-    ui.isOpen = true
-    ui.catalog = buildCatalog(ui.showHidden)
-    refreshFiltered(false)
 
-    local lay = getActiveAndroidLayout()
-    local sw, sh = lay.sw, lay.sh
-
-    local root = display.newGroup()
-    parent:insert(root)
-    ui.rootGroup = root
-
-    local netScrim = newVanillaImage(root, "image/texture/bg_net.jpg", lay.cx, lay.cy, sw * 1.6, sh * 1.6)
-    if netScrim then
-        netScrim:setFillColor(0.8, 0.8, 0.8, 0.90)
-    else
-        netScrim = display.newRect(root, lay.cx, lay.cy, sw * 2.2, sh * 2.2)
-        netScrim:setFillColor(0, 0, 0, 0.68)
-    end
-    netScrim:addEventListener("touch", function() return true end)
-    netScrim:addEventListener("tap", function() return true end)
-
-    buildVanillaLeatherSheet(root, lay.cx, lay.cy, lay.panelW, lay.panelH, lay.U)
-
-    -- Header Ribbon (name_bg.png + emblem + currency_bg3.png search field + vanilla buttons)
-    local hdrRibbon = newVanillaImage(root, "image/interface/bg/name_bg.png", lay.cx, lay.topY, lay.gridW, lay.topH)
-    if hdrRibbon then
-        hdrRibbon:setFillColor(0.22, 0.14, 0.07, 0.92)
-    else
-        hdrRibbon = display.newRect(root, lay.cx, lay.topY, lay.gridW, lay.topH)
-        hdrRibbon:setFillColor(0.22, 0.14, 0.07, 0.92)
+    local okCat, catErr = xpcall(function()
+        ui.catalog = buildCatalog(ui.showHidden)
+        refreshFiltered(false)
+    end, debug.traceback)
+    if not okCat then
+        if ModAPI and ModAPI.log then
+            ModAPI.log(MOD_ID .. ": openMenu catalog error: " .. tostring(catErr))
+        end
+        ui.isOpen = false
+        updateFloatingButton()
+        return false
     end
 
-    local hdrLeft = lay.cx - lay.gridW * 0.5 + lay.innerPad
-    local starSz = floor(lay.topH * 0.52)
-    local starIc = newVanillaImage(root, "image/interface/icon/icon_star.png", hdrLeft + starSz * 0.5, lay.topY, starSz, starSz)
-    if starIc then starIc:setFillColor(0.98, 0.88, 0.56, 0.96) end
+    local okBuild, buildErr = xpcall(function()
+        local lay = getActiveAndroidLayout()
+        local sw, sh = lay.sw, lay.sh
 
-    local titleStr = (lay.gridW < 540) and "SUPPLY" or "SUPPLY DEPOT"
-    local titleX = hdrLeft + starSz + lay.innerPad * 0.45
-    local titleTxt = display.newText({
-        parent = root,
-        text = titleStr,
-        x = titleX,
-        y = lay.topY,
-        font = fontTitle(),
-        fontSize = clamp(floor(lay.topH * 0.36), 11, 22),
-    })
-    pcall(function() titleTxt.anchorX = 0 end)
-    titleTxt:setFillColor(1.0, 0.92, 0.74)
+        local root = display.newGroup()
+        parent:insert(root)
+        ui.rootGroup = root
 
-    -- Close button (button2.png + shop_button2.png chalk X)
-    local closeSize = lay.topH * 0.80
-    local closeX = lay.cx + lay.gridW * 0.5 - lay.innerPad * 0.5 - closeSize * 0.5
-    local closeGrp = makeVanillaButton(root, closeX, lay.topY, closeSize, closeSize, {
-        sprite = "image/interface/buttons/button2.png",
-        tint = { 0.82, 0.36, 0.30, 1 },
-        onTap = destroyMenu,
-    })
-    local xGlyph = newVanillaImage(closeGrp, "image/interface/buttons/shop_button2.png", 0, 0, closeSize * 0.58, closeSize * 0.58)
-    if not xGlyph then
-        local xTxt = display.newText(closeGrp, "X", 0, 0, fontTitle(), max(12, floor(closeSize * 0.46)))
-        xTxt:setFillColor(0.98, 0.90, 0.78)
-    end
+        local netScrim = newVanillaImage(root, "image/texture/bg_net.jpg", lay.cx, lay.cy, sw * 1.6, sh * 1.6)
+        if netScrim then
+            netScrim:setFillColor(0.8, 0.8, 0.8, 0.90)
+        else
+            netScrim = display.newRect(root, lay.cx, lay.cy, sw * 2.2, sh * 2.2)
+            netScrim:setFillColor(0, 0, 0, 0.68)
+        end
+        netScrim:addEventListener("touch", function() return true end)
+        netScrim:addEventListener("tap", function() return true end)
 
-    local hidW = max(68, lay.shk * 0.14, lay.gridW * 0.125)
-    local hidX = closeX - closeSize * 0.5 - lay.innerPad * 0.5 - hidW * 0.5
-    makeVanillaButton(root, hidX, lay.topY, hidW, closeSize * 0.94, {
-        sprite = "image/interface/buttons/button_gray2_short.png",
-        tint = ui.showHidden and { 0.745, 0.749, 0.341, 1 } or { 1.0, 0.820, 0.557, 0.95 },
-        ink = { 0.11, 0.08, 0.04, 1 },
-        icon = ui.showHidden and "image/interface/icon/icon_eye_show.png" or "image/interface/icon/icon_eye_hide.png",
-        label = ui.showHidden and "HID: ON" or "HID: OFF",
-        fontSize = clamp(floor(closeSize * 0.34), 9.5, 16),
-        onTap = function()
-            ui.showHidden = not ui.showHidden
-            ui.catalog = buildCatalog(ui.showHidden)
-            refreshFiltered(true)
-            openMenu()
-        end,
-    })
+        buildVanillaLeatherSheet(root, lay.cx, lay.cy, lay.panelW, lay.panelH, lay.U)
 
-    local clrW = closeSize
-    local clrX = hidX - hidW * 0.5 - lay.innerPad * 0.45 - clrW * 0.5
-    makeVanillaButton(root, clrX, lay.topY, clrW, closeSize * 0.94, {
-        sprite = "image/interface/buttons/button_gray2_square.png",
-        tint = { 0.96, 0.80, 0.54, 0.96 },
-        ink = { 0.11, 0.08, 0.04, 1 },
-        icon = "image/interface/icon/icon_clear.png",
-        onTap = function()
-            ui.query = ""
-            if ui.searchField then pcall(function() ui.searchField.text = "" end) end
-            refreshFiltered(true)
-            rebuildBody()
-        end,
-    })
+        -- Header Ribbon (name_bg.png + emblem + currency_bg3.png search field + vanilla buttons)
+        local hdrRibbon = newVanillaImage(root, "image/interface/bg/name_bg.png", lay.cx, lay.topY, lay.gridW, lay.topH)
+        if hdrRibbon then
+            hdrRibbon:setFillColor(0.22, 0.14, 0.07, 0.92)
+        else
+            hdrRibbon = display.newRect(root, lay.cx, lay.topY, lay.gridW, lay.topH)
+            hdrRibbon:setFillColor(0.22, 0.14, 0.07, 0.92)
+        end
 
-    local titleRight = titleX + (tonumber(titleTxt.width) or (lay.shk * 0.24))
-    local searchRight = clrX - clrW * 0.5 - lay.innerPad * 0.55
-    local searchLeft = max(hdrLeft + starSz + lay.shk * 0.22, titleRight + lay.innerPad * 0.65)
-    local searchW = max(84, searchRight - searchLeft)
-    local searchCX = (searchLeft + searchRight) * 0.5
-    local searchH = lay.topH * 0.76
-    local searchPlate = newVanillaImage(root, "image/interface/bg/currency_bg3.png", searchCX, lay.topY, searchW, searchH)
-    if not searchPlate then
-        searchPlate = display.newRect(root, searchCX, lay.topY, searchW, searchH)
-        searchPlate:setFillColor(0.10, 0.08, 0.04, 0.94)
-    end
-    local sIconSz = floor(searchH * 0.54)
-    local sIcon = newVanillaImage(root, "image/interface/icon/icon_search.png", searchLeft + sIconSz * 0.82, lay.topY, sIconSz, sIconSz)
-    if sIcon then sIcon:setFillColor(0.94, 0.84, 0.58, 0.90) end
+        local hdrLeft = lay.cx - lay.gridW * 0.5 + lay.innerPad
+        local starSz = floor(lay.topH * 0.52)
+        local starIc = newVanillaImage(root, "image/interface/icon/icon_star.png", hdrLeft + starSz * 0.5, lay.topY, starSz, starSz)
+        if starIc then starIc:setFillColor(0.98, 0.88, 0.56, 0.96) end
 
-    local fieldLeft = searchLeft + sIconSz * 1.70
-    local fieldW = max(80, searchRight - fieldLeft - 10)
-    ui.searchField = buildSearchField(root, fieldLeft + fieldW * 0.5, lay.topY, fieldW, searchH * 0.82)
-    rebuildBody()
-    if type(Runtime) == "table" and type(Runtime.addEventListener) == "function" and not Runtime.__dayrSpawnerAndroidResize then
-        Runtime.__dayrSpawnerAndroidResize = true
-        Runtime:addEventListener("resize", function()
-            if ui.floatBtn then
-                local oldBtn = ui.floatBtn
-                ui.floatBtn = nil
-                pcall(function() if oldBtn.removeSelf then oldBtn:removeSelf() end end)
-            end
-            updateFloatingButton()
-            if ui.isOpen then
+        local titleStr = (lay.gridW < 540) and "SUPPLY" or "SUPPLY DEPOT"
+        local titleX = hdrLeft + starSz + lay.innerPad * 0.45
+        local titleTxt = display.newText({
+            parent = root,
+            text = titleStr,
+            x = titleX,
+            y = lay.topY,
+            font = fontTitle(),
+            fontSize = clamp(floor(lay.topH * 0.36), 11, 22),
+        })
+        pcall(function() titleTxt.anchorX = 0 end)
+        titleTxt:setFillColor(1.0, 0.92, 0.74)
+
+        -- Close button (button2.png + shop_button2.png chalk X)
+        local closeSize = lay.topH * 0.80
+        local closeX = lay.cx + lay.gridW * 0.5 - lay.innerPad * 0.5 - closeSize * 0.5
+        local closeGrp = makeVanillaButton(root, closeX, lay.topY, closeSize, closeSize, {
+            sprite = "image/interface/buttons/button2.png",
+            tint = { 0.82, 0.36, 0.30, 1 },
+            onTap = destroyMenu,
+        })
+        local xGlyph = newVanillaImage(closeGrp, "image/interface/buttons/shop_button2.png", 0, 0, closeSize * 0.58, closeSize * 0.58)
+        if not xGlyph then
+            local xTxt = display.newText(closeGrp, "X", 0, 0, fontTitle(), max(12, floor(closeSize * 0.46)))
+            xTxt:setFillColor(0.98, 0.90, 0.78)
+        end
+
+        local hidW = max(68, lay.shk * 0.14, lay.gridW * 0.125)
+        local hidX = closeX - closeSize * 0.5 - lay.innerPad * 0.5 - hidW * 0.5
+        makeVanillaButton(root, hidX, lay.topY, hidW, closeSize * 0.94, {
+            sprite = "image/interface/buttons/button_gray2_short.png",
+            tint = ui.showHidden and { 0.745, 0.749, 0.341, 1 } or { 1.0, 0.820, 0.557, 0.95 },
+            ink = { 0.11, 0.08, 0.04, 1 },
+            icon = ui.showHidden and "image/interface/icon/icon_eye_show.png" or "image/interface/icon/icon_eye_hide.png",
+            label = ui.showHidden and "HID: ON" or "HID: OFF",
+            fontSize = clamp(floor(closeSize * 0.34), 9.5, 16),
+            onTap = function()
+                ui.showHidden = not ui.showHidden
+                ui.catalog = buildCatalog(ui.showHidden)
+                refreshFiltered(true)
                 openMenu()
-            end
-        end)
+            end,
+        })
+
+        local clrW = closeSize
+        local clrX = hidX - hidW * 0.5 - lay.innerPad * 0.45 - clrW * 0.5
+        makeVanillaButton(root, clrX, lay.topY, clrW, closeSize * 0.94, {
+            sprite = "image/interface/buttons/button_gray2_square.png",
+            tint = { 0.96, 0.80, 0.54, 0.96 },
+            ink = { 0.11, 0.08, 0.04, 1 },
+            icon = "image/interface/icon/icon_clear.png",
+            onTap = function()
+                cancelSearchTimer()
+                ui.query = ""
+                if ui.searchField then pcall(function() ui.searchField.text = "" end) end
+                refreshFiltered(true)
+                rebuildGridAndDock()
+            end,
+        })
+
+        local titleRight = titleX + (tonumber(titleTxt.width) or (lay.shk * 0.24))
+        local searchRight = clrX - clrW * 0.5 - lay.innerPad * 0.55
+        local searchLeft = max(hdrLeft + starSz + lay.shk * 0.22, titleRight + lay.innerPad * 0.65)
+        local searchW = max(84, searchRight - searchLeft)
+        local searchCX = (searchLeft + searchRight) * 0.5
+        local searchH = lay.topH * 0.76
+        local searchPlate = newVanillaImage(root, "image/interface/bg/currency_bg3.png", searchCX, lay.topY, searchW, searchH)
+        if not searchPlate then
+            searchPlate = display.newRect(root, searchCX, lay.topY, searchW, searchH)
+            searchPlate:setFillColor(0.10, 0.08, 0.04, 0.94)
+        end
+        local sIconSz = floor(searchH * 0.54)
+        local sIcon = newVanillaImage(root, "image/interface/icon/icon_search.png", searchLeft + sIconSz * 0.82, lay.topY, sIconSz, sIconSz)
+        if sIcon then sIcon:setFillColor(0.94, 0.84, 0.58, 0.90) end
+
+        local fieldLeft = searchLeft + sIconSz * 1.70
+        local fieldW = max(80, searchRight - fieldLeft - 10)
+        ui.searchField = buildSearchField(root, fieldLeft + fieldW * 0.5, lay.topY, fieldW, searchH * 0.82)
+
+        ui.isOpen = true
+        rebuildCategories(lay)
+        rebuildGridAndDock(lay)
+    end, debug.traceback)
+
+    if not okBuild then
+        if ModAPI and ModAPI.log then
+            ModAPI.log(MOD_ID .. ": openMenu UI error: " .. tostring(buildErr))
+        end
+        destroyMenu()
+        return false
     end
+
+    ensureResizeListener()
     updateFloatingButton()
     return true
 end
@@ -1799,8 +1987,27 @@ local function toggleMenu()
     end
 end
 
+local function ensureTopZOrder(parent)
+    local stage = (type(display) == "table" and type(display.getCurrentStage) == "function") and display.getCurrentStage() or nil
+    if stage and stage ~= parent and type(stage.numChildren) == "number" and stage[stage.numChildren] ~= parent then
+        pcall(function() parent:toFront() end)
+    end
+    local frontTarget = ui.isOpen and ui.rootGroup or ui.floatBtn
+    if frontTarget and frontTarget.parent == parent and type(parent.numChildren) == "number" and parent[parent.numChildren] ~= frontTarget then
+        pcall(function() frontTarget:toFront() end)
+    end
+end
+
 updateFloatingButton = function()
-    local ready = isInOfflineGame()
+    local ready, reason = isInOfflineGame()
+    local stateSig = ready and "ok" or ("wait:" .. tostring(reason))
+    if stateSig ~= ui.lastDiagState then
+        ui.lastDiagState = stateSig
+        if ModAPI and ModAPI.log then
+            ModAPI.log(string.format("%s v%s: state=%s (noGpgs=%s)",
+                MOD_ID, MOD_VERSION, stateSig, tostring(_G.DAYR_OFFLINE_NO_GPGS == true)))
+        end
+    end
     if not ready then
         if ui.isOpen then destroyMenu() end
         if ui.floatBtn then ui.floatBtn.isVisible = false end
@@ -1816,7 +2023,11 @@ updateFloatingButton = function()
     if maxX < minX then maxX = minX end
     if maxY < minY then maxY = minY end
 
-    if not ui.floatBtn or ui.floatBtn.removeSelf == nil then
+    if not ui.floatBtn or ui.floatBtn.removeSelf == nil or ui.floatBtn.parent ~= parent then
+        if ui.floatBtn and ui.floatBtn.removeSelf then
+            pcall(function() ui.floatBtn:removeSelf() end)
+            ui.floatBtn = nil
+        end
         ui.floatX = clamp(ui.floatX or (minX + shk * 0.02), minX, maxX)
         ui.floatY = clamp(ui.floatY or (oy + sh * 0.24), minY, maxY)
 
@@ -1900,7 +2111,39 @@ updateFloatingButton = function()
         ui.floatY = clamp(ui.floatY or ui.floatBtn.y or minY, minY, maxY)
         ui.floatBtn.x, ui.floatBtn.y = ui.floatX, ui.floatY
     end
+
+    -- Self-heal if external stage/parent transform moved the button outside physical screen bounds
+    if not simViewport and type(ui.floatBtn.localToContent) == "function" then
+        local okLc, cxContent, cyContent = pcall(ui.floatBtn.localToContent, ui.floatBtn, 0, 0)
+        if okLc and type(cxContent) == "number" and type(cyContent) == "number" then
+            local rawOx = tonumber(type(display) == "table" and display.screenOriginX) or 0
+            local rawOy = tonumber(type(display) == "table" and display.screenOriginY) or 0
+            local loX, hiX = rawOx + lIn + r + 8, rawOx + sw - rIn - r - 8
+            local loY, hiY = rawOy + tIn + r + 8, rawOy + sh - bIn - r - 8
+            if hiX >= loX and (cxContent < loX or cxContent > hiX) then
+                ui.floatX = ui.floatX + (clamp(cxContent, loX, hiX) - cxContent)
+                ui.floatBtn.x = ui.floatX
+            end
+            if hiY >= loY and (cyContent < loY or cyContent > hiY) then
+                ui.floatY = ui.floatY + (clamp(cyContent, loY, hiY) - cyContent)
+                ui.floatBtn.y = ui.floatY
+            end
+        end
+    end
+
     ui.floatBtn.isVisible = not ui.isOpen
+    ensureTopZOrder(parent)
+
+    if not ui.sentReadyDiag then
+        ui.sentReadyDiag = true
+        if ModAPI and ModAPI.log then
+            ModAPI.log(string.format("%s v%s: ready floatBtn=(%.1f,%.1f) screen=(%.0fx%.0f ox=%.1f insets=%.0f,%.0f)",
+                MOD_ID, MOD_VERSION, ui.floatX or 0, ui.floatY or 0, sw, sh, ox, lIn, rIn))
+        end
+        if ModAPI and type(ModAPI._sendDiagReport) == "function" then
+            pcall(ModAPI._sendDiagReport, "spawner_ready")
+        end
+    end
 end
 
 _G.__dayr_spawner_android_api = {
@@ -1933,7 +2176,7 @@ _G.__dayr_spawner_android_api = {
                 if entry.id == itemId then
                     ui.selectedItem = entry
                     ui.page = floor((idx - 1) / pageSize) + 1
-                    rebuildBody()
+                    rebuildGridAndDock(lay)
                     return true
                 end
             end
@@ -1946,6 +2189,7 @@ _G.__dayr_spawner_android_api = {
         else
             simViewport = nil
         end
+        ui.cachedInsets = nil
         if ui.floatBtn then
             local oldBtn = ui.floatBtn
             ui.floatBtn = nil
@@ -1958,6 +2202,157 @@ _G.__dayr_spawner_android_api = {
     end,
     getUiState = function() return ui end,
 }
+
+-- ============================================================================
+-- Native Backpack Header Shortcut (+ SUPPLY) & Lifecycle Hooks
+-- ============================================================================
+local function syncInventorySupplyButton(invUi)
+    if type(invUi) ~= "table" or type(display) ~= "table" or type(display.newGroup) ~= "function" then
+        return
+    end
+    local ready = isInOfflineGame()
+    local btn = invUi._geigerSupplyBtn
+    if not ready then
+        if type(btn) == "table" and btn.removeSelf then
+            btn.isVisible = false
+        end
+        return
+    end
+    local dropAll = invUi.dropAll
+    local workload = invUi.workload
+    local sorting = invUi.sorting
+    local anchorLeft = (type(dropAll) == "table" and type(dropAll.parent) == "table") and dropAll
+        or ((type(sorting) == "table" and type(sorting.parent) == "table") and sorting or nil)
+    local parentGrp = (anchorLeft and anchorLeft.parent) or invUi.group
+    if type(parentGrp) ~= "table" or type(parentGrp.insert) ~= "function" then
+        return
+    end
+    local shk = tonumber(_G.SHK) or 720
+    local bw, bh, bx, by
+    if type(dropAll) == "table" and type(workload) == "table"
+        and dropAll.parent == parentGrp and workload.parent == parentGrp then
+        local leftEdge = (tonumber(dropAll.x) or -159) + (tonumber(dropAll.width) or 280) * 0.5
+        local rightEdge = (tonumber(workload.x) or 434) - (tonumber(workload.width) or 302) * 0.5
+        local gap = rightEdge - leftEdge
+        if gap < 60 then
+            if type(btn) == "table" and btn.removeSelf then
+                btn.isVisible = false
+            end
+            return
+        end
+        bw = clamp(math.min(gap - 24, shk * 0.185), 88, 210)
+        bh = clamp(shk * 0.066, 28, 74)
+        bx = (leftEdge + rightEdge) * 0.5
+        by = tonumber(dropAll.y) or tonumber(workload.y) or -377
+    else
+        bw = clamp(shk * 0.165, 96, 200)
+        bh = clamp(shk * 0.062, 26, 68)
+        bx = (anchorLeft and tonumber(anchorLeft.x) or 0) + shk * 0.24
+        by = (anchorLeft and tonumber(anchorLeft.y) or -377)
+    end
+
+    if type(btn) ~= "table" or btn.removeSelf == nil or btn.parent ~= parentGrp then
+        if type(btn) == "table" and btn.removeSelf then
+            pcall(btn.removeSelf, btn)
+        end
+        btn = makeVanillaButton(parentGrp, bx, by, bw, bh, {
+            sprite = "image/interface/buttons/button1_green.png",
+            tint = { 1, 1, 1, 1 },
+            ink = { 0.09, 0.11, 0.04, 1 },
+            icon = "image/interface/icon/icon_plus2.png",
+            iconTint = { 0.12, 0.16, 0.05, 0.96 },
+            label = "SUPPLY",
+            fontSize = clamp(floor(bh * 0.34), 10, 22),
+            onTap = function()
+                ui.floatX, ui.floatY = nil, nil
+                updateFloatingButton()
+                openMenu()
+            end,
+        })
+        invUi._geigerSupplyBtn = btn
+    else
+        btn.x, btn.y = bx, by
+        btn.isVisible = true
+        if type(btn.toFront) == "function" then
+            pcall(btn.toFront, btn)
+        end
+    end
+end
+
+local function patchInventoryDef(def)
+    if type(def) ~= "table" or def.__dayrSpawnerInvPatched then
+        return
+    end
+    def.__dayrSpawnerInvPatched = true
+    for _, methodName in ipairs({ "create", "updateAfterOpen", "update" }) do
+        if type(def[methodName]) == "function" then
+            local origFn = def[methodName]
+            def[methodName] = function(selfUi, ...)
+                local res = origFn(selfUi, ...)
+                pcall(syncInventorySupplyButton, selfUi)
+                return res
+            end
+        end
+    end
+    if type(def.close) == "function" then
+        local origClose = def.close
+        def.close = function(selfUi, ...)
+            if type(selfUi) == "table" and type(selfUi._geigerSupplyBtn) == "table" then
+                if selfUi._geigerSupplyBtn.removeSelf then
+                    pcall(selfUi._geigerSupplyBtn.removeSelf, selfUi._geigerSupplyBtn)
+                end
+                selfUi._geigerSupplyBtn = nil
+            end
+            return origClose(selfUi, ...)
+        end
+    end
+end
+
+local function installInventoryShortcutHook()
+    if ModAPI and type(ModAPI.onModule) == "function" then
+        ModAPI.onModule("lib.interface.ui_logic", function(uiLogic)
+            if type(uiLogic) ~= "table" or type(uiLogic.init) ~= "function" or uiLogic.__dayrSpawnerInvUiHooked then
+                return uiLogic
+            end
+            uiLogic.__dayrSpawnerInvUiHooked = true
+            local origInit = uiLogic.init
+            uiLogic.init = function(selfObj, def, ...)
+                if type(def) == "table" and def.id == "inventory" then
+                    patchInventoryDef(def)
+                end
+                return origInit(selfObj, def, ...)
+            end
+            return uiLogic
+        end)
+    end
+    local iface = type(_G.main) == "table" and _G.main.interface or nil
+    if type(iface) == "table" and type(iface.table) == "table" and type(iface.table["inventory"]) == "table" then
+        patchInventoryDef(iface.table["inventory"])
+        if iface.table["inventory"].isOpen then
+            pcall(syncInventorySupplyButton, iface.table["inventory"])
+        end
+    end
+end
+
+installInventoryShortcutHook()
+
+ensureResizeListener = function()
+    if type(Runtime) == "table" and type(Runtime.addEventListener) == "function" and not Runtime.__dayrSpawnerAndroidResize then
+        Runtime.__dayrSpawnerAndroidResize = true
+        Runtime:addEventListener("resize", function()
+            ui.cachedInsets = nil
+            if ui.floatBtn then
+                local oldBtn = ui.floatBtn
+                ui.floatBtn = nil
+                pcall(function() if oldBtn.removeSelf then oldBtn:removeSelf() end end)
+            end
+            pcall(updateFloatingButton)
+            if ui.isOpen then
+                openMenu()
+            end
+        end)
+    end
+end
 
 -- Wrap Android hardware Back button cleanly so pressing Back closes our menu first
 local function hookBackControl(modName)
@@ -1991,7 +2386,14 @@ end
 hookBackControl("lib.control._control_master")
 hookBackControl("lib.control.control_mobile")
 
+if ModAPI and type(ModAPI.events) == "table" and type(ModAPI.events.on) == "function" then
+    ModAPI.events.on("game:load:post", function()
+        pcall(updateFloatingButton)
+    end, { id = "item_spawner_android_load_post" })
+end
+
 ModAPI.onGameBoot(function()
+    installInventoryShortcutHook()
     if type(Runtime) == "table" and type(Runtime.addEventListener) == "function" and not Runtime.__dayrSpawnerAndroidBackKey then
         Runtime.__dayrSpawnerAndroidBackKey = true
         Runtime:addEventListener("key", function(event)
@@ -2004,26 +2406,15 @@ ModAPI.onGameBoot(function()
             return false
         end)
     end
-    if type(Runtime) == "table" and type(Runtime.addEventListener) == "function" and not Runtime.__dayrSpawnerAndroidResize then
-        Runtime.__dayrSpawnerAndroidResize = true
-        Runtime:addEventListener("resize", function()
-            if ui.floatBtn then
-                local oldBtn = ui.floatBtn
-                ui.floatBtn = nil
-                pcall(function() if oldBtn.removeSelf then oldBtn:removeSelf() end end)
-            end
-            updateFloatingButton()
-            if ui.isOpen then
-                openMenu()
-            end
-        end)
-    end
-    updateFloatingButton()
+    ensureResizeListener()
+    pcall(updateFloatingButton)
     if type(timer) == "table" and type(timer.performWithDelay) == "function" then
-        timer.performWithDelay(500, updateFloatingButton, 0)
+        timer.performWithDelay(750, function()
+            pcall(updateFloatingButton)
+        end, 0)
     end
 end)
 
 if ModAPI and ModAPI.log then
-    ModAPI.log(MOD_ID .. ": initialized (Android vanilla leather-parchment item spawner)")
+    ModAPI.log(MOD_ID .. ": initialized v" .. MOD_VERSION .. " (Android vanilla leather-parchment item spawner)")
 end
