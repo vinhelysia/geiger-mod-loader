@@ -9,33 +9,88 @@ local MOD_ID = "asia_world_expansion"
 local WORLD_W = 16
 local WORLD_H = 18
 
--- Resolve mod directory identically in both live DayR.exe and validate_mod --simulate
-local function resolveModDir()
+-- Cross-platform & stripped-bytecode-safe sibling loader (ModAPI.compileLuaFile -> system.pathForFile -> modMeta/debug)
+local function loadSibling(fname)
+    local relModPath = "mods/" .. MOD_ID .. "/" .. fname
+    if ModAPI and type(ModAPI.compileLuaFile) == "function" then
+        local cachedFn = ModAPI.compileLuaFile(relModPath)
+        if type(cachedFn) == "function" then
+            local okRun, res = pcall(cachedFn)
+            if okRun and res ~= nil then
+                return res
+            end
+        end
+    end
+
+    local candidates = {}
+    local seen = {}
+    local function addCand(p)
+        if type(p) == "string" and p ~= "" and not seen[p] then
+            seen[p] = true
+            candidates[#candidates + 1] = p
+        end
+    end
+
+    if type(system) == "table" and type(system.pathForFile) == "function" then
+        if system.DocumentsDirectory ~= nil then
+            addCand(system.pathForFile(relModPath, system.DocumentsDirectory))
+        end
+        if system.ResourceDirectory ~= nil then
+            addCand(system.pathForFile(relModPath, system.ResourceDirectory))
+        end
+    end
+
     if type(modMeta) == "table" then
         local d = modMeta.dir or modMeta.path or modMeta.root
         if type(d) == "string" and d ~= "" then
-            return string.gsub(d, "[/\\]+$", "")
+            addCand(string.gsub(d, "[/\\]+$", "") .. "/" .. fname)
         end
     end
-    local src = (debug and debug.getinfo and debug.getinfo(1, "S") and debug.getinfo(1, "S").source) or ""
-    if string.sub(src, 1, 1) == "@" then
-        src = string.sub(src, 2)
-    end
-    local dir = string.match(src, "^(.*)[/\\][^/\\]+$")
-    return dir or ("dev_mods/" .. MOD_ID)
-end
 
-local MOD_DIR = resolveModDir()
-
-local function loadSibling(fname)
-    local fn, err = loadfile(MOD_DIR .. "/" .. fname)
-    if not fn then
-        if ModAPI and ModAPI.log then
-            ModAPI.log("[" .. MOD_ID .. "] Failed to load " .. tostring(fname) .. ": " .. tostring(err))
+    if debug and type(debug.getinfo) == "function" then
+        local info = debug.getinfo(1, "S")
+        local src = info and info.source
+        if type(src) == "string" and string.sub(src, 1, 1) == "@" then
+            local selfPath = string.gsub(string.sub(src, 2), "\\", "/")
+            local dir = string.match(selfPath, "^(.*)/[^/]+$")
+            if dir and dir ~= "" then
+                addCand(dir .. "/" .. fname)
+            end
         end
-        return nil
     end
-    return fn()
+
+    addCand(relModPath)
+    addCand("dev_mods/" .. MOD_ID .. "/" .. fname)
+
+    local lastErr = "file not found"
+    for i = 1, #candidates do
+        local path = candidates[i]
+        local fh = io.open(path, "rb")
+        if fh then
+            local code = fh:read("*a")
+            fh:close()
+            if type(code) == "string" then
+                if string.sub(code, 1, 3) == "\239\187\191" then
+                    code = string.sub(code, 4)
+                end
+                local fn, err = loadstring(code, "@" .. path)
+                if type(fn) == "function" then
+                    local okRun, res = pcall(fn)
+                    if okRun then
+                        return res
+                    end
+                    lastErr = tostring(res)
+                else
+                    lastErr = tostring(err)
+                end
+            end
+        end
+    end
+
+    if ModAPI and ModAPI.log then
+        ModAPI.log("[" .. MOD_ID .. "] Failed to load " .. tostring(fname) .. " (tried " .. tostring(#candidates) .. " paths): " .. tostring(lastErr), true)
+    end
+    return nil
 end
 
 local TILE_DATA = loadSibling("asia_tiles.lua") or { tiles = {}, landTiles = {} }
@@ -4097,6 +4152,8 @@ ModAPI.onGameBoot(function()
         pcall(_G.main.quest.verifyAll, _G.main.quest)
     end
     if ModAPI and ModAPI.log then
-        ModAPI.log("[" .. MOD_ID .. "] v" .. "1.7.0" .. " active: 16x18 world (288 tiles), " .. tostring(nStr) .. " Asian cities/bases/encounters + bridges & special forts (" .. detectLanguage() .. ")")
+        local nBases = #(BASE_DATA.bases or {})
+        local nLandmarks = #(LANDMARK_DATA.landmarks or {})
+        ModAPI.log("[" .. MOD_ID .. "] v" .. "1.7.1" .. " active: 16x18 world (288 tiles), " .. tostring(CITY_COUNT) .. " cities, " .. tostring(nBases) .. " bases, " .. tostring(nLandmarks) .. " landmarks (" .. detectLanguage() .. ", strings=" .. tostring(nStr) .. ")")
     end
 end)

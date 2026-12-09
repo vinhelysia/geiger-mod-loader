@@ -146,7 +146,19 @@ pub fn read_installed_version(runtime_dir: &Path) -> Option<GameVersionInfo> {
             }
         }
     }
-    let res_dir = runtime::resource_dir_for(runtime_dir);
+    let res_dir = {
+        let primary = runtime::resource_dir_for(runtime_dir);
+        if primary.join("mods").is_dir() {
+            primary
+        } else {
+            let nested = runtime_dir.join("Resources");
+            if nested.join("mods").is_dir() {
+                nested
+            } else {
+                primary
+            }
+        }
+    };
     let car_path = res_dir.join("dayr_patched.car");
     if let Ok(raw_car) = fs::read(car_path) {
         if let Ok(car) = CarArchive::parse(&raw_car) {
@@ -1764,6 +1776,301 @@ pub fn launch_windows_self_replace(current_exe: &Path, staged_exe: &Path) -> Res
     Ok(())
 }
 
+#[derive(Debug, Default)]
+struct PcModScanStats {
+    file_count: usize,
+    total_bytes: u64,
+    has_bytecode_cache: bool,
+    lua_files: Vec<String>,
+}
+
+fn collect_pc_mod_stats(root: &Path, cur: &Path, stats: &mut PcModScanStats) {
+    let Ok(rd) = fs::read_dir(cur) else {
+        return;
+    };
+    let mut entries: Vec<PathBuf> = rd.flatten().map(|e| e.path()).collect();
+    entries.sort();
+    for p in entries {
+        let Some(fname) = p.file_name().and_then(|s| s.to_str()) else {
+            continue;
+        };
+        if fname == ".dayr_cache.lu" {
+            stats.has_bytecode_cache = true;
+        }
+        if fname.starts_with('.') {
+            continue;
+        }
+        if p.is_dir() {
+            collect_pc_mod_stats(root, &p, stats);
+        } else if p.is_file() {
+            stats.file_count += 1;
+            if let Ok(meta) = p.metadata() {
+                stats.total_bytes = stats.total_bytes.saturating_add(meta.len());
+            }
+            if let Ok(rel) = p.strip_prefix(root) {
+                let rel_s = rel.to_string_lossy().replace('\\', "/");
+                if rel_s.to_ascii_lowercase().ends_with(".lua") {
+                    stats.lua_files.push(rel_s);
+                }
+            }
+        }
+    }
+}
+
+fn locate_pc_runtime_log(runtime_dir: &Path, filename: &str) -> Option<PathBuf> {
+    let mut candidates = vec![
+        runtime_dir.join(filename),
+        runtime_dir.join("Documents").join(filename),
+        runtime_dir.join("Resources").join(filename),
+    ];
+    if let Some(save_dir) = find_pc_save_dir() {
+        candidates.push(save_dir.join(filename));
+    }
+    candidates.into_iter().find(|p| p.is_file())
+}
+
+fn read_text_capped(path: &Path, max_bytes: usize) -> Option<String> {
+    let data = fs::read(path).ok()?;
+    if data.len() <= max_bytes {
+        Some(String::from_utf8_lossy(&data).into_owned())
+    } else {
+        let tail = &data[data.len() - max_bytes..];
+        Some(format!(
+            "[... truncated to last {} KB ...]\n{}",
+            max_bytes / 1024,
+            String::from_utf8_lossy(tail)
+        ))
+    }
+}
+
+fn gather_pc_debug_payload(
+    runtime_dir: &Path,
+    launcher_logs: &[String],
+) -> (
+    String,
+    String,
+    String,
+    Option<String>,
+    String,
+    Option<String>,
+    Option<String>,
+) {
+    let res_dir = {
+        let primary = runtime::resource_dir_for(runtime_dir);
+        if primary.join("mods").is_dir() {
+            primary
+        } else {
+            let nested = runtime_dir.join("Resources");
+            if nested.join("mods").is_dir() {
+                nested
+            } else {
+                primary
+            }
+        }
+    };
+    let mods_dir = res_dir.join("mods");
+    let discovered = bootstrap::discover_mods(&mods_dir);
+    let installed_ver = read_installed_version(runtime_dir)
+        .map(|v| v.version)
+        .unwrap_or_else(|| "unknown".to_string());
+
+    let now_secs = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+
+    let enabled_count = discovered.iter().filter(|m| m.enabled).count();
+    let mut cached_count = 0usize;
+    let mut mods_txt = String::new();
+    let mut mods_json_arr = Vec::with_capacity(discovered.len());
+
+    for m in &discovered {
+        let mut st = PcModScanStats::default();
+        let mod_path = mods_dir.join(&m.entry_name);
+        let entry_exists = match m.kind {
+            bootstrap::ModKind::FolderLua => {
+                if mod_path.is_dir() {
+                    collect_pc_mod_stats(&mod_path, &mod_path, &mut st);
+                    st.lua_files.sort();
+                    mod_path.join(&m.entry_script).is_file()
+                } else {
+                    false
+                }
+            }
+            bootstrap::ModKind::FlatJson => {
+                if mod_path.is_file() {
+                    st.file_count = 1;
+                    st.total_bytes = mod_path.metadata().map(|md| md.len()).unwrap_or(0);
+                    true
+                } else {
+                    false
+                }
+            }
+        };
+        if st.has_bytecode_cache {
+            cached_count += 1;
+        }
+        mods_txt.push_str(&format!(
+            "{} {} v{} ({}) | files={} | size={:.1} KB | luac={} | entry={}",
+            if m.enabled { "[ON ]" } else { "[OFF]" },
+            m.id,
+            m.version,
+            match m.kind {
+                bootstrap::ModKind::FolderLua => "folder",
+                bootstrap::ModKind::FlatJson => "json",
+            },
+            st.file_count,
+            (st.total_bytes as f64) / 1024.0,
+            st.has_bytecode_cache,
+            m.entry_script,
+        ));
+        if !st.lua_files.is_empty() {
+            mods_txt.push_str(&format!(" | lua={}", st.lua_files.join(",")));
+        }
+        mods_txt.push('\n');
+
+        mods_json_arr.push(serde_json::json!({
+            "id": m.id,
+            "name": m.name,
+            "version": m.version,
+            "author": m.author,
+            "enabled": m.enabled,
+            "kind": match m.kind {
+                bootstrap::ModKind::FolderLua => "folder",
+                bootstrap::ModKind::FlatJson => "json",
+            },
+            "entry": m.entry_script,
+            "entry_exists": entry_exists,
+            "has_bytecode_cache": st.has_bytecode_cache,
+            "file_count": st.file_count,
+            "total_bytes": st.total_bytes,
+            "lua_files": st.lua_files,
+        }));
+    }
+    if mods_txt.is_empty() {
+        mods_txt.push_str("(no mods installed)\n");
+    }
+
+    let mods_json = serde_json::to_string_pretty(&mods_json_arr).unwrap_or_else(|_| "[]".into());
+    let modloader_log_path = locate_pc_runtime_log(runtime_dir, "dayr_modloader.log");
+    let crash_log_path = locate_pc_runtime_log(runtime_dir, "dayr_pc_error.log");
+    let modloader_log = modloader_log_path
+        .as_deref()
+        .and_then(|p| read_text_capped(p, 2 * 1024 * 1024));
+    let crash_log = crash_log_path
+        .as_deref()
+        .and_then(|p| read_text_capped(p, 1024 * 1024));
+    let mod_index = read_text_capped(&mods_dir.join("mod_index.json"), 2 * 1024 * 1024);
+
+    let launcher_log = if launcher_logs.is_empty() {
+        "(no launcher log lines recorded)\n".to_string()
+    } else {
+        launcher_logs.join("\n") + "\n"
+    };
+
+    let summary = format!(
+        "=== GEIGER MOD LOADER PC DEBUG BUNDLE ===\n\
+         Timestamp (unix): {now_secs}\n\
+         Geiger Launcher: v{APP_VERSION}\n\
+         OS / Arch: {} / {}\n\
+         Runtime Dir: {}\n\
+         Resources Dir: {}\n\
+         Mods Dir: {}\n\
+         Game Version: {installed_ver}\n\
+         Installed Mods: {} total, {enabled_count} enabled, {} disabled (bytecode_cached={cached_count})\n\
+         dayr_modloader.log: {}\n\
+         dayr_pc_error.log: {}\n",
+        std::env::consts::OS,
+        std::env::consts::ARCH,
+        runtime_dir.display(),
+        res_dir.display(),
+        mods_dir.display(),
+        discovered.len(),
+        discovered.len().saturating_sub(enabled_count),
+        modloader_log_path
+            .as_ref()
+            .map(|p| p.display().to_string())
+            .unwrap_or_else(|| "(not found)".to_string()),
+        crash_log_path
+            .as_ref()
+            .map(|p| p.display().to_string())
+            .unwrap_or_else(|| "(none)".to_string()),
+    );
+
+    (
+        summary,
+        mods_txt,
+        mods_json,
+        mod_index,
+        launcher_log,
+        modloader_log,
+        crash_log,
+    )
+}
+
+pub fn build_pc_debug_summary(runtime_dir: &Path, launcher_logs: &[String]) -> String {
+    let (summary, mods_txt, _mods_json, _mod_index, launcher_log, modloader_log, crash_log) =
+        gather_pc_debug_payload(runtime_dir, launcher_logs);
+    let mut out = String::new();
+    out.push_str(&summary);
+    out.push_str("\n--- INSTALLED MODS ---\n");
+    out.push_str(&mods_txt);
+    out.push_str("\n--- LAUNCHER LOG ---\n");
+    out.push_str(&launcher_log);
+    if let Some(ml) = modloader_log {
+        out.push_str("\n--- DAYR_MODLOADER.LOG ---\n");
+        out.push_str(&ml);
+    }
+    if let Some(cl) = crash_log {
+        out.push_str("\n--- DAYR_PC_ERROR.LOG ---\n");
+        out.push_str(&cl);
+    }
+    out
+}
+
+pub fn export_pc_debug_zip(
+    runtime_dir: &Path,
+    launcher_logs: &[String],
+    dest_zip: &Path,
+) -> Result<usize> {
+    if let Some(parent) = dest_zip.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    let (summary, mods_txt, mods_json, mod_index, launcher_log, modloader_log, crash_log) =
+        gather_pc_debug_payload(runtime_dir, launcher_logs);
+
+    let file = fs::File::create(dest_zip)
+        .with_context(|| format!("failed to create debug zip {}", dest_zip.display()))?;
+    let mut zw = zip::ZipWriter::new(file);
+    let opts = zip::write::SimpleFileOptions::default()
+        .compression_method(zip::CompressionMethod::Deflated);
+
+    let mut written = 0usize;
+    let mut write_entry = |name: &str, body: &str| -> Result<()> {
+        zw.start_file(name, opts)?;
+        std::io::Write::write_all(&mut zw, body.as_bytes())?;
+        written += 1;
+        Ok(())
+    };
+
+    write_entry("summary.txt", &summary)?;
+    write_entry("installed_mods.txt", &mods_txt)?;
+    write_entry("installed_mods.json", &mods_json)?;
+    write_entry("launcher_log.txt", &launcher_log)?;
+    if let Some(idx) = &mod_index {
+        write_entry("mod_index.json", idx)?;
+    }
+    if let Some(ml) = &modloader_log {
+        write_entry("dayr_modloader.log", ml)?;
+    }
+    if let Some(cl) = &crash_log {
+        write_entry("dayr_pc_error.log", cl)?;
+    }
+
+    zw.finish()?;
+    Ok(written)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1911,6 +2218,7 @@ mod tests {
         assert!(!is_version_newer("1.5.7.1", APP_VERSION));
         assert!(is_version_newer("1.7.5", "1.7.4"));
         assert!(is_version_newer("1.7.6", "1.7.5"));
+        assert!(is_version_newer("1.7.7", "1.7.6"));
         assert!(is_version_newer("99.0.0", APP_VERSION));
     }
 
@@ -2069,5 +2377,56 @@ mod tests {
         assert!(sh.contains("while kill -0 999"));
         assert!(sh.contains("chmod 755 \"$STAGED\""));
         assert!(sh.contains("mv -f \"$STAGED\" \"$TARGET\""));
+    }
+
+    #[test]
+    fn export_pc_debug_zip_includes_mods_index_and_logs() {
+        let base = std::env::temp_dir().join(format!("dayr_pc_debug_zip_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        let rt = base.join("runtime");
+        let res = rt.join("Resources");
+        fs::create_dir_all(&res).unwrap();
+        fs::write(res.join("main.lua"), "-- main").unwrap();
+        let mods = res.join("mods");
+        let mod_a = mods.join("asia_world_expansion");
+        fs::create_dir_all(&mod_a).unwrap();
+        fs::write(
+            mod_a.join("mod.json"),
+            r#"{"id":"asia_world_expansion","name":"Asia","version":"1.7.1","entry":"init.lua"}"#,
+        )
+        .unwrap();
+        fs::write(mod_a.join("init.lua"), "-- init").unwrap();
+        fs::write(mod_a.join("asia_cities_1.lua"), "return {}").unwrap();
+        fs::write(mods.join("mod_index.json"), r#"{"schema":2,"mods":[]}"#).unwrap();
+        fs::write(rt.join("dayr_modloader.log"), "[ModLoader] sample log line\n").unwrap();
+
+        let dest = base.join("out").join("debug_bundle.zip");
+        let logs = vec!["Booted launcher".to_string(), "Synced mods".to_string()];
+        let count = export_pc_debug_zip(&rt, &logs, &dest).unwrap();
+        assert!(count >= 5);
+        assert!(dest.is_file());
+
+        let zf_file = fs::File::open(&dest).unwrap();
+        let mut za = ZipArchive::new(zf_file).unwrap();
+        let mut names = Vec::new();
+        for i in 0..za.len() {
+            names.push(za.by_index(i).unwrap().name().to_string());
+        }
+        for req in [
+            "summary.txt",
+            "installed_mods.txt",
+            "installed_mods.json",
+            "launcher_log.txt",
+            "mod_index.json",
+            "dayr_modloader.log",
+        ] {
+            assert!(names.contains(&req.to_string()), "missing {req} in debug zip");
+        }
+        let mut mj = String::new();
+        za.by_name("installed_mods.json").unwrap().read_to_string(&mut mj).unwrap();
+        assert!(mj.contains("asia_world_expansion"));
+        assert!(mj.contains("asia_cities_1.lua"));
+
+        let _ = fs::remove_dir_all(&base);
     }
 }

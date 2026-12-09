@@ -28,13 +28,14 @@ use geiger_launcher::mod_repo::{
 };
 use geiger_launcher::patches::{PatchConfig, PatchTarget};
 use geiger_launcher::updater::{
-    backup_pc_saves, check_github_app_update, check_google_play_version,
+    backup_pc_saves, build_pc_debug_summary, check_github_app_update, check_google_play_version,
     cleanup_stale_updater_files, detect_version_from_source, download_launcher_update,
-    export_pc_saves_zip_with_mods, find_newer_local_packages, find_pc_save_dir,
-    import_pc_saves_zip, is_allowed_save_file, is_version_newer, launch_windows_self_replace,
-    list_pc_save_backups, prepare_pc_runtime, read_installed_version, read_save_zip_meta,
-    resolve_or_default_pc_save_dir, AppReleaseInfo, AppUpdateCheck, PcSaveBackupEntry,
-    RemoteVersionCheck, SavedModRef, APP_VERSION, GITHUB_RELEASES_URL,
+    export_pc_debug_zip, export_pc_saves_zip_with_mods, find_newer_local_packages,
+    find_pc_save_dir, import_pc_saves_zip, is_allowed_save_file, is_version_newer,
+    launch_windows_self_replace, list_pc_save_backups, prepare_pc_runtime,
+    read_installed_version, read_save_zip_meta, resolve_or_default_pc_save_dir, AppReleaseInfo,
+    AppUpdateCheck, PcSaveBackupEntry, RemoteVersionCheck, SavedModRef, APP_VERSION,
+    GITHUB_RELEASES_URL,
 };
 use geiger_launcher::{android, installer, runtime};
 
@@ -1039,8 +1040,8 @@ impl LauncherApp {
         let s = msg.into();
         self.status_line = s.clone();
         self.logs.push(s);
-        if self.logs.len() > 80 {
-            let drain = self.logs.len() - 80;
+        if self.logs.len() > 400 {
+            let drain = self.logs.len() - 400;
             self.logs.drain(0..drain);
         }
     }
@@ -3196,8 +3197,12 @@ impl LauncherApp {
         });
     }
 
-    fn ui_log_drawer(&self, ui: &mut egui::Ui, width: f32, height: f32) {
+    fn ui_log_drawer(&mut self, ui: &mut egui::Ui, width: f32, height: f32) {
         let t = ui_text(self.cfg.language);
+        let is_vi = matches!(self.cfg.language, Lang::Vi);
+        let copy_label = if is_vi { "Sao chép" } else { "Copy Log" };
+        let export_label = if is_vi { "Xuất ZIP" } else { "Export ZIP" };
+        let mut pending_log: Option<String> = None;
         egui::Frame::new()
             .fill(BG_PANEL_GLASS)
             .stroke(Stroke::new(1.0, BORDER_STEEL))
@@ -3212,17 +3217,58 @@ impl LauncherApp {
                             .strong()
                             .color(SAND_BASE),
                     );
-                    let err_log = PathBuf::from(&self.cfg.runtime_dir).join("dayr_pc_error.log");
-                    if err_log.is_file() {
-                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    let rt_dir = PathBuf::from(&self.cfg.runtime_dir);
+                    let err_log = rt_dir.join("dayr_pc_error.log");
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        if err_log.is_file() {
                             if ui
                                 .button(RichText::new(t.open_crash_log).size(10.5).color(RUST_WARN))
                                 .clicked()
                             {
                                 open_file_in_os(&err_log);
                             }
-                        });
-                    }
+                        }
+                        if ui
+                            .button(RichText::new(export_label).size(10.5).color(SAND_BRIGHT))
+                            .clicked()
+                        {
+                            let ts = std::time::SystemTime::now()
+                                .duration_since(std::time::UNIX_EPOCH)
+                                .map(|d| d.as_secs())
+                                .unwrap_or(0);
+                            let default_name = format!("geiger_pc_debug_{ts}.zip");
+                            if let Some(dest) = rfd::FileDialog::new()
+                                .set_file_name(&default_name)
+                                .add_filter("ZIP Archive", &["zip"])
+                                .save_file()
+                            {
+                                match export_pc_debug_zip(&rt_dir, &self.logs, &dest) {
+                                    Ok(n) => {
+                                        pending_log = Some(format!(
+                                            "Exported PC debug bundle ({n} files) -> {}",
+                                            dest.display()
+                                        ));
+                                    }
+                                    Err(e) => {
+                                        pending_log = Some(format!(
+                                            "Failed exporting PC debug bundle: {e:#}"
+                                        ));
+                                    }
+                                }
+                            }
+                        }
+                        if ui
+                            .button(RichText::new(copy_label).size(10.5).color(TEXT_BONE))
+                            .clicked()
+                        {
+                            let full = build_pc_debug_summary(&rt_dir, &self.logs);
+                            let chars = full.len();
+                            ui.ctx().copy_text(full);
+                            pending_log = Some(format!(
+                                "Copied debug summary & mod list to clipboard ({chars} chars)."
+                            ));
+                        }
+                    });
                 });
                 ui.add_space(4.0);
                 egui::ScrollArea::vertical()
@@ -3239,6 +3285,9 @@ impl LauncherApp {
                         }
                     });
             });
+        if let Some(msg) = pending_log {
+            self.log(msg);
+        }
     }
 
     fn ui_patches_tab(&mut self, ui: &mut egui::Ui) {

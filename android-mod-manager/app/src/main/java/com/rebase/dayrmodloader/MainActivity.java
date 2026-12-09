@@ -2,6 +2,9 @@ package com.rebase.dayrmodloader;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.database.Cursor;
@@ -60,6 +63,7 @@ public final class MainActivity extends Activity {
     private static final int REQ_IMPORT_SAVE = 9002;
     private static final int REQ_EXPORT_SAVE = 9003;
     private static final int REQ_PICK_SOURCE_APK = 9004;
+    private static final int REQ_EXPORT_DEBUG_ZIP = 9005;
 
     private static final int COL_BG = Color.parseColor("#121210");
     private static final int COL_PANEL = Color.parseColor("#1E1D19");
@@ -192,6 +196,7 @@ public final class MainActivity extends Activity {
     private TextView appUpdateBannerDetailView;
 
     private String pendingExportSnapshot;
+    private String pendingDebugZipName;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -240,6 +245,8 @@ public final class MainActivity extends Activity {
             handleExportSaveUri(uri);
         } else if (requestCode == REQ_PICK_SOURCE_APK) {
             handlePickSourceApkUri(uri);
+        } else if (requestCode == REQ_EXPORT_DEBUG_ZIP) {
+            handleExportDebugZipUri(uri);
         }
     }
 
@@ -1275,6 +1282,7 @@ public final class MainActivity extends Activity {
             sw.setChecked(mod.enabled);
             sw.setOnCheckedChangeListener((btn, checked) -> {
                 modStore.setEnabled(mod.id, checked);
+                DebugBundleExporter.logEvent((checked ? "Enabled mod: " : "Disabled mod: ") + mod.id + " v" + mod.version);
                 refreshAll();
             });
             top.addView(sw);
@@ -1818,11 +1826,13 @@ public final class MainActivity extends Activity {
                     }
                     thumbBitmapCache.evictAll();
                     thumbFailedKeys.clear();
+                    DebugBundleExporter.logEvent("Installed catalog mod: " + target.id + " v" + target.version);
                     Toast.makeText(this, Strings.toastModInstalledFromGitHub(lang, target.name), Toast.LENGTH_LONG).show();
                     refreshAll();
                 });
             } catch (Exception e) {
                 String err = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
+                DebugBundleExporter.logEvent("Install failed (" + target.id + "): " + err);
                 runOnUiThread(() -> {
                     isDownloadingRemoteMod = false;
                     if (!isFinishing() && progressDlg.isShowing()) {
@@ -1955,11 +1965,13 @@ public final class MainActivity extends Activity {
                     }
                     thumbBitmapCache.evictAll();
                     thumbFailedKeys.clear();
+                    DebugBundleExporter.logEvent("Bulk updated " + totalSteps + " mod(s)");
                     refreshAll();
                     Toast.makeText(this, Strings.toastUpdatedAllMods(lang, totalSteps), Toast.LENGTH_LONG).show();
                 });
             } catch (Exception e) {
                 String err = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
+                DebugBundleExporter.logEvent("Bulk mod update failed: " + err);
                 runOnUiThread(() -> {
                     isDownloadingRemoteMod = false;
                     if (!isFinishing() && progressDlg.isShowing()) {
@@ -2942,6 +2954,7 @@ public final class MainActivity extends Activity {
             return;
         }
         launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        DebugBundleExporter.logEvent("Launching " + targetPkg + " (saveMode=" + saveMode + ")");
         Toast.makeText(this, toastMsg, Toast.LENGTH_SHORT).show();
         startActivity(launch);
     }
@@ -2968,9 +2981,11 @@ public final class MainActivity extends Activity {
         try (InputStream is = getContentResolver().openInputStream(uri)) {
             if (is == null) throw new IllegalStateException("Cannot open selected file");
             String importedId = modStore.importModStream(name, is);
+            DebugBundleExporter.logEvent("Imported local mod: " + importedId + " (" + name + ")");
             Toast.makeText(this, "Imported mod: " + importedId, Toast.LENGTH_SHORT).show();
             refreshAll();
         } catch (Exception e) {
+            DebugBundleExporter.logEvent("Local mod import failed (" + name + "): " + e.getMessage());
             showErrorDialog("Mod Import Failed", e.getMessage());
         }
     }
@@ -3054,8 +3069,46 @@ public final class MainActivity extends Activity {
         new AlertDialog.Builder(this)
                 .setTitle(Strings.dlgLogTitle(lang))
                 .setView(sv)
+                .setNeutralButton(Strings.btnCopyLog(lang), (d, w) -> copyDebugReportToClipboard())
+                .setNegativeButton(Strings.btnExportDebugZip(lang), (d, w) -> startExportDebugZip())
                 .setPositiveButton(Strings.dlgClose(lang), null)
                 .show();
+    }
+
+    private void copyDebugReportToClipboard() {
+        String full = DebugBundleExporter.buildFullClipboardReport(this, modStore, lastInspection);
+        ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+        if (cm != null) {
+            cm.setPrimaryClip(ClipData.newPlainText("Geiger Mod Loader Debug Log", full));
+        }
+        DebugBundleExporter.logEvent("Copied debug report to clipboard (" + full.length() + " chars)");
+        Toast.makeText(this, Strings.toastLogCopied(lang), Toast.LENGTH_SHORT).show();
+    }
+
+    private void startExportDebugZip() {
+        String ts = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date());
+        String name = "geiger_android_debug_" + ts + ".zip";
+        pendingDebugZipName = name;
+        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("application/zip");
+        intent.putExtra(Intent.EXTRA_TITLE, name);
+        startActivityForResult(intent, REQ_EXPORT_DEBUG_ZIP);
+    }
+
+    private void handleExportDebugZipUri(Uri uri) {
+        String name = pendingDebugZipName != null ? pendingDebugZipName : "geiger_android_debug.zip";
+        pendingDebugZipName = null;
+        try (OutputStream os = getContentResolver().openOutputStream(uri)) {
+            if (os == null) throw new IllegalStateException("Cannot write destination zip");
+            DebugBundleExporter.writeDebugZip(this, modStore, lastInspection, os);
+            DebugBundleExporter.logEvent("Exported debug bundle: " + name);
+            Toast.makeText(this, Strings.toastDebugZipExported(lang, name), Toast.LENGTH_LONG).show();
+        } catch (Exception e) {
+            String err = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
+            DebugBundleExporter.logEvent("Debug zip export failed: " + err);
+            Toast.makeText(this, Strings.toastDebugZipFailed(lang, err), Toast.LENGTH_LONG).show();
+        }
     }
 
     private void confirmDeleteMod(ModEntry mod) {
@@ -3063,6 +3116,7 @@ public final class MainActivity extends Activity {
                 .setTitle(Strings.dlgDeleteModTitle(lang))
                 .setMessage(Strings.dlgDeleteModMsg(lang, mod.name))
                 .setPositiveButton(Strings.dlgDelete(lang), (d, w) -> {
+                    DebugBundleExporter.logEvent("Deleted mod: " + mod.id);
                     modStore.deleteMod(mod);
                     refreshAll();
                 })

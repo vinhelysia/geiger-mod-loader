@@ -615,6 +615,26 @@ public final class Strings {
         return isVi(l) ? "Nhật ký Mod Loader" : "Mod Loader Runtime Log";
     }
 
+    public static String btnCopyLog(String l) {
+        return isVi(l) ? "Sao chép" : "Copy";
+    }
+
+    public static String btnExportDebugZip(String l) {
+        return isVi(l) ? "Xuất ZIP" : "Export ZIP";
+    }
+
+    public static String toastLogCopied(String l) {
+        return isVi(l) ? "Đã sao chép nhật ký & danh sách mod" : "Copied logs & mod list to clipboard";
+    }
+
+    public static String toastDebugZipExported(String l, String name) {
+        return isVi(l) ? "Đã xuất gói debug: " + name : "Exported debug bundle: " + name;
+    }
+
+    public static String toastDebugZipFailed(String l, String err) {
+        return isVi(l) ? "Xuất gói debug thất bại: " + err : "Debug export failed: " + err;
+    }
+
     public static String dlgLogEmpty(String l) {
         return isVi(l)
                 ? "Chưa nhận được báo cáo từ Geiger Offline.\n\nHãy vuốt tắt hoàn toàn Geiger Offline khỏi Đa nhiệm rồi bấm CHƠI NGAY."

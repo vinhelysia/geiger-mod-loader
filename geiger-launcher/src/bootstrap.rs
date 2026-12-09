@@ -597,7 +597,7 @@ local function writeModLog(line, immediate)
     print(stamped)
     local diag = ModAPI._diagLines
     diag[#diag + 1] = stamped
-    if #diag > 60 then
+    if #diag > 400 then
         table.remove(diag, 1)
     end
     local buf = ModAPI._logBuffer
@@ -2721,6 +2721,20 @@ function ModAPI._sendDiagReport(stage, opts)
     end
     table.sort(firedNames)
 
+    local warnLines = {}
+    for i = 1, #ModAPI._diagLines do
+        local ln = ModAPI._diagLines[i]
+        if type(ln) == "string" and (
+            string.find(ln, "Failed to load", 1, true)
+            or string.find(ln, "error running", 1, true)
+            or string.find(ln, "[WARN]", 1, true)
+            or string.find(ln, "skipping `", 1, true)
+            or string.find(ln, "requires `", 1, true)
+        ) then
+            warnLines[#warnLines + 1] = ln
+        end
+    end
+
     local lines = {
         "Stage: " .. tostring(stage)
             .. " | Platform: " .. tostring(ModAPI.platform)
@@ -2730,9 +2744,15 @@ function ModAPI._sendDiagReport(stage, opts)
             .. (#loadedNames > 0 and table.concat(loadedNames, ", ") or "none"),
         "Hooks fired (" .. tostring(#firedNames) .. "): "
             .. (#firedNames > 0 and table.concat(firedNames, ", ") or "none"),
-        "Recent log:",
     }
-    local startIdx = math.max(1, #ModAPI._diagLines - 24)
+    if #warnLines > 0 then
+        lines[#lines + 1] = "Warnings / Errors (" .. tostring(#warnLines) .. "):"
+        for i = 1, #warnLines do
+            lines[#lines + 1] = warnLines[i]
+        end
+    end
+    lines[#lines + 1] = "Recent log (" .. tostring(#ModAPI._diagLines) .. " retained):"
+    local startIdx = math.max(1, #ModAPI._diagLines - 299)
     for i = startIdx, #ModAPI._diagLines do
         lines[#lines + 1] = ModAPI._diagLines[i]
     end
@@ -3762,6 +3782,14 @@ do
                 end
             end
             meta.id = id
+            if kind == "folder" then
+                local resolvedDir = nil
+                if base and system and type(system.pathForFile) == "function" then
+                    resolvedDir = system.pathForFile(prefix, base)
+                end
+                meta.dir = (type(resolvedDir) == "string" and resolvedDir ~= "") and resolvedDir or prefix
+                meta.root = meta.dir
+            end
             local candidate = { id = id, meta = meta, payload = decoded, label = kind == "folder" and (id .. "/mod.json") or id,
                 prefix = kind == "folder" and prefix or nil, entryName = entryName, cacheFresh = cacheFresh,
                 script = script, explicit = explicit, base = base, source = source, dependencies = normalizeDependencies(kind == "folder" and meta.dependencies) }
