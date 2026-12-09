@@ -13647,21 +13647,21 @@
     {
       "id": "geiger_performance_pack",
       "name": "Geiger Performance Suite (No-Rebuild ModLoader Optimizations)",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "author": "VinhElysia",
-      "description": "Standalone 1-mod mirror of the ModLoader v1.7.5 heavy-mod optimization suite (Grouped Fast RLE Biome Decoder, Heavy-Mod Adaptive GC Tuning, O(1) Workbench Blueprint Cache & Virtualized UI, Virtualized Caps Shop v2, and Bounded Asset Cache Guard). Delivers runtime optimization updates without rebuilding your Android APK, with safe zero-double-hook guards on v1.7.5+ builds.",
+      "description": "Standalone Lua runtime optimizations for an existing Geiger install. Includes fast biome decoding with a Lua path for older builds, adaptive garbage collection, virtualized Workbench and Caps Shop lists, and an asset cache check. Update the mod ZIP through Geiger without rebuilding the game APK.",
       "kind": "folder",
       "entry": "init.lua",
       "dependencies": [],
-      "total_bytes": 139024,
+      "total_bytes": 135026,
       "zip_path": "mod_packages/geiger_performance_pack.zip",
-      "zip_size": 47282,
-      "zip_sha256": "3c8d2f72fd2ebaebcbea39d3c98dd760e0dc99cea65120cb5b6c8113c7f18bdd",
+      "zip_size": 46445,
+      "zip_sha256": "0c254bd112018157b884a651625900a74e61df97c7a52ba94feb252864853eb8",
       "files": [
         {
           "path": "README.md",
           "repo_path": "mods/geiger_performance_pack/README.md",
-          "size": 2139
+          "size": 1458
         },
         {
           "path": "icon.png",
@@ -13671,22 +13671,22 @@
         {
           "path": "init.lua",
           "repo_path": "mods/geiger_performance_pack/init.lua",
-          "size": 14108
+          "size": 13147
         },
         {
           "path": "mod.json",
           "repo_path": "mods/geiger_performance_pack/mod.json",
-          "size": 697
+          "size": 607
         },
         {
           "path": "shop_perf.lua",
           "repo_path": "mods/geiger_performance_pack/shop_perf.lua",
-          "size": 67767
+          "size": 66206
         },
         {
           "path": "wb_perf.lua",
           "repo_path": "mods/geiger_performance_pack/wb_perf.lua",
-          "size": 31779
+          "size": 31074
         }
       ],
       "game_version": "1.920.1.2+",

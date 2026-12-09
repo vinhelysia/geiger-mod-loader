@@ -1,12 +1,4 @@
--- Geiger Performance Suite v1.0.0
--- Standalone mirror of ModLoader v1.7.5 heavy-mod runtime optimizations:
---   1. Grouped Fast RLE Biome Decoder (1.920.1.2 decimal-packed 32x32 part preservation)
---   2. Adaptive Heavy-Mod Lua GC Tuning (heap >= 96 MiB -> pause=185, stepmul=135)
---   3. Virtualized Workbench & O(1) Nearest-Settlement Blueprint Cache
---   4. Virtualized Caps Shop v2 2-Row Grid, Sub-Filters & Scrubber
---   5. Bounded Asset Cache Guard (safety cap at 8,192 entries for older APKs)
--- Designed with versioned hot-upgrade & zero-double-hook guards so Android/PC players
--- never need to rebuild their APK for runtime performance updates.
+-- Geiger Performance Suite. This mod is the release source for portable runtime optimizations.
 
 local ModAPI = ...
 if not ModAPI then
@@ -14,8 +6,8 @@ if not ModAPI then
 end
 
 local MOD_ID = "geiger_performance_pack"
-local MOD_VERSION = "1.1.0"
-local MOD_BIOME_VER = 2
+local MOD_VERSION = "1.2.0"
+local MOD_BIOME_VER = 3
 local MOD_GC_VER = 1
 local MAX_ASSET_CACHE_ENTRIES = 8192
 
@@ -100,6 +92,8 @@ do
     local tilePixels = tileWidth * tileWidth
     local groupWidth = 15
     local partWidth = 32
+    local partsPerSide = tileWidth / partWidth
+    local segmentsPerPartRow = tileWidth
     local min, floor = math.min, math.floor
     local digitPowers, repeatedDigits = {}, { [0] = 0 }
     for width = 1, groupWidth do
@@ -110,9 +104,9 @@ do
     local function decodeBiomeRuns(runs)
         if type(runs) ~= "table" then return nil end
         local packed, parts = {}, {}
-        for x = 1, tileWidth / partWidth do
+        for x = 1, partsPerSide do
             parts[x] = {}
-            for y = 1, tileWidth / partWidth do parts[x][y] = {} end
+            for y = 1, partsPerSide do parts[x][y] = {} end
         end
         local packedCount, group, used, pixel, index = 0, 0, 0, 0, 1
         while index <= #runs do
@@ -148,13 +142,18 @@ do
             end
 
             local endPixel = pixel + count
-            while pixel < endPixel do
-                local partX = floor((pixel % tileWidth) / partWidth) + 1
-                local partY = floor(pixel / (tileWidth * partWidth)) + 1
+            local firstSegment = floor(pixel / partWidth)
+            local lastSegment = floor((endPixel - 1) / partWidth)
+            local firstPosition = pixel + 1
+            -- A segment spans one 32-pixel part column within a pixel row.
+            for segment = firstSegment, lastSegment do
+                local partX = segment % partsPerSide + 1
+                local partY = floor(segment / segmentsPerPartRow) + 1
                 local part = parts[partX][partY]
-                if part[biome] == nil then part[biome] = pixel + 1 end
-                pixel = min(endPixel, pixel + partWidth - pixel % partWidth)
+                if part[biome] == nil then part[biome] = firstPosition end
+                firstPosition = (segment + 1) * partWidth + 1
             end
+            pixel = endPixel
             index = index + 1
         end
         if pixel == tilePixels then return packed, parts end
@@ -162,12 +161,25 @@ do
 
     suite.decodeBiomeRuns = decodeBiomeRuns
 
+    local nativeDecodeFn = nil
+    local nativeDecodeChecked = false
+    local function getNativeDecodePacked()
+        if not nativeDecodeChecked then
+            nativeDecodeChecked = true
+            local ok, plugin = pcall(require, "plugin.geiger_native")
+            if ok and type(plugin) == "table" and type(plugin.decode_biome_packed) == "function" then
+                nativeDecodeFn = plugin.decode_biome_packed
+            end
+        end
+        return nativeDecodeFn
+    end
+
     local function installFastBiomeModule(biome)
         if type(biome) ~= "table" or type(biome.decode) ~= "function" then
             return biome
         end
         local curVer = rawget(biome, "_geigerFastDecodeVer")
-        if type(curVer) == "number" and curVer >= MOD_BIOME_VER then
+        if type(curVer) == "number" and (curVer >= MOD_BIOME_VER or (curVer == 2 and getNativeDecodePacked())) then
             suite.status.biome = "active_v" .. tostring(curVer)
             return biome
         end
@@ -185,19 +197,6 @@ do
             end
             return jsonMod
         end
-        local nativeDecodeFn = nil
-        local nativeDecodeChecked = false
-        local function getNativeDecodePacked()
-            if not nativeDecodeChecked then
-                nativeDecodeChecked = true
-                local okN, modN = pcall(require, "plugin.geiger_native")
-                if okN and type(modN) == "table" and type(modN.decode_biome_packed) == "function" then
-                    nativeDecodeFn = modN.decode_biome_packed
-                end
-            end
-            return nativeDecodeFn
-        end
-
         biome.decode = function(self, tile, ...)
             local gVer = _G.CURRENT_VERSION or (type(ModAPI) == "table" and ModAPI.gameVersion) or nil
             local gMain = _G.main
@@ -239,35 +238,37 @@ do
             suite.stats.biomeDecodes = (suite.stats.biomeDecodes or 0) + 1
         end
         biome._geigerFastDecodeVer = MOD_BIOME_VER
-        suite.status.biome = getNativeDecodePacked() and "native_v2" or "active"
+        suite.status.biome = getNativeDecodePacked() and "native_v2" or "lua_v3"
         return biome
     end
 
     if type(ModAPI) == "table" and type(ModAPI.onModule) == "function" then
         ModAPI.onModule("lib.biome.biome_logic", installFastBiomeModule)
     end
+    local loadedBiome = package.loaded["lib.biome.biome_logic"]
+    if type(loadedBiome) == "table" then
+        installFastBiomeModule(loadedBiome)
+    end
 end
 
 -- ============================================================================
 -- 2. Virtualized Workbench & Caps Shop v2 Engines (Skip if Built-In Present)
 -- ============================================================================
-do
-    local wbInit, wbErr = loadModChunk("wb_perf.lua")
-    if type(wbInit) == "function" then
-        local okW, _, wbMode = pcall(wbInit, ModAPI, logPerf)
-        suite.status.workbench = okW and (wbMode or "mod_installed") or ("error:" .. tostring(wbMode))
-    else
-        suite.status.workbench = "load_error:" .. tostring(wbErr)
+local function installUiEngine(filename, builtIn, version)
+    if type(builtIn) == "table" and type(builtIn.version) == "number" and builtIn.version >= version then
+        return "builtin_active"
     end
-
-    local shopInit, shopErr = loadModChunk("shop_perf.lua")
-    if type(shopInit) == "function" then
-        local okS, _, shopMode = pcall(shopInit, ModAPI, logPerf)
-        suite.status.shop = okS and (shopMode or "mod_installed") or ("error:" .. tostring(shopMode))
-    else
-        suite.status.shop = "load_error:" .. tostring(shopErr)
+    local install, loadErr = loadModChunk(filename)
+    if type(install) ~= "function" then
+        return "load_error:" .. tostring(loadErr)
     end
+    local ok, engineOrError, mode = pcall(install, ModAPI, logPerf)
+    if not ok then return "error:" .. tostring(engineOrError) end
+    return mode or "mod_installed"
 end
+
+suite.status.workbench = installUiEngine("wb_perf.lua", _G.__dayr_workbench_perf_v1, 1)
+suite.status.shop = installUiEngine("shop_perf.lua", _G.__dayr_shop_v2_perf_v1, 2)
 
 -- ============================================================================
 -- 3. Adaptive Heavy-Mod GC Tuning + Asset Cache Safety Cap (onGameBoot)
@@ -310,14 +311,6 @@ end
 if type(ModAPI) == "table" and type(ModAPI.onGameBoot) == "function" then
     ModAPI.onGameBoot(function()
         applyGcAndCacheGuards()
-        local gMain = _G.main
-        if type(gMain) == "table" and type(gMain.biome) == "table" and type(gMain.biome.decode) == "function" and not gMain.biome._geigerFastDecodeVer then
-            -- Late-load parity fallback if biome_logic loaded prior to mod hook registration
-            local okBl, bl = pcall(require, "lib.biome.biome_logic")
-            if okBl and type(bl) == "table" and type(bl._geigerFastDecodeVer) ~= "number" then
-                logPerf("note: biome_logic already initialized cleanly prior to boot")
-            end
-        end
         local luaMiB = (collectgarbage("count") or 0) / 1024
         local texBytes = (type(system) == "table" and type(system.getInfo) == "function") and tonumber(system.getInfo("textureMemoryUsed")) or 0
         logPerf(string.format("boot_summary: biome=%s gc=%s workbench=%s shop=%s lua=%.1fMiB tex=%.1fMiB",
