@@ -51,8 +51,8 @@ public final class GitHubModCatalog {
     public static final String GITHUB_CATALOG_URL =
             "https://raw.githubusercontent.com/vinhelysia/geiger-mod-loader/main/mods/catalog.json";
 
-    public static final int MAX_MOD_FILES = 512;
-    public static final long MAX_MOD_TOTAL_BYTES = 64L * 1024L * 1024L;
+    public static final int MAX_MOD_FILES = 16384;
+    public static final long MAX_MOD_TOTAL_BYTES = 256L * 1024L * 1024L;
     public static final int MAX_THUMB_BYTES = 2 * 1024 * 1024;
     private static final int MAX_REDIRECTS = 5;
     private static final int PARALLEL_WORKERS = 6;
@@ -852,7 +852,7 @@ public final class GitHubModCatalog {
             throw new IOException("Mod `" + mod.id + "` has no files to download");
         }
         if (mod.files.size() > MAX_MOD_FILES) {
-            throw new IOException("Mod `" + mod.id + "` exceeds file count limit");
+            throw new IOException("Mod `" + mod.id + "` has " + mod.files.size() + " files (limit " + MAX_MOD_FILES + ")");
         }
 
         if (mod.kind == ModEntry.Kind.FLAT_JSON) {
@@ -937,7 +937,7 @@ public final class GitHubModCatalog {
                             long cur = downloadedTotal.get();
                             if (cur >= MAX_MOD_TOTAL_BYTES) {
                                 cancelled.set(true);
-                                firstErr.compareAndSet(null, new IOException("Mod exceeds 64 MB size limit"));
+                                firstErr.compareAndSet(null, new IOException("Mod exceeds 256 MB size limit"));
                                 break;
                             }
                             long remaining = MAX_MOD_TOTAL_BYTES - cur;
@@ -949,7 +949,7 @@ public final class GitHubModCatalog {
                                 long after = downloadedTotal.addAndGet(bytes.length);
                                 if (after > MAX_MOD_TOTAL_BYTES) {
                                     cancelled.set(true);
-                                    firstErr.compareAndSet(null, new IOException("Mod exceeds 64 MB size limit"));
+                                    firstErr.compareAndSet(null, new IOException("Mod exceeds 256 MB size limit"));
                                     break;
                                 }
                                 File out = new File(stage, f.relPath.replace('/', File.separatorChar));
@@ -1009,7 +1009,7 @@ public final class GitHubModCatalog {
             long contentLength = conn.getContentLengthLong();
             long totalHint = contentLength > 0 ? contentLength : declaredSize;
             if (totalHint > MAX_MOD_TOTAL_BYTES) {
-                throw new IOException("Mod archive exceeds 64 MB size limit");
+                throw new IOException("Mod archive exceeds 256 MB size limit");
             }
             MessageDigest sha256;
             try {
@@ -1027,7 +1027,7 @@ public final class GitHubModCatalog {
                     if (n == 0) continue;
                     downloaded += n;
                     if (downloaded > MAX_MOD_TOTAL_BYTES) {
-                        throw new IOException("Mod archive exceeded 64 MB size limit");
+                        throw new IOException("Mod archive exceeded 256 MB size limit");
                     }
                     sha256.update(buf, 0, n);
                     fos.write(buf, 0, n);
@@ -1106,7 +1106,7 @@ public final class GitHubModCatalog {
                         if (n == 0) continue;
                         totalUncompressed += n;
                         if (totalUncompressed > MAX_MOD_TOTAL_BYTES) {
-                            throw new IOException("Decompressed mod archive exceeds 64 MB limit");
+                            throw new IOException("Decompressed mod archive exceeds 256 MB limit");
                         }
                         fos.write(buf, 0, n);
                     }

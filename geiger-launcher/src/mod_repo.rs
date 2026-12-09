@@ -25,8 +25,8 @@ pub const GITHUB_RAW_BASE: &str =
 pub const GITHUB_CATALOG_RAW_URL: &str =
     "https://raw.githubusercontent.com/vinhelysia/geiger-mod-loader/main/mods/catalog.json";
 
-pub const MAX_MOD_FILES: usize = 512;
-pub const MAX_MOD_TOTAL_BYTES: u64 = 64 * 1024 * 1024;
+pub const MAX_MOD_FILES: usize = 16384;
+pub const MAX_MOD_TOTAL_BYTES: u64 = 256 * 1024 * 1024;
 pub const MAX_THUMB_BYTES: usize = 2 * 1024 * 1024;
 const PARALLEL_DOWNLOAD_WORKERS: usize = 6;
 
@@ -998,7 +998,7 @@ pub fn extract_mod_zip_bytes_to_stage(
                 bail!("mod zip exceeds {MAX_MOD_FILES} file limit");
             }
             if zf.size() > MAX_MOD_TOTAL_BYTES {
-                bail!("mod zip entry `{raw_name}` exceeds 64 MB limit");
+                bail!("mod zip entry `{raw_name}` exceeds 256 MB limit");
             }
             let out_path = raw_extract.join(enclosed);
             if let Some(parent) = out_path.parent() {
@@ -1013,7 +1013,7 @@ pub fn extract_mod_zip_bytes_to_stage(
                 }
                 total_uncompressed = total_uncompressed.saturating_add(n as u64);
                 if total_uncompressed > MAX_MOD_TOTAL_BYTES {
-                    bail!("decompressed mod zip exceeds 64 MB limit");
+                    bail!("decompressed mod zip exceeds 256 MB limit");
                 }
                 std::io::Write::write_all(&mut out_f, &buf[..n])?;
             }
@@ -1357,7 +1357,7 @@ where
     }
     let declared_total: u64 = entry.files.iter().map(|f| f.size).sum();
     if declared_total > MAX_MOD_TOTAL_BYTES {
-        bail!("mod `{}` exceeds 64 MB size limit", entry.id);
+        bail!("mod `{}` exceeds 256 MB size limit", entry.id);
     }
 
     fs::create_dir_all(mods_dir)?;
@@ -1518,7 +1518,7 @@ where
                             if let Ok(mut eg) = err_ref.lock() {
                                 if eg.is_none() {
                                     *eg = Some(anyhow::anyhow!(
-                                        "mod `{mod_id_ref}` exceeds 64 MB size limit"
+                                        "mod `{mod_id_ref}` exceeds 256 MB size limit"
                                     ));
                                 }
                             }
@@ -1535,7 +1535,7 @@ where
                                     if let Ok(mut eg) = err_ref.lock() {
                                         if eg.is_none() {
                                             *eg = Some(anyhow::anyhow!(
-                                                "mod `{mod_id_ref}` exceeds 64 MB size limit"
+                                                "mod `{mod_id_ref}` exceeds 256 MB size limit"
                                             ));
                                         }
                                     }
@@ -2003,6 +2003,18 @@ mod tests {
             let entries = parse_catalog_json(&real_raw).unwrap();
             assert!(!entries.is_empty());
             for entry in &entries {
+                assert!(
+                    entry.files.len() <= MAX_MOD_FILES,
+                    "catalog mod `{}` has {} files exceeding MAX_MOD_FILES ({MAX_MOD_FILES})",
+                    entry.id,
+                    entry.files.len()
+                );
+                let declared_bytes: u64 = entry.files.iter().map(|f| f.size).sum();
+                assert!(
+                    declared_bytes <= MAX_MOD_TOTAL_BYTES,
+                    "catalog mod `{}` declared {declared_bytes} bytes exceeding MAX_MOD_TOTAL_BYTES ({MAX_MOD_TOTAL_BYTES})",
+                    entry.id
+                );
                 if entry.kind == ModKind::FolderLua {
                     let zp = entry.zip_repo_path.as_deref().expect("missing zip_path");
                     let zip_bytes = fs::read(ws_root.join(zp)).expect("missing zip file on disk");
