@@ -685,14 +685,14 @@ local RECIPE_ENTRIES = {
 }
 
 local WORKBENCH_UNLOCKS = {
-    { id = "ammo_9x39", benchLevel = 1 },
-    { id = "ammo_9x39_reload", benchLevel = 1 },
-    { id = "as_val_mod4", benchLevel = 1 },
-    { id = "as_val", benchLevel = 1 },
-    { id = "vss_9x39", benchLevel = 1 },
-    { id = "sr3m_vikhr", benchLevel = 1 },
-    { id = "kbp_9a91", benchLevel = 1 },
-    { id = "kbp_vsk94", benchLevel = 1 },
+    { id = "ammo_9x39", benchLevel = 10 },
+    { id = "ammo_9x39_reload", benchLevel = 10 },
+    { id = "kbp_9a91", benchLevel = 10, isNeedUnlock = true, isBuyBaseNpc = true },
+    { id = "kbp_vsk94", benchLevel = 12, isNeedUnlock = true, isBuyBaseNpc = true },
+    { id = "sr3m_vikhr", benchLevel = 13, isNeedUnlock = true, isBuyBaseNpc = true },
+    { id = "as_val", benchLevel = 15, isNeedUnlock = true, isBuyBaseNpc = true },
+    { id = "vss_9x39", benchLevel = 15, isNeedUnlock = true, isBuyBaseNpc = true },
+    { id = "as_val_mod4", benchLevel = 18, isNeedUnlock = true, isBuyBaseNpc = true },
 }
 
 -- 6. Settlement Specialist Repair Worth
@@ -746,9 +746,18 @@ local TRADER_BUY_ENTRIES = {
     { id = "as_val_mod4", quantity = 1, itemWorth = 7500, reputationLevel = 1, traderBuyMult = 2 },
     { id = "kbp_9a91", quantity = 1, itemWorth = 3800, reputationLevel = 1, traderBuyMult = 2 },
     { id = "kbp_vsk94", quantity = 1, itemWorth = 5300, reputationLevel = 1, traderBuyMult = 2 },
+    { id = "recipe_kbp_9a91", item = { "kbp_9a91", 1 }, recipe = { "kbp_9a91" }, quantity = 1, itemWorth = 1850, reputationLevel = 2, traderBuyMult = 2 },
+    { id = "recipe_kbp_vsk94", item = { "kbp_vsk94", 1 }, recipe = { "kbp_vsk94" }, quantity = 1, itemWorth = 2600, reputationLevel = 2, traderBuyMult = 2 },
+    { id = "recipe_sr3m_vikhr", item = { "sr3m_vikhr", 1 }, recipe = { "sr3m_vikhr" }, quantity = 1, itemWorth = 2750, reputationLevel = 2, traderBuyMult = 2 },
+    { id = "recipe_as_val", item = { "as_val", 1 }, recipe = { "as_val" }, quantity = 1, itemWorth = 2600, reputationLevel = 2, traderBuyMult = 2 },
+    { id = "recipe_vss_9x39", item = { "vss_9x39", 1 }, recipe = { "vss_9x39" }, quantity = 1, itemWorth = 2600, reputationLevel = 2, traderBuyMult = 2 },
+    { id = "recipe_as_val_mod4", item = { "as_val_mod4", 1 }, recipe = { "as_val_mod4" }, quantity = 1, itemWorth = 3400, reputationLevel = 2, traderBuyMult = 2 },
 }
 
-local TRADER_PRODUCT_IDS = { "ammo_9x39", "sr3m_vikhr", "as_val", "vss_9x39", "as_val_mod4", "kbp_9a91", "kbp_vsk94" }
+local TRADER_PRODUCT_IDS = {
+    "ammo_9x39", "sr3m_vikhr", "as_val", "vss_9x39", "as_val_mod4", "kbp_9a91", "kbp_vsk94",
+    "recipe_kbp_9a91", "recipe_kbp_vsk94", "recipe_sr3m_vikhr", "recipe_as_val", "recipe_vss_9x39", "recipe_as_val_mod4",
+}
 
 -- 7. Localization Pairs (game localization modules return {{key, val}, ...})
 local SP6_DESCRIPTION = "Subsonic armor-piercing cartridges for rifles chambered in 9x39mm."
@@ -827,15 +836,59 @@ ModAPI.onModule("lib.recipe.obj_list.recipe_list", function(list)
     return out
 end)
 
+local function upsertUnlockEntries(recipeList, unlocks, scaleLv, filterFn)
+    if type(recipeList) ~= "table" then return 0 end
+    local byId = {}
+    for _, item in ipairs(recipeList) do
+        if type(item) == "table" and item.id then byId[item.id] = item end
+    end
+    local count = 0
+    for _, u in ipairs(unlocks) do
+        if not filterFn or filterFn(u) then
+            local lvl = scaleLv and math.max(1, math.min(10, math.ceil((tonumber(u.benchLevel) or 1) / 2))) or u.benchLevel
+            local ex = byId[u.id]
+            if ex then
+                if ex._fwFallback or (tonumber(ex.benchLevel) or 1) ~= lvl then
+                    ex.benchLevel = lvl
+                end
+                if u.isNeedUnlock ~= nil then ex.isNeedUnlock = u.isNeedUnlock end
+                if u.isBuyBaseNpc ~= nil then ex.isBuyBaseNpc = u.isBuyBaseNpc end
+                ex._fwFallback = nil
+            else
+                local entry = { id = u.id, benchLevel = lvl }
+                if u.isNeedUnlock ~= nil then entry.isNeedUnlock = u.isNeedUnlock end
+                if u.isBuyBaseNpc ~= nil then entry.isBuyBaseNpc = u.isBuyBaseNpc end
+                recipeList[#recipeList + 1] = entry
+                byId[u.id] = entry
+                count = count + 1
+            end
+        end
+    end
+    if scaleLv and #recipeList > 1 then
+        table.sort(recipeList, function(a, b)
+            local la = tonumber(type(a) == "table" and a.benchLevel) or 1
+            local lb = tonumber(type(b) == "table" and b.benchLevel) or 1
+            if la ~= lb then return la < lb end
+            return tostring(type(a) == "table" and a.id or "") < tostring(type(b) == "table" and b.id or "")
+        end)
+    end
+    return count
+end
+
 ModAPI.onModule("lib.camp.obj_list.camp_bench_list", function(list)
     if type(list) ~= "table" then
         return list
     end
     for _, bench in ipairs(list) do
-        if type(bench) == "table" and bench.id == "workbench" and type(bench.recipeList) == "table" then
-            local _, n = appendUniqueById(bench.recipeList, WORKBENCH_UNLOCKS)
-            ModAPI.log("arsenal_9x39: unlocked " .. n .. " recipe(s) on workbench")
-            break
+        if type(bench) == "table" and type(bench.recipeList) == "table" then
+            if bench.id == "workbench" then
+                local n = upsertUnlockEntries(bench.recipeList, WORKBENCH_UNLOCKS, false)
+                ModAPI.log("arsenal_9x39: unlocked " .. n .. " recipe(s) on workbench")
+            elseif bench.id == "firearms_bench" then
+                upsertUnlockEntries(bench.recipeList, WORKBENCH_UNLOCKS, true, function(u) return u.isNeedUnlock == true end)
+            elseif bench.id == "ammo_bench" then
+                upsertUnlockEntries(bench.recipeList, WORKBENCH_UNLOCKS, true, function(u) return u.isNeedUnlock ~= true end)
+            end
         end
     end
     return list

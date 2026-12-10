@@ -1355,17 +1355,17 @@ local RECIPE_ENTRIES = {
 }
 
 local WORKBENCH_UNLOCKS = {
-    { id = "ammo_58x42", benchLevel = 3 },
-    { id = "ammo_58x42_reload", benchLevel = 3 },
-    { id = "ammo_762x39", benchLevel = 2 },
-    { id = "ammo_762x39_reload", benchLevel = 2 },
-    { id = "cn_qsz92", benchLevel = 2 },
-    { id = "cn_qcw05", benchLevel = 3 },
-    { id = "cn_type81", benchLevel = 3 },
-    { id = "cn_qbz95", benchLevel = 4 },
-    { id = "cn_qbz191", benchLevel = 4 },
-    { id = "cn_qbu88", benchLevel = 4 },
-    { id = "cn_qjb95", benchLevel = 5 },
+    { id = "ammo_762x39", benchLevel = 10 },
+    { id = "ammo_762x39_reload", benchLevel = 10 },
+    { id = "ammo_58x42", benchLevel = 12 },
+    { id = "ammo_58x42_reload", benchLevel = 12 },
+    { id = "cn_qsz92", benchLevel = 10, isNeedUnlock = true, isBuyBaseNpc = true },
+    { id = "cn_qcw05", benchLevel = 12, isNeedUnlock = true, isBuyBaseNpc = true },
+    { id = "cn_type81", benchLevel = 13, isNeedUnlock = true, isBuyBaseNpc = true },
+    { id = "cn_qbz95", benchLevel = 15, isNeedUnlock = true, isBuyBaseNpc = true },
+    { id = "cn_qbz191", benchLevel = 17, isNeedUnlock = true, isBuyBaseNpc = true },
+    { id = "cn_qbu88", benchLevel = 17, isNeedUnlock = true, isBuyBaseNpc = true },
+    { id = "cn_qjb95", benchLevel = 19, isNeedUnlock = true, isBuyBaseNpc = true },
 }
 
 local REPAIR_ENTRIES = {
@@ -1458,11 +1458,19 @@ local TRADER_BUY_ENTRIES = {
         reputationLevel = 3,
         traderBuyMult = 2,
     },
+    { id = "recipe_cn_qsz92", item = { "cn_qsz92", 1 }, recipe = { "cn_qsz92" }, quantity = 1, itemWorth = 1900, reputationLevel = 1, traderBuyMult = 2 },
+    { id = "recipe_cn_qcw05", item = { "cn_qcw05", 1 }, recipe = { "cn_qcw05" }, quantity = 1, itemWorth = 2500, reputationLevel = 2, traderBuyMult = 2 },
+    { id = "recipe_cn_type81", item = { "cn_type81", 1 }, recipe = { "cn_type81" }, quantity = 1, itemWorth = 2600, reputationLevel = 1, traderBuyMult = 2 },
+    { id = "recipe_cn_qbz95", item = { "cn_qbz95", 1 }, recipe = { "cn_qbz95" }, quantity = 1, itemWorth = 3100, reputationLevel = 2, traderBuyMult = 2 },
+    { id = "recipe_cn_qbz191", item = { "cn_qbz191", 1 }, recipe = { "cn_qbz191" }, quantity = 1, itemWorth = 3500, reputationLevel = 2, traderBuyMult = 2 },
+    { id = "recipe_cn_qbu88", item = { "cn_qbu88", 1 }, recipe = { "cn_qbu88" }, quantity = 1, itemWorth = 3400, reputationLevel = 2, traderBuyMult = 2 },
+    { id = "recipe_cn_qjb95", item = { "cn_qjb95", 1 }, recipe = { "cn_qjb95" }, quantity = 1, itemWorth = 3900, reputationLevel = 3, traderBuyMult = 2 },
 }
 
 local STANDALONE_TRADER_IDS = {}
 for _, aId in ipairs(ALL_AMMOS) do STANDALONE_TRADER_IDS[#STANDALONE_TRADER_IDS + 1] = aId end
 for _, wId in ipairs(ALL_WEAPONS) do STANDALONE_TRADER_IDS[#STANDALONE_TRADER_IDS + 1] = wId end
+for _, wId in ipairs(ALL_WEAPONS) do STANDALONE_TRADER_IDS[#STANDALONE_TRADER_IDS + 1] = "recipe_" .. wId end
 
 local CAL_LOOT_SPECS = {
     {
@@ -1653,13 +1661,57 @@ ModAPI.onModule("lib.recipe.obj_list.recipe_list", function(list)
     return out
 end)
 
+local function upsertUnlockEntries(recipeList, unlocks, scaleLv, filterFn)
+    if type(recipeList) ~= "table" then return 0 end
+    local byId = {}
+    for _, item in ipairs(recipeList) do
+        if type(item) == "table" and item.id then byId[item.id] = item end
+    end
+    local count = 0
+    for _, u in ipairs(unlocks) do
+        if not filterFn or filterFn(u) then
+            local lvl = scaleLv and math.max(1, math.min(10, math.ceil((tonumber(u.benchLevel) or 1) / 2))) or u.benchLevel
+            local ex = byId[u.id]
+            if ex then
+                if ex._fwFallback or (tonumber(ex.benchLevel) or 1) ~= lvl then
+                    ex.benchLevel = lvl
+                end
+                if u.isNeedUnlock ~= nil then ex.isNeedUnlock = u.isNeedUnlock end
+                if u.isBuyBaseNpc ~= nil then ex.isBuyBaseNpc = u.isBuyBaseNpc end
+                ex._fwFallback = nil
+            else
+                local entry = { id = u.id, benchLevel = lvl }
+                if u.isNeedUnlock ~= nil then entry.isNeedUnlock = u.isNeedUnlock end
+                if u.isBuyBaseNpc ~= nil then entry.isBuyBaseNpc = u.isBuyBaseNpc end
+                recipeList[#recipeList + 1] = entry
+                byId[u.id] = entry
+                count = count + 1
+            end
+        end
+    end
+    if scaleLv and #recipeList > 1 then
+        table.sort(recipeList, function(a, b)
+            local la = tonumber(type(a) == "table" and a.benchLevel) or 1
+            local lb = tonumber(type(b) == "table" and b.benchLevel) or 1
+            if la ~= lb then return la < lb end
+            return tostring(type(a) == "table" and a.id or "") < tostring(type(b) == "table" and b.id or "")
+        end)
+    end
+    return count
+end
+
 ModAPI.onModule("lib.camp.obj_list.camp_bench_list", function(list)
     if type(list) ~= "table" then return list end
     for _, bench in ipairs(list) do
-        if type(bench) == "table" and bench.id == "workbench" and type(bench.recipeList) == "table" then
-            local _, n = appendUniqueById(bench.recipeList, WORKBENCH_UNLOCKS)
-            ModAPI.log(MOD_ID .. ": unlocked " .. n .. " recipe(s) on workbench")
-            break
+        if type(bench) == "table" and type(bench.recipeList) == "table" then
+            if bench.id == "workbench" then
+                local n = upsertUnlockEntries(bench.recipeList, WORKBENCH_UNLOCKS, false)
+                ModAPI.log(MOD_ID .. ": unlocked " .. n .. " recipe(s) on workbench")
+            elseif bench.id == "firearms_bench" then
+                upsertUnlockEntries(bench.recipeList, WORKBENCH_UNLOCKS, true, function(u) return u.isNeedUnlock == true end)
+            elseif bench.id == "ammo_bench" then
+                upsertUnlockEntries(bench.recipeList, WORKBENCH_UNLOCKS, true, function(u) return u.isNeedUnlock ~= true end)
+            end
         end
     end
     return list

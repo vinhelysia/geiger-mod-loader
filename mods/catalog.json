@@ -49,16 +49,16 @@
     {
       "id": "ak50_m21",
       "name": "AK-50 and .50 BMG M21",
-      "version": "1.5.2",
+      "version": "1.5.3",
       "author": "VinhElysia",
       "description": "Adds a rebalanced AK-50 .50 BMG anti-materiel rifle with a deployable folding bipod, shared .50 BMG M21 ammunition and reloadable brass casings (100% unified with NATO & US Firearms Arsenal's Barrett M82A1), tactical in-battle Bipod stance toggle (-35% offhand accuracy penalty when folded; full accuracy with locked movement when deployed), Workbench recipes, Caps Shop & Settlement Trader stock, world drops, and custom firing audio.",
       "kind": "folder",
       "entry": "init.lua",
       "dependencies": [],
-      "total_bytes": 145903,
+      "total_bytes": 148252,
       "zip_path": "mod_packages/ak50_m21.zip",
-      "zip_size": 107635,
-      "zip_sha256": "0e3282ef0982aba5884a9c3c7d9439b9e5210b6056046133876660c4e6db7be6",
+      "zip_size": 108124,
+      "zip_sha256": "439f7ecacffd0ce8c3de4b914f8b2166caaf1a69fb79abb6c37d7ede6803de3c",
       "files": [
         {
           "path": "assets/ak50_m21_battle.png",
@@ -83,7 +83,7 @@
         {
           "path": "init.lua",
           "repo_path": "mods/ak50_m21/init.lua",
-          "size": 49832
+          "size": 52181
         },
         {
           "path": "mod.json",
@@ -102,16 +102,16 @@
     {
       "id": "arsenal_9x39",
       "name": "9x39mm Spec-Ops Arsenal",
-      "version": "1.4.3",
+      "version": "1.4.4",
       "author": "VinhElysia",
       "description": "Adds 9x39mm SP-6 ammo and six rifles: AS VAL MOD.4, AS Val, VSS Vintorez, SR-3M Vikhr, KBP 9A-91, and KBP VSK-94. Includes inventory and battle icons, authentic suppressed AS VAL MOD.4 firing audio, workbench recipes, ammo drops, and stock for the Caps Shop and Settlement Traders.",
       "kind": "folder",
       "entry": "init.lua",
       "dependencies": [],
-      "total_bytes": 361721,
+      "total_bytes": 365170,
       "zip_path": "mod_packages/arsenal_9x39.zip",
-      "zip_size": 329738,
-      "zip_sha256": "12add2cc3c30ff555b86a59b9f227e2fda32e3574d0e9e65da7f54d93bd1ba52",
+      "zip_size": 330347,
+      "zip_sha256": "747006e2508863625be20d21a1bb62e949ed30bb2d4a382c372aa03035572e80",
       "files": [
         {
           "path": "README.md",
@@ -181,7 +181,7 @@
         {
           "path": "init.lua",
           "repo_path": "mods/arsenal_9x39/init.lua",
-          "size": 40090
+          "size": 43539
         },
         {
           "path": "mod.json",
@@ -220,16 +220,16 @@
     {
       "id": "ash12_127x55",
       "name": "12.7x55mm Arsenal (ASh-12 & RSh-12)",
-      "version": "1.1.1",
+      "version": "1.1.2",
       "author": "VinhElysia",
       "description": "Adds the heavy bullpup ASh-12 battle rifle, RSh-12 assault revolver, 12.7x55mm PS12B armor-piercing ammunition, and spent 12.7x55mm shell casings with reload recipes. Includes Blender-rendered 3D PS12B ammo and shell icons, custom ASh-12 and RSh-12 inventory and battle icons, custom firing sounds, workbench recipes, military ammo loot drops, and stock for the Caps Shop and Settlement Traders.",
       "kind": "folder",
       "entry": "init.lua",
       "dependencies": [],
-      "total_bytes": 236644,
+      "total_bytes": 239168,
       "zip_path": "mod_packages/ash12_127x55.zip",
-      "zip_size": 215751,
-      "zip_sha256": "6317769ac136a1aa6011cddf79c9ba923ec727ad803a6011f9768c078607ae6f",
+      "zip_size": 216273,
+      "zip_sha256": "531e8768dba72a3ce5bf6137ab4df0f84c5f03e187c0f9205e65136c4be1dd91",
       "files": [
         {
           "path": "assets/ammo_127x55_ps12b.png",
@@ -264,7 +264,7 @@
         {
           "path": "init.lua",
           "repo_path": "mods/ash12_127x55/init.lua",
-          "size": 28203
+          "size": 30727
         },
         {
           "path": "mod.json",
@@ -351,7 +351,7 @@
     {
       "id": "asia_world_expansion",
       "name": "East & Southeast Asia World Expansion (16x18)",
-      "version": "1.7.1",
+      "version": "1.7.2",
       "author": "VinhElysia",
       "description": "CurseForge-style 16x18 East & Southeast Asia expansion modpack requiring Vietnam Z111 & Resistance Arsenal (vn_z111_arsenal >= 1.1.0), China PLA & Norinco 5.8x42mm Arsenal (cn_pla_arsenal >= 1.1.0), Asian Motorbikes, Trucks & Rivercraft (asia_regional_vehicles >= 1.0.0), and Cao Sao Vang & Vietnamese Field Medicine (vn_medical_and_rations >= 1.0.0). Extends vanilla Day R Russia/Siberia seamlessly across Mongolia, China, Vietnam, Laos, Cambodia, and Thailand with 3,891 balanced cities, 17 unique 1-of-1 Asian architectural landmarks, 100+ automated river-crossing bridges, 18 checkpoints, 24 marauder camps, 12 Bandit Fortresses, 24 Old Man & world encounters, 13 differentiated regional Survivor Bases with Z111/PLA traders, regional vehicles, and Vietnamese apothecary crates, live EN/VI switching, interactive Trans-Asian Railway, and O(1) runtime optimizations.",
       "kind": "folder",
@@ -374,10 +374,10 @@
           "min_version": "1.0.0"
         }
       ],
-      "total_bytes": 55181756,
+      "total_bytes": 55182353,
       "zip_path": "mod_packages/asia_world_expansion.zip",
-      "zip_size": 47623912,
-      "zip_sha256": "f5ce325269281296f873dd90d41c54bb7a9661f30c35a89cba8e9aded57ce283",
+      "zip_size": 47623969,
+      "zip_sha256": "c2bc32fceee8882f33d53a2f6acd8b361233c9f3f1275f323daf610b121e5ac1",
       "files": [
         {
           "path": "README.md",
@@ -412,7 +412,7 @@
         {
           "path": "asia_content.lua",
           "repo_path": "mods/asia_world_expansion/asia_content.lua",
-          "size": 51866
+          "size": 52463
         },
         {
           "path": "asia_events.lua",
@@ -13167,16 +13167,16 @@
     {
       "id": "cn_pla_arsenal",
       "name": "China PLA & Norinco 5.8x42mm Arsenal",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "author": "VinhElysia",
       "description": "Adds 7 iconic Chinese PLA & Norinco firearms (QSZ-92 5.8mm, QCW-05 Suppressed SMG, Type 81-1, QBZ-95-1, EFT 3D QBZ-191, QBU-88 DMR, QJB-95-1 LMG) chambered in 5.8x42mm DBP87 and 7.62x39mm with Escape from Tarkov 3D QBZ-191 artwork, Tarkov gunshot & bolt audio, 1-tap Dual-Ammo switching, Workbench crafting, and seamless realistic_calibers + realistic_calibers_hardcore + asia_world_expansion integration.",
       "kind": "folder",
       "entry": "init.lua",
       "dependencies": [],
-      "total_bytes": 582806,
+      "total_bytes": 586484,
       "zip_path": "mod_packages/cn_pla_arsenal.zip",
-      "zip_size": 528518,
-      "zip_sha256": "fbaed0794fcd6a429eafac0e6fdcf9d7ac3494d107dd48043684e6198ab71dd1",
+      "zip_size": 529220,
+      "zip_sha256": "176cfac65e938e15b6bc36871a9d9c0d532e433f9a679851b1a12d1ab8f5df77",
       "files": [
         {
           "path": "README.md",
@@ -13276,7 +13276,7 @@
         {
           "path": "init.lua",
           "repo_path": "mods/cn_pla_arsenal/init.lua",
-          "size": 69706
+          "size": 73384
         },
         {
           "path": "mod.json",
@@ -13551,16 +13551,16 @@
     {
       "id": "firearms_workbenches",
       "name": "Firearms & Ammunition Workbenches",
-      "version": "1.5.0",
+      "version": "1.6.0",
       "author": "VinhElysia",
       "description": "Adds dedicated 10-level Firearms Workbench and Firearm Ammunition Workbench (strictly excluding guns/firearm ammo from vanilla workbench), level-sorted recipe lists, tiered 256x256 sprites, and Geiger UI Framework plot support.",
       "kind": "folder",
       "entry": "init.lua",
       "dependencies": [],
-      "total_bytes": 587418,
+      "total_bytes": 593381,
       "zip_path": "mod_packages/firearms_workbenches.zip",
-      "zip_size": 565878,
-      "zip_sha256": "6673f247520596ef186d8d44f7d5cb5e6164e8d774a6c468a6dbd4b7c1850b42",
+      "zip_size": 566893,
+      "zip_sha256": "73f2996982e4ed6a23009f8994309be3e888c014f8d73d99db38b2aa72d0e9aa",
       "files": [
         {
           "path": "README.md",
@@ -13570,7 +13570,7 @@
         {
           "path": "init.lua",
           "repo_path": "mods/firearms_workbenches/init.lua",
-          "size": 28374
+          "size": 34337
         },
         {
           "path": "mod.json",
@@ -13682,16 +13682,16 @@
     {
       "id": "geiger_loot_ui_framework",
       "name": "Geiger UI Framework",
-      "version": "2.0.2",
+      "version": "2.0.3",
       "author": "VinhElysia",
-      "description": "Shared Day R UI framework: progressive Camp Base Expansion & Modded Workbench Plot Manager (28x14 -> 42x21 -> 56x28 with camera zoom/pan), clipped scrollable loot & peek grids, Caps Shop card reflow, and shared item/disease localization helpers for ModLoader 3.2+.",
+      "description": "Shared Day R UI framework: progressive Camp Base Expansion & Modded Workbench Plot Manager (36x18 -> 46x23 -> 56x28 with >=3.3u plot spacing and camera zoom/pan), clipped scrollable loot & peek grids, Caps Shop card reflow, and shared item/disease localization helpers for ModLoader 3.2+.",
       "kind": "folder",
       "entry": "init.lua",
       "dependencies": [],
-      "total_bytes": 430676,
+      "total_bytes": 435848,
       "zip_path": "mod_packages/geiger_loot_ui_framework.zip",
-      "zip_size": 351669,
-      "zip_sha256": "52bf81e8f54d844363799b9b919e6411657f444354fd599759bc10aa9e48e401",
+      "zip_size": 352534,
+      "zip_sha256": "8a2a3ef118a2c8ff66aed0b68bb4ef4b74d67d2a232ba8af810e472438213922",
       "files": [
         {
           "path": "README.md",
@@ -13706,7 +13706,7 @@
         {
           "path": "camp_framework.lua",
           "repo_path": "mods/geiger_loot_ui_framework/camp_framework.lua",
-          "size": 43699
+          "size": 48847
         },
         {
           "path": "icon.png",
@@ -13721,7 +13721,7 @@
         {
           "path": "mod.json",
           "repo_path": "mods/geiger_loot_ui_framework/mod.json",
-          "size": 481
+          "size": 505
         }
       ],
       "game_version": "1.920.1.2+",
@@ -14020,16 +14020,16 @@
     {
       "id": "nato_us_arsenal",
       "name": "NATO & US Firearms Arsenal",
-      "version": "3.2.3",
+      "version": "3.2.4",
       "author": "VinhElysia",
       "description": "Adds 22 NATO and US firearms and launchers (Beretta M9, Colt M1911A1, FN Five-seveN, Colt Python, H&K MP5A3, H&K UMP-45, KRISS Vector, FN P90, Mossberg 590A1, Benelli M4 M1014, Colt M4A1, Colt M16A4, H&K HK416D, Steyr AUG A3, FN SCAR-H, Mk 14 EBR, Remington M24 SWS, FN M249 SAW, FN M240B, Barrett M82A1, M79 Thumper, and Milkor M32 MGL) across 9 realistic mil-sim calibers (with unified .50 BMG M21 ammo & tactical Bipod stance shared with AK-50), authentic custom firing audio, and dual-ammo shotguns.",
       "kind": "folder",
       "entry": "init.lua",
       "dependencies": [],
-      "total_bytes": 2201210,
+      "total_bytes": 2207781,
       "zip_path": "mod_packages/nato_us_arsenal.zip",
-      "zip_size": 2114934,
-      "zip_sha256": "af38f91fdb98adf93f4e88220326cd9a72181e21c076d2d8bdad67618ca9243d",
+      "zip_size": 2115794,
+      "zip_sha256": "494421091549e6f8d255560b18c959af98e957af3957eb2b928cfc6c2641018c",
       "files": [
         {
           "path": "README.md",
@@ -14349,7 +14349,7 @@
         {
           "path": "init.lua",
           "repo_path": "mods/nato_us_arsenal/init.lua",
-          "size": 120940
+          "size": 127511
         },
         {
           "path": "mod.json",
@@ -15180,16 +15180,16 @@
     {
       "id": "ru_civilian_arsenal",
       "name": "Russian Civilian & Custom Arsenal",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "author": "VinhElysia",
       "description": "Adds 14 Russian civilian, IPSC competition, hunting, and custom boutique AR/AK firearms (CGNL NL545 DI & GP, CMMG Mk47 Mutant, CGNL NL47, SAG AK-545, RD-704 Custom, ADAR 2-15, STM-9 Gen.2, Saiga-9, Molot VPO-209 & VPO-215, Baikal MP-155, ORSIS T-5000M, Lobaev DVL-10) across 7 realistic mil-sim calibers with authentic recorded gunshot audio, 1-tap dual-ammo switching, and native Realistic Caliber Overhaul 7.62x39mm / 9x18mm surplus integration.",
       "kind": "folder",
       "entry": "init.lua",
       "dependencies": [],
-      "total_bytes": 1454376,
+      "total_bytes": 1459440,
       "zip_path": "mod_packages/ru_civilian_arsenal.zip",
-      "zip_size": 1388273,
-      "zip_sha256": "08334d162f38f8bc06287ead2925c0abad532a147aecfcdb88d1694d2e405a6d",
+      "zip_size": 1389060,
+      "zip_sha256": "6d149c55519f85abcf8fc02fa118d4f25582e552eedf031fa0f1592e7b41b146",
       "files": [
         {
           "path": "README.md",
@@ -15409,7 +15409,7 @@
         {
           "path": "init.lua",
           "repo_path": "mods/ru_civilian_arsenal/init.lua",
-          "size": 90761
+          "size": 95825
         },
         {
           "path": "mod.json",
@@ -15722,16 +15722,16 @@
     {
       "id": "vn_z111_arsenal",
       "name": "Vietnam Z111 & Resistance Arsenal",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "author": "VinhElysia",
       "description": "Adds 6 authentic Vietnamese resistance and Z111 Factory firearms (K-50M, SN-9P, STV-022, STV-215, STV-380, SBT-12M7) with custom hand-painted icons, white HUD combat silhouettes, Escape from Tarkov gunshot & magazine audio, 1-tap Dual-Ammo switching (EN/VI/RU), Workbench recipes, and seamless realistic_calibers + realistic_calibers_hardcore + asia_world_expansion compatibility.",
       "kind": "folder",
       "entry": "init.lua",
       "dependencies": [],
-      "total_bytes": 593857,
+      "total_bytes": 597338,
       "zip_path": "mod_packages/vn_z111_arsenal.zip",
-      "zip_size": 540222,
-      "zip_sha256": "2ce6f1cea032853386dc1fca71b8a11b57ee53a91913a639f6163e075f345317",
+      "zip_size": 540913,
+      "zip_sha256": "3bfee33fe1870650345a2412aacf97080b8e07c1213f44f21e248ee04a8d81b2",
       "files": [
         {
           "path": "README.md",
@@ -15831,7 +15831,7 @@
         {
           "path": "init.lua",
           "repo_path": "mods/vn_z111_arsenal/init.lua",
-          "size": 69255
+          "size": 72736
         },
         {
           "path": "mod.json",
@@ -15918,16 +15918,16 @@
     {
       "id": "wasteland_progression_rebalance",
       "name": "Wasteland Progression & Blueprint Rebalance",
-      "version": "1.0.1",
+      "version": "1.1.0",
       "author": "VinhElysia",
-      "description": "Standalone toggleable progression, economy, crafting, and combat balance overhaul for modded wasteland arsenals: replaces early-camp finished guns with native Settlement Blueprints (recipe_*) spread across 20 story settlements from Leningrad to Irkutsk, makes modded Workbench unlocks and recipes easier than vanilla grind (-35% vanilla Workbench & Chemistry Lab upgrade costs/timers), scales Caps Shop prices, rebalances outlier firearm & dual-ammo combat stats, tiers Combat Stimulators across mid/late medical hubs, and gates Tagilla raids to Level 45+ intentional encounters. Zero custom item IDs (100% save-safe).",
+      "description": "Standalone toggleable progression, economy, crafting, and combat balance overhaul for modded wasteland arsenals: replaces early-camp finished guns with native Settlement Blueprints (recipe_*) spread across 20 story settlements from Leningrad to Irkutsk, syncs Firearms & Ammunition Workbenches (v1.6.0+), makes Workbench & Chemistry Lab upgrade costs/timers easier than vanilla grind (-35%), scales Caps Shop prices, rebalances outlier firearm & dual-ammo combat stats, tiers Combat Stimulators across mid/late medical hubs, and gates Tagilla raids to Level 45+ intentional encounters. Zero custom item IDs (100% save-safe).",
       "kind": "folder",
       "entry": "init.lua",
       "dependencies": [],
-      "total_bytes": 145059,
+      "total_bytes": 152698,
       "zip_path": "mod_packages/wasteland_progression_rebalance.zip",
-      "zip_size": 72938,
-      "zip_sha256": "4b9772198fee4b92926e7c4394078e83ddc303014c2ca3b2d685dc1b93f1c814",
+      "zip_size": 74262,
+      "zip_sha256": "9b6a91fac989473fd397214888459c4ae0e1f61e81c497e3d460c5493ab17dd2",
       "files": [
         {
           "path": "README.md",
@@ -15942,12 +15942,12 @@
         {
           "path": "init.lua",
           "repo_path": "mods/wasteland_progression_rebalance/init.lua",
-          "size": 85397
+          "size": 92817
         },
         {
           "path": "mod.json",
           "repo_path": "mods/wasteland_progression_rebalance/mod.json",
-          "size": 1485
+          "size": 1704
         }
       ],
       "game_version": "1.920.1.2+",

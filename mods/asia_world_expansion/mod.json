@@ -1,7 +1,7 @@
 {
   "id": "asia_world_expansion",
   "name": "East & Southeast Asia World Expansion (16x18)",
-  "version": "1.7.1",
+  "version": "1.7.2",
   "author": "VinhElysia",
   "game_version": "1.920.1.2+",
   "entry": "init.lua",

@@ -422,10 +422,10 @@ local RECIPE_ENTRIES = {
 }
 
 local WORKBENCH_UNLOCKS = {
-    { id = AMMO_ID, benchLevel = WORKBENCH_LEVEL },
-    { id = AMMO_RELOAD_ID, benchLevel = WORKBENCH_LEVEL },
-    { id = WEAPON_ID, benchLevel = WORKBENCH_LEVEL },
-    { id = REVOLVER_ID, benchLevel = WORKBENCH_LEVEL },
+    { id = AMMO_ID, benchLevel = 14 },
+    { id = AMMO_RELOAD_ID, benchLevel = 14 },
+    { id = REVOLVER_ID, benchLevel = 14, isNeedUnlock = true, isBuyBaseNpc = true },
+    { id = WEAPON_ID, benchLevel = 16, isNeedUnlock = true, isBuyBaseNpc = true },
 }
 
 -- 6. Settlement Specialist Repair, Caps Shop & Settlement Traders
@@ -458,9 +458,11 @@ local TRADER_BUY_ENTRIES = {
     { id = AMMO_ID, quantity = 120, traderBuyMult = 3 },
     { id = REVOLVER_ID, quantity = 1, itemWorth = 5200, reputationLevel = 1, traderBuyMult = 2 },
     { id = WEAPON_ID, quantity = 1, itemWorth = 6800, reputationLevel = 1, traderBuyMult = 2 },
+    { id = "recipe_" .. REVOLVER_ID, item = { REVOLVER_ID, 1 }, recipe = { REVOLVER_ID }, quantity = 1, itemWorth = 2350, reputationLevel = 2, traderBuyMult = 2 },
+    { id = "recipe_" .. WEAPON_ID, item = { WEAPON_ID, 1 }, recipe = { WEAPON_ID }, quantity = 1, itemWorth = 2850, reputationLevel = 2, traderBuyMult = 2 },
 }
 
-local TRADER_PRODUCT_IDS = { AMMO_ID, REVOLVER_ID, WEAPON_ID }
+local TRADER_PRODUCT_IDS = { AMMO_ID, REVOLVER_ID, WEAPON_ID, "recipe_" .. REVOLVER_ID, "recipe_" .. WEAPON_ID }
 
 -- 7. Localization
 local AMMO_NAME_EN = "12.7x55mm PS12B"
@@ -548,15 +550,59 @@ ModAPI.onModule("lib.recipe.obj_list.recipe_list", function(list)
     return out
 end)
 
+local function upsertUnlockEntries(recipeList, unlocks, scaleLv, filterFn)
+    if type(recipeList) ~= "table" then return 0 end
+    local byId = {}
+    for _, item in ipairs(recipeList) do
+        if type(item) == "table" and item.id then byId[item.id] = item end
+    end
+    local count = 0
+    for _, u in ipairs(unlocks) do
+        if not filterFn or filterFn(u) then
+            local lvl = scaleLv and math.max(1, math.min(10, math.ceil((tonumber(u.benchLevel) or 1) / 2))) or u.benchLevel
+            local ex = byId[u.id]
+            if ex then
+                if ex._fwFallback or (tonumber(ex.benchLevel) or 1) ~= lvl then
+                    ex.benchLevel = lvl
+                end
+                if u.isNeedUnlock ~= nil then ex.isNeedUnlock = u.isNeedUnlock end
+                if u.isBuyBaseNpc ~= nil then ex.isBuyBaseNpc = u.isBuyBaseNpc end
+                ex._fwFallback = nil
+            else
+                local entry = { id = u.id, benchLevel = lvl }
+                if u.isNeedUnlock ~= nil then entry.isNeedUnlock = u.isNeedUnlock end
+                if u.isBuyBaseNpc ~= nil then entry.isBuyBaseNpc = u.isBuyBaseNpc end
+                recipeList[#recipeList + 1] = entry
+                byId[u.id] = entry
+                count = count + 1
+            end
+        end
+    end
+    if scaleLv and #recipeList > 1 then
+        table.sort(recipeList, function(a, b)
+            local la = tonumber(type(a) == "table" and a.benchLevel) or 1
+            local lb = tonumber(type(b) == "table" and b.benchLevel) or 1
+            if la ~= lb then return la < lb end
+            return tostring(type(a) == "table" and a.id or "") < tostring(type(b) == "table" and b.id or "")
+        end)
+    end
+    return count
+end
+
 ModAPI.onModule("lib.camp.obj_list.camp_bench_list", function(list)
     if type(list) ~= "table" then
         return list
     end
     for _, bench in ipairs(list) do
-        if type(bench) == "table" and bench.id == "workbench" and type(bench.recipeList) == "table" then
-            local _, n = appendUniqueById(bench.recipeList, WORKBENCH_UNLOCKS)
-            ModAPI.log(MOD_ID .. ": unlocked " .. n .. " recipe(s) on workbench")
-            break
+        if type(bench) == "table" and type(bench.recipeList) == "table" then
+            if bench.id == "workbench" then
+                local n = upsertUnlockEntries(bench.recipeList, WORKBENCH_UNLOCKS, false)
+                ModAPI.log(MOD_ID .. ": unlocked " .. n .. " recipe(s) on workbench")
+            elseif bench.id == "firearms_bench" then
+                upsertUnlockEntries(bench.recipeList, WORKBENCH_UNLOCKS, true, function(u) return u.isNeedUnlock == true end)
+            elseif bench.id == "ammo_bench" then
+                upsertUnlockEntries(bench.recipeList, WORKBENCH_UNLOCKS, true, function(u) return u.isNeedUnlock ~= true end)
+            end
         end
     end
     return list

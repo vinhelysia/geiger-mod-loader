@@ -9,13 +9,13 @@ local abs, floor, max, min, sqrt = math.abs, math.floor, math.max, math.min, mat
 local CF = {}
 
 CF.TIERS = {
-    [0] = { id = 0, name = "Standard Camp",     sizeLabel = "28 x 14", halfW = 14, halfH = 7,    unlockedPlots = 4 },
+    [0] = { id = 0, name = "Standard Camp",     sizeLabel = "36 x 18", halfW = 18, halfH = 9,    unlockedPlots = 4 },
     [1] = {
         id = 1,
         name = "Expanded Compound",
-        sizeLabel = "42 x 21",
-        halfW = 21,
-        halfH = 10.5,
+        sizeLabel = "46 x 23",
+        halfW = 23,
+        halfH = 11.5,
         unlockedPlots = 16,
         cost = { { "plank", 15 }, { "nail", 30 }, { "scrap_metal", 40 } },
     },
@@ -31,37 +31,37 @@ CF.TIERS = {
 }
 
 CF.PLOTS = {
-    -- Tier 0 (inner standard yard, verified clear of all 10 vanilla benches)
-    { id = "I1",  tier = 0, zone = "west",      label = "Inner NW",   x = -4.2,  y = -2.95 },
-    { id = "I2",  tier = 0, zone = "east",      label = "Inner CE",   x =  3.4,  y = -0.80 },
-    { id = "I3",  tier = 0, zone = "west",      label = "Inner SW",   x = -4.6,  y =  2.65 },
-    { id = "I4",  tier = 0, zone = "east",      label = "Inner SC",   x =  1.8,  y =  2.45 },
-    -- Tier 1 (Expanded Compound 42 x 21 wings)
-    { id = "W1",  tier = 1, zone = "west",      label = "West Wing 1",  x = -11.2, y = -3.2 },
-    { id = "W2",  tier = 1, zone = "west",      label = "West Wing 2",  x = -11.2, y =  0.2 },
-    { id = "W3",  tier = 1, zone = "west",      label = "West Wing 3",  x = -11.2, y =  3.6 },
-    { id = "W4",  tier = 1, zone = "west",      label = "West Wing 4",  x = -15.5, y = -1.5 },
-    { id = "E1",  tier = 1, zone = "east",      label = "East Wing 1",  x =  11.2, y = -3.2 },
-    { id = "E2",  tier = 1, zone = "east",      label = "East Wing 2",  x =  11.2, y =  0.2 },
-    { id = "E3",  tier = 1, zone = "east",      label = "East Wing 3",  x =  11.2, y =  3.6 },
-    { id = "E4",  tier = 1, zone = "east",      label = "East Wing 4",  x =  15.5, y = -1.5 },
-    { id = "N1",  tier = 1, zone = "north",     label = "North Wing 1", x =  -6.2, y = -6.2 },
-    { id = "N2",  tier = 1, zone = "north",     label = "North Wing 2", x =   3.2, y = -6.2 },
-    { id = "S1",  tier = 1, zone = "south",     label = "South Wing 1", x =  -6.2, y =  6.2 },
-    { id = "S2",  tier = 1, zone = "south",     label = "South Wing 2", x =   3.2, y =  6.2 },
+    -- Tier 0 (36 x 18 sweet-spot perimeter ring, >= 3.37u clear of all 10 vanilla benches & survivor)
+    { id = "I1",  tier = 0, zone = "west",      label = "Arms Yard NW",   x =  -5.0, y =  -4.3 },
+    { id = "I2",  tier = 0, zone = "west",      label = "Ammo Yard W",    x = -10.2, y =  -2.4 },
+    { id = "I3",  tier = 0, zone = "south",     label = "South Clearing", x =   2.0, y =   4.4 },
+    { id = "I4",  tier = 0, zone = "east",      label = "East Clearing",  x =  10.6, y =  -0.4 },
+    -- Tier 1 (Expanded Compound 46 x 23 wings, >= 4.00u plot-to-plot)
+    { id = "W1",  tier = 1, zone = "west",      label = "West Wing 1",    x = -11.2, y =  -6.4 },
+    { id = "W2",  tier = 1, zone = "west",      label = "West Wing 2",    x = -11.8, y =   2.6 },
+    { id = "W3",  tier = 1, zone = "west",      label = "West Wing 3",    x = -16.8, y =  -4.4 },
+    { id = "W4",  tier = 1, zone = "west",      label = "West Wing 4",    x = -16.8, y =   0.8 },
+    { id = "E1",  tier = 1, zone = "east",      label = "East Wing 1",    x =  11.4, y =  -5.4 },
+    { id = "E2",  tier = 1, zone = "east",      label = "East Wing 2",    x =  11.8, y =   4.4 },
+    { id = "E3",  tier = 1, zone = "east",      label = "East Wing 3",    x =  16.8, y =  -4.4 },
+    { id = "E4",  tier = 1, zone = "east",      label = "East Wing 4",    x =  16.8, y =   0.8 },
+    { id = "N1",  tier = 1, zone = "north",     label = "North Wing 1",   x =   0.5, y =  -6.4 },
+    { id = "N2",  tier = 1, zone = "north",     label = "North Wing 2",   x =   6.6, y =  -6.4 },
+    { id = "S1",  tier = 1, zone = "south",     label = "South Wing 1",   x =  -5.4, y =   5.6 },
+    { id = "S2",  tier = 1, zone = "south",     label = "South Wing 2",   x =   7.6, y =   6.0 },
     -- Tier 2 (Fortified Base 56 x 28 outer perimeter)
-    { id = "FW1", tier = 2, zone = "far_west",  label = "Outer West 1",  x = -15.5, y =  2.2 },
-    { id = "FW2", tier = 2, zone = "far_west",  label = "Outer West 2",  x = -19.8, y = -3.2 },
-    { id = "FW3", tier = 2, zone = "far_west",  label = "Outer West 3",  x = -19.8, y =  0.5 },
-    { id = "FW4", tier = 2, zone = "far_west",  label = "Outer West 4",  x = -19.8, y =  4.0 },
-    { id = "FE1", tier = 2, zone = "far_east",  label = "Outer East 1",  x =  15.5, y =  2.2 },
-    { id = "FE2", tier = 2, zone = "far_east",  label = "Outer East 2",  x =  19.8, y = -3.2 },
-    { id = "FE3", tier = 2, zone = "far_east",  label = "Outer East 3",  x =  19.8, y =  0.5 },
-    { id = "FE4", tier = 2, zone = "far_east",  label = "Outer East 4",  x =  19.8, y =  4.0 },
-    { id = "FN1", tier = 2, zone = "far_north", label = "Outer North 1", x = -11.5, y = -8.8 },
-    { id = "FN2", tier = 2, zone = "far_north", label = "Outer North 2", x =  11.5, y = -8.8 },
-    { id = "FS1", tier = 2, zone = "far_south", label = "Outer South 1", x = -11.5, y =  8.8 },
-    { id = "FS2", tier = 2, zone = "far_south", label = "Outer South 2", x =  11.5, y =  8.8 },
+    { id = "FW1", tier = 2, zone = "far_west",  label = "Outer West 1",   x = -16.8, y =   6.0 },
+    { id = "FW2", tier = 2, zone = "far_west",  label = "Outer West 2",   x = -22.4, y =  -4.8 },
+    { id = "FW3", tier = 2, zone = "far_west",  label = "Outer West 3",   x = -22.4, y =   0.4 },
+    { id = "FW4", tier = 2, zone = "far_west",  label = "Outer West 4",   x = -22.4, y =   5.8 },
+    { id = "FE1", tier = 2, zone = "far_east",  label = "Outer East 1",   x =  16.8, y =   6.0 },
+    { id = "FE2", tier = 2, zone = "far_east",  label = "Outer East 2",   x =  22.4, y =  -4.8 },
+    { id = "FE3", tier = 2, zone = "far_east",  label = "Outer East 3",   x =  22.4, y =   0.4 },
+    { id = "FE4", tier = 2, zone = "far_east",  label = "Outer East 4",   x =  22.4, y =   5.8 },
+    { id = "FN1", tier = 2, zone = "far_north", label = "Outer North 1",  x = -11.2, y = -10.4 },
+    { id = "FN2", tier = 2, zone = "far_north", label = "Outer North 2",  x =  11.2, y = -10.4 },
+    { id = "FS1", tier = 2, zone = "far_south", label = "Outer South 1",  x = -11.2, y =  10.4 },
+    { id = "FS2", tier = 2, zone = "far_south", label = "Outer South 2",  x =  11.2, y =  10.4 },
 }
 
 CF.VANILLA_BENCHES = {
@@ -69,6 +69,10 @@ CF.VANILLA_BENCHES = {
     kitchen_bench = true, laboratory_bench = true, furnace_bench = true,
     tannery_bench = true, distillery_bench = true, generator_bench = true,
     safe_bench = true,
+}
+
+CF.EXCLUSION_POINTS = {
+    { id = "camp_survivor", x = 2.5, y = -1.5, radius = 3.5 },
 }
 
 CF.ZOOM_STEPS = { 1.0, 0.72, 0.52 }
@@ -85,7 +89,9 @@ local liveCampList = nil
 local liveCampGraphic = nil
 local zoomIdx = 1
 local mgrOverlay = nil
-local navRefreshPending = false
+local campToolbar = nil
+local campZoomText = nil
+local campScreenActive = false
 
 local state = {
     tier = 0,
@@ -269,7 +275,7 @@ local function refreshExpandedGround(campObj)
     end
     campObj.__geigerExpandGrp = nil
 
-    if state.tier <= 0 or type(display) ~= "table" or type(display.newGroup) ~= "function" then
+    if type(display) ~= "table" or type(display.newGroup) ~= "function" then
         return
     end
     local groundGrp = resolveGroundGroup(campObj)
@@ -283,7 +289,7 @@ local function refreshExpandedGround(campObj)
     local fullW, fullH = tdef.halfW * 2 * cellW, tdef.halfH * 2 * cellW
 
     local holder
-    if type(display.newContainer) == "function" and state.tier == 1 then
+    if type(display.newContainer) == "function" and state.tier < 2 then
         holder = display.newContainer(fullW, fullH)
     else
         holder = display.newGroup()
@@ -331,7 +337,7 @@ local function refreshExpandedGround(campObj)
     if not placedCustom then
         local base = skinBaseTiles[skinId] or skinBaseTiles.camp_skin1
         if base then
-            local tiles = CF.computeMirroredTiles(base, state.tier)
+            local tiles = CF.computeMirroredTiles(base, max(1, state.tier))
             for _, t in ipairs(tiles) do
                 local tw, th = t.width * cellW, t.height * cellW
                 local img = nil
@@ -366,6 +372,14 @@ end
 
 local function occupiedSet(campEntries, excludeBenchId)
     local occ = {}
+    for _, ex in ipairs(CF.EXCLUSION_POINTS) do
+        local rad = tonumber(ex.radius) or 3.5
+        for _, p in ipairs(CF.PLOTS) do
+            if dist2d(ex.x, ex.y, p.x, p.y) < rad then
+                occ[p.id] = true
+            end
+        end
+    end
     if type(campEntries) ~= "table" then return occ end
     for _, entry in ipairs(campEntries) do
         if type(entry) == "table" and entry.benchId ~= excludeBenchId then
@@ -375,7 +389,7 @@ local function occupiedSet(campEntries, excludeBenchId)
                 occ[pid] = true
             end
             for _, p in ipairs(CF.PLOTS) do
-                if dist2d(ex, ey, p.x, p.y) < 1.6 then
+                if dist2d(ex, ey, p.x, p.y) < 2.5 then
                     occ[p.id] = true
                 end
             end
@@ -678,6 +692,12 @@ function CF.getActiveZoom()
     return CF.ZOOM_STEPS[zoomIdx] or 1.0
 end
 
+local function updateZoomButtonLabel()
+    if campZoomText and campZoomText.text ~= nil then
+        campZoomText.text = string.format("ZOOM %.1fx", CF.getActiveZoom())
+    end
+end
+
 function CF.cycleZoom()
     zoomIdx = (zoomIdx % #CF.ZOOM_STEPS) + 1
     local z = CF.getActiveZoom()
@@ -698,6 +718,7 @@ function CF.cycleZoom()
             liveCampGraphic.y = cy
         end
     end
+    updateZoomButtonLabel()
     return z
 end
 
@@ -945,6 +966,179 @@ function CF.openManager()
     return true
 end
 
+local function getToolbarLayer()
+    if ModAPI and type(ModAPI.getOverlayLayer) == "function" then
+        local ok, lyr = pcall(ModAPI.getOverlayLayer)
+        if ok and lyr then return lyr end
+    end
+    if type(display) == "table" and type(display.getCurrentStage) == "function" then
+        local ok, stg = pcall(display.getCurrentStage)
+        if ok and stg then return stg end
+    end
+    return nil
+end
+
+function CF.hideCampToolbar()
+    if campToolbar and type(campToolbar.removeSelf) == "function" then
+        pcall(campToolbar.removeSelf, campToolbar)
+    end
+    campToolbar = nil
+    campZoomText = nil
+    return true
+end
+
+function CF.showCampToolbar()
+    if type(display) ~= "table" or type(display.newGroup) ~= "function" or type(display.newText) ~= "function" then
+        return false
+    end
+    local layer = getToolbarLayer()
+    if not layer then return false end
+    CF.hideCampToolbar()
+
+    local sw = max(320, tonumber(display.actualContentWidth) or tonumber(_G.SW) or tonumber(display.contentWidth) or 1280)
+    local sh = max(240, tonumber(display.actualContentHeight) or tonumber(_G.SH) or tonumber(display.contentHeight) or 720)
+    local ox = tonumber(display.screenOriginX) or 0
+    local oy = tonumber(display.screenOriginY) or 0
+    local shk = tonumber(_G.SHK) or min(sw, sh)
+    local notch = tonumber(_G.NOTCH_WIDTH) or 0
+    local leftInset = 0
+    if type(display.getSafeAreaInsets) == "function" then
+        local okI, _, lI = pcall(display.getSafeAreaInsets)
+        if okI and type(lI) == "number" and lI > 0 then leftInset = lI end
+    end
+
+    local left = ox + max(notch, leftInset) + 0.015 * shk
+    local top = oy + 0.065 * shk + 0.015 * shk
+    local fTitle = safeFont("russo_one.ttf", native and native.systemFontBold)
+    local g = display.newGroup()
+    if type(layer.insert) == "function" then layer:insert(g) end
+    campToolbar = g
+
+    local function makeToolbarBtn(cx, cy, w, h, label, onTap)
+        local bg = drawImg(g, "image/interface/buttons/button_gray2.png", cx, cy, w, h)
+            or display.newRect(g, cx, cy, w, h)
+        if bg and type(bg.setFillColor) == "function" then
+            bg:setFillColor(0.74, 0.75, 0.34, 1)
+        end
+        local txt = display.newText({
+            parent = g,
+            text = label,
+            x = cx,
+            y = cy,
+            font = fTitle,
+            fontSize = max(12, floor(0.026 * shk)),
+        })
+        if txt and type(txt.setFillColor) == "function" then
+            txt:setFillColor(INK[1], INK[2], INK[3])
+        end
+        if bg and type(bg.addEventListener) == "function" then
+            bg:addEventListener("touch", function(ev)
+                if ev.phase == "began" then
+                    if type(display.getCurrentStage) == "function" then
+                        local stg = display.getCurrentStage()
+                        if stg and type(stg.setFocus) == "function" then stg:setFocus(bg) end
+                    end
+                    if type(bg.setFillColor) == "function" then bg:setFillColor(0.56, 0.57, 0.25, 1) end
+                elseif ev.phase == "ended" or ev.phase == "cancelled" then
+                    if type(display.getCurrentStage) == "function" then
+                        local stg = display.getCurrentStage()
+                        if stg and type(stg.setFocus) == "function" then stg:setFocus(nil) end
+                    end
+                    if type(bg.setFillColor) == "function" then bg:setFillColor(0.74, 0.75, 0.34, 1) end
+                    if ev.phase == "ended" then onTap() end
+                end
+                return true
+            end)
+        end
+        return txt
+    end
+
+    makeToolbarBtn(left + 0.405 * shk, top + 0.039 * shk, 0.135 * shk, 0.064 * shk, "BASE", function()
+        CF.openManager()
+    end)
+    campZoomText = makeToolbarBtn(
+        left + 0.555 * shk,
+        top + 0.039 * shk,
+        0.145 * shk,
+        0.064 * shk,
+        string.format("ZOOM %.1fx", CF.getActiveZoom()),
+        function() CF.cycleZoom() end
+    )
+    return true
+end
+
+local function extractUiId(arg)
+    if type(arg) == "string" then return arg end
+    if type(arg) == "table" and type(arg.id) == "string" then return arg.id end
+    return nil
+end
+
+local CAMP_UI_IDS = {
+    camp_navigator = true,
+    player_camp_main = true,
+}
+
+local CAMP_MODAL_IDS = {
+    player_camp_workbench = true,
+    player_camp_craft_bench = true,
+    player_camp_kitchen = true,
+    player_camp_fuel_converter = true,
+    player_camp_upgrade = true,
+    player_camp_tent = true,
+    player_camp_skin = true,
+    camp_info = true,
+    player_camp_safe = true,
+    player_camp_collection = true,
+}
+
+local function hookInterfaceLifecycle(iface)
+    if type(iface) ~= "table" or iface.__geigerCampToolbarHooked then
+        return
+    end
+    iface.__geigerCampToolbarHooked = true
+
+    if type(iface.open) == "function" then
+        local origOpen = iface.open
+        iface.open = function(selfObj, uiParam, ...)
+            local r = { origOpen(selfObj, uiParam, ...) }
+            local uid = extractUiId(uiParam)
+            if CAMP_UI_IDS[uid] then
+                campScreenActive = true
+                CF.showCampToolbar()
+            elseif CAMP_MODAL_IDS[uid] then
+                CF.hideCampToolbar()
+            end
+            return unpack(r)
+        end
+    end
+
+    if type(iface.close) == "function" then
+        local origClose = iface.close
+        iface.close = function(selfObj, uiParam, ...)
+            local r = { origClose(selfObj, uiParam, ...) }
+            local uid = extractUiId(uiParam)
+            if CAMP_UI_IDS[uid] then
+                campScreenActive = false
+                CF.hideCampToolbar()
+                closeManager()
+            elseif CAMP_MODAL_IDS[uid] and campScreenActive then
+                CF.showCampToolbar()
+            end
+            return unpack(r)
+        end
+    end
+
+    if type(iface.closeAll) == "function" then
+        local origCloseAll = iface.closeAll
+        iface.closeAll = function(selfObj, ...)
+            campScreenActive = false
+            CF.hideCampToolbar()
+            closeManager()
+            return origCloseAll(selfObj, ...)
+        end
+    end
+end
+
 local function installCampHooks()
     if CF._hooksInstalled or not ModAPI or type(ModAPI.onModule) ~= "function" then
         return
@@ -1000,7 +1194,7 @@ local function installCampHooks()
         if type(origAll) == "function" then
             tbl.updateAll = function(selfObj, ...)
                 local r = { origAll(selfObj, ...) }
-                if not selfObj.__geigerExpandGrp and state.tier > 0 then
+                if not selfObj.__geigerExpandGrp then
                     refreshExpandedGround(selfObj)
                 else
                     liveCampGraphic = selfObj
@@ -1023,9 +1217,6 @@ local function installCampHooks()
                 local target = params.target
                 liveCampGraphic = target
                 local z = tonumber(target.xScale) or CF.getActiveZoom()
-                if state.tier <= 0 and abs((z or 1.0) - 1.0) < 0.02 then
-                    return origVerify(params)
-                end
                 local cellW = (type(target.getCellWidth) == "function" and target:getCellWidth()) or ((tonumber(_G.SHK) or 720) * 0.1)
                 local ins = 0
                 if type(display) == "table" and type(display.getSafeAreaInsets) == "function" then
@@ -1038,45 +1229,21 @@ local function installCampHooks()
         return tbl
     end)
 
-    -- Inject native "BASE" and "ZOOM" buttons into camp_navigator toolbar when Camp UI initializes.
+    ModAPI.onModule("lib.interface.ui_function", function(iface)
+        hookInterfaceLifecycle(iface)
+        if type(_G.main) == "table" and type(_G.main.interface) == "table" then
+            hookInterfaceLifecycle(_G.main.interface)
+        end
+        return iface
+    end)
+
+    -- Ensure interface open/close/closeAll hooks are attached even if ui_function loaded before us.
     ModAPI.onGameBoot(function()
-        local mainTbl = _G.main
-        if type(mainTbl) == "table" and type(mainTbl.interface) == "table" and type(mainTbl.interface.init) == "function" and not mainTbl.interface.__geigerNavHooked then
-            mainTbl.interface.__geigerNavHooked = true
-            local origInit = mainTbl.interface.init
-            mainTbl.interface.init = function(selfObj, def, ...)
-                if type(def) == "table" and def.id == "camp_navigator" and type(def.obj) == "table" and not def.__geigerAdded then
-                    def.__geigerAdded = true
-                    local shk = tonumber(_G.SHK) or 720
-                    local sw = tonumber(_G.SW) or 1280
-                    local sh = tonumber(_G.SH) or 720
-                    local notch = tonumber(_G.NOTCH_WIDTH) or 0
-                    local pad = 0.015 * shk
-                    local left = -sw * 0.5 + notch + pad
-                    local top = -sh * 0.5 + 0.065 * shk + pad
-                    if type(mainTbl.button) == "table" and type(mainTbl.button.init) == "function" then
-                        pcall(mainTbl.button.init, mainTbl.button, {
-                            id = "geiger_camp_expand_btn",
-                            obj = {
-                                { defaultFile = "button_gray2", defaultColor = "default_caption_green", overColorMult = 0.75, width = 0.14 * shk, height = 0.068 * shk },
-                                { text = "BASE", fontSize = 0.028 * shk, color = "black", widthMax = 0.12 * shk },
-                            },
-                            action = function() CF.openManager() end,
-                        })
-                        pcall(mainTbl.button.init, mainTbl.button, {
-                            id = "geiger_camp_zoom_btn",
-                            obj = {
-                                { defaultFile = "button_gray2", defaultColor = "default_caption_green", overColorMult = 0.75, width = 0.13 * shk, height = 0.068 * shk },
-                                { text = "ZOOM", fontSize = 0.028 * shk, color = "black", widthMax = 0.11 * shk },
-                            },
-                            action = function() CF.cycleZoom() end,
-                        })
-                        def.obj[#def.obj + 1] = { button = "geiger_camp_expand_btn", left = left + 0.34 * shk, top = top }
-                        def.obj[#def.obj + 1] = { button = "geiger_camp_zoom_btn", left = left + 0.495 * shk, top = top }
-                    end
-                end
-                return origInit(selfObj, def, ...)
-            end
+        if type(_G.main) == "table" and type(_G.main.interface) == "table" then
+            hookInterfaceLifecycle(_G.main.interface)
+        end
+        if type(package) == "table" and type(package.loaded) == "table" and type(package.loaded["lib.interface.ui_function"]) == "table" then
+            hookInterfaceLifecycle(package.loaded["lib.interface.ui_function"])
         end
     end)
 
@@ -1088,6 +1255,12 @@ local function installCampHooks()
         if package.loaded["lib.camp.obj_list.camp_list"] then
             CF.assignBenchCoords(package.loaded["lib.camp.obj_list.camp_list"])
         end
+        if package.loaded["lib.interface.ui_function"] then
+            hookInterfaceLifecycle(package.loaded["lib.interface.ui_function"])
+        end
+    end
+    if type(_G.main) == "table" and type(_G.main.interface) == "table" then
+        hookInterfaceLifecycle(_G.main.interface)
     end
 end
 

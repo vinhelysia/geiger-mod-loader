@@ -1,4 +1,4 @@
--- Firearms & Ammunition Workbenches (firearms_workbenches v1.0.0)
+-- Firearms & Ammunition Workbenches (firearms_workbenches v1.6.0)
 -- Separate pure vanilla-UI camp benches mod (uiId = "player_camp_workbench"):
 --   1. Firearms Workbench ("firearms_bench"): all vanilla + modded firearms + AKM attachments (gsp_*).
 --   2. Ammunition Workbench ("ammo_bench"): all vanilla + modded firearm ammunition, reloads, casings, primers, gunpowder.
@@ -117,6 +117,57 @@ local function copyTable(v, seen)
         out[k] = copyTable(val, seen)
     end
     return out
+end
+
+local function upsertBenchRecipes(destList, incomingList)
+    if type(destList) ~= "table" or type(incomingList) ~= "table" then
+        return 0
+    end
+    local byId = {}
+    for _, item in ipairs(destList) do
+        if type(item) == "table" and item.id then
+            byId[item.id] = item
+        end
+    end
+    local added = 0
+    for _, entry in ipairs(incomingList) do
+        if type(entry) == "table" and entry.id then
+            local existing = byId[entry.id]
+            if not existing then
+                local cloned = copyTable(entry)
+                destList[#destList + 1] = cloned
+                byId[entry.id] = cloned
+                added = added + 1
+            else
+                local incAuth = not entry._fwFallback
+                local exFallback = existing._fwFallback == true
+                local incLvl = tonumber(entry.benchLevel) or 1
+                local exLvl = tonumber(existing.benchLevel) or 1
+                if (incAuth and exFallback) or (incLvl > exLvl) then
+                    existing.benchLevel = incLvl
+                end
+                if entry.isNeedUnlock ~= nil then
+                    existing.isNeedUnlock = entry.isNeedUnlock
+                end
+                if entry.isBuyBaseNpc ~= nil then
+                    existing.isBuyBaseNpc = entry.isBuyBaseNpc
+                end
+                if entry.duration ~= nil and existing.duration == nil then
+                    existing.duration = entry.duration
+                end
+                if entry.isShowDuration ~= nil and existing.isShowDuration == nil then
+                    existing.isShowDuration = entry.isShowDuration
+                end
+                if entry.isBlock ~= nil and existing.isBlock == nil then
+                    existing.isBlock = entry.isBlock
+                end
+                if incAuth then
+                    existing._fwFallback = nil
+                end
+            end
+        end
+    end
+    return added
 end
 
 local function appendUniqueById(list, entries)
@@ -254,6 +305,70 @@ local function stripFirearmsAndAmmoFromWorkbench(wb, recipeList, itemTable, bwTa
     return removed
 end
 
+local function inferFallbackRawLevel(id, kind, itemTable, bwTable, recipeObj)
+    local lo = string.lower(tostring(id or ""))
+    if kind == "ammo" then
+        if lo == "homemade_gun_ammo" or lo == "capsule" or lo == "gunpowder" or lo == "old_gunpowder" then
+            return 6
+        elseif string.find(lo, "50_bmg", 1, true) or string.find(lo, "127x108", 1, true) then
+            return 17
+        elseif string.find(lo, "40x46", 1, true) or string.find(lo, "rpg7", 1, true) then
+            return 15
+        elseif string.find(lo, "762x51", 1, true) or string.find(lo, "127x55", 1, true) then
+            return 14
+        elseif string.find(lo, "545", 1, true) or string.find(lo, "556", 1, true)
+            or string.find(lo, "58x42", 1, true) or string.find(lo, "762x39", 1, true)
+            or string.find(lo, "9x39", 1, true) then
+            return 10
+        elseif string.find(lo, "12g", 1, true) or string.find(lo, "shotgun", 1, true) then
+            return 9
+        elseif string.find(lo, "9x19", 1, true) or string.find(lo, "45_acp", 1, true)
+            or string.find(lo, "tt_ammo", 1, true) or string.find(lo, "366", 1, true)
+            or string.find(lo, "357", 1, true) or string.find(lo, "57x28", 1, true) then
+            return 8
+        end
+        return 10
+    end
+
+    if lo == "homemade_gun" or lo == "pugach" or lo == "musket" then
+        return 6
+    elseif lo == "berdan" or lo == "homemade_rifle" then
+        return 11
+    end
+
+    local giveId = id
+    if type(recipeObj) == "table" and type(recipeObj.craft) == "table" and type(recipeObj.craft.give) == "table" then
+        local first = recipeObj.craft.give[1]
+        if type(first) == "table" and type(first[1]) == "string" then
+            giveId = first[1]
+        end
+    end
+
+    local item = type(itemTable) == "table" and rawget(itemTable, giveId) or nil
+    local weaponId = (type(item) == "table" and item.weaponId) or giveId
+    local bw = type(bwTable) == "table" and rawget(bwTable, weaponId) or nil
+
+    local wLvl = 0
+    if type(item) == "table" and type(item.level) == "table" then
+        wLvl = tonumber(item.level[2]) or 0
+    end
+    local maxDmg = 0
+    if type(bw) == "table" and type(bw.damage) == "table" then
+        maxDmg = math.max(tonumber(bw.damage[1]) or 0, tonumber(bw.damage[2]) or 0)
+    end
+
+    if maxDmg >= 900 or wLvl >= 90 then
+        return 19
+    elseif maxDmg >= 650 or wLvl >= 78 then
+        return 16
+    elseif maxDmg >= 450 or wLvl >= 60 then
+        return 13
+    elseif maxDmg >= 250 or wLvl >= 40 then
+        return 10
+    end
+    return 8
+end
+
 local function collectBenchRecipes(wb, recipeList, itemTable, bwTable)
     local firearms, ammos = {}, {}
     local seenF, seenA = {}, {}
@@ -264,32 +379,46 @@ local function collectBenchRecipes(wb, recipeList, itemTable, bwTable)
         end
     end
 
-    local function consider(id, rawLvl)
+    local function consider(id, rawLvl, srcEntry, isFallback)
         local kind = classifyRecipe(id, itemTable, bwTable, byId[id])
+        if kind ~= "firearm" and kind ~= "ammo" then
+            return
+        end
+        local built = type(srcEntry) == "table" and copyTable(srcEntry) or { id = id }
+        built.id = id
+        built.benchLevel = scaleBenchLevel(rawLvl)
+        if isFallback then
+            built._fwFallback = true
+        else
+            built._fwFallback = nil
+        end
         if kind == "firearm" and not seenF[id] then
             seenF[id] = true
-            firearms[#firearms + 1] = { id = id, benchLevel = scaleBenchLevel(rawLvl) }
+            firearms[#firearms + 1] = built
         elseif kind == "ammo" and not seenA[id] then
             seenA[id] = true
-            ammos[#ammos + 1] = { id = id, benchLevel = scaleBenchLevel(rawLvl) }
+            ammos[#ammos + 1] = built
         end
     end
 
     if type(wb) == "table" and type(wb.recipeList) == "table" then
         for _, entry in ipairs(wb.recipeList) do
             if type(entry) == "table" and entry.id then
-                consider(entry.id, entry.benchLevel)
+                consider(entry.id, entry.benchLevel, entry, false)
             end
         end
     end
     -- Guarantee attachment parts + core firearms/ammo appear even if vanilla workbench recipeList was filtered.
     for _, r in ipairs(ATTACHMENT_RECIPES) do
-        consider(r.id, ATTACHMENT_BENCH_LEVEL[r.id] or 8)
+        consider(r.id, ATTACHMENT_BENCH_LEVEL[r.id] or 8, nil, false)
     end
     if type(recipeList) == "table" then
         for _, r in ipairs(recipeList) do
             if type(r) == "table" and r.id then
-                consider(r.id, 1)
+                local kind = classifyRecipe(r.id, itemTable, bwTable, r)
+                if kind == "firearm" or kind == "ammo" then
+                    consider(r.id, inferFallbackRawLevel(r.id, kind, itemTable, bwTable, r), nil, true)
+                end
             end
         end
     end
@@ -527,11 +656,11 @@ local function injectCampPlacements(campList)
     end
     if not hasF then
         maxId = maxId + 1
-        bl[#bl + 1] = { benchId = FIREARM_BENCH_ID, id = maxId, x = -4.2, y = -2.95, eventForAccess = { needLevel = { 1 } } }
+        bl[#bl + 1] = { benchId = FIREARM_BENCH_ID, id = maxId, x = -5.0, y = -4.3, eventForAccess = { needLevel = { 1 } } }
     end
     if not hasA then
         maxId = maxId + 1
-        bl[#bl + 1] = { benchId = AMMO_BENCH_ID, id = maxId, x = 3.4, y = -0.80, eventForAccess = { needLevel = { 1 } } }
+        bl[#bl + 1] = { benchId = AMMO_BENCH_ID, id = maxId, x = -10.2, y = -2.4, eventForAccess = { needLevel = { 1 } } }
     end
     return true
 end
@@ -550,16 +679,16 @@ local function registerWithCampFramework()
             name = benchDisplayName(FIREARM_BENCH_ID),
             preferredPlot = "I1",
             preferredZone = "west",
-            defaultX = -4.2,
-            defaultY = -2.95,
+            defaultX = -5.0,
+            defaultY = -4.3,
         })
         cf.registerBench({
             id = AMMO_BENCH_ID,
             name = benchDisplayName(AMMO_BENCH_ID),
             preferredPlot = "I2",
-            preferredZone = "east",
-            defaultX = 3.4,
-            defaultY = -0.80,
+            preferredZone = "west",
+            defaultX = -10.2,
+            defaultY = -2.4,
         })
         registeredInFramework = true
         return true
@@ -610,11 +739,31 @@ local function syncAll()
         if aBench then aBench.name = benchDisplayName(AMMO_BENCH_ID) end
         if wb and fBench and aBench then
             local firearms, ammos = collectBenchRecipes(wb, cachedRecipes, itemTable, bwTable)
-            appendUniqueById(fBench.recipeList, firearms)
-            appendUniqueById(aBench.recipeList, ammos)
+            upsertBenchRecipes(fBench.recipeList, firearms)
+            upsertBenchRecipes(aBench.recipeList, ammos)
             sortRecipesByLevel(fBench.recipeList)
             sortRecipesByLevel(aBench.recipeList)
             stripFirearmsAndAmmoFromWorkbench(wb, cachedRecipes, itemTable, bwTable)
+        end
+    end
+    local rc = _G.RealisticCalibers
+    if type(rc) == "table" and type(rc.refresh) == "function" and not rc._fwRefreshWrapped then
+        rc._fwRefreshWrapped = true
+        local origRcRefresh = rc.refresh
+        rc.refresh = function(...)
+            local r = origRcRefresh(...)
+            syncAll()
+            return r
+        end
+    end
+    local hc = _G.RealisticCalibersHardcore
+    if type(hc) == "table" and type(hc.refresh) == "function" and not hc._fwRefreshWrapped then
+        hc._fwRefreshWrapped = true
+        local origHcRefresh = hc.refresh
+        hc.refresh = function(...)
+            local r = origHcRefresh(...)
+            syncAll()
+            return r
         end
     end
     injectBenchStringTable(_G.strings)
@@ -704,8 +853,11 @@ end
 registerWithCampFramework()
 
 local API = {
-    version = "1.5.0",
+    version = "1.6.0",
+    scaleBenchLevel = scaleBenchLevel,
     classifyRecipe = classifyRecipe,
+    inferFallbackRawLevel = inferFallbackRawLevel,
+    upsertBenchRecipes = upsertBenchRecipes,
     collectBenchRecipes = collectBenchRecipes,
     injectCampBenchSkins = injectCampBenchSkins,
     injectCampBenches = injectCampBenches,

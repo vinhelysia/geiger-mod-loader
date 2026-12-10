@@ -1739,27 +1739,37 @@ local RECIPE_ENTRIES = {
 }
 
 local WORKBENCH_UNLOCKS = {
-    { id = AMMO_9X19, benchLevel = 2 }, { id = RELOAD_9X19, benchLevel = 2 },
-    { id = AMMO_45ACP, benchLevel = 2 }, { id = RELOAD_45ACP, benchLevel = 2 },
-    { id = W_M9, benchLevel = 2 }, { id = W_M1911, benchLevel = 2 },
-    { id = W_MP5, benchLevel = 2 }, { id = W_UMP45, benchLevel = 2 },
-    { id = AMMO_357, benchLevel = 3 }, { id = RELOAD_357, benchLevel = 3 },
-    { id = AMMO_57X28, benchLevel = 3 }, { id = RELOAD_57X28, benchLevel = 3 },
-    { id = AMMO_12G, benchLevel = 3 }, { id = RELOAD_12G, benchLevel = 3 },
-    { id = AMMO_556, benchLevel = 3 }, { id = RELOAD_556, benchLevel = 3 },
-    { id = W_FN57, benchLevel = 3 }, { id = W_PYTHON, benchLevel = 3 },
-    { id = W_VECTOR, benchLevel = 3 }, { id = W_P90, benchLevel = 3 },
-    { id = W_M590, benchLevel = 3 }, { id = W_BENELLI, benchLevel = 3 },
-    { id = W_M4A1, benchLevel = 3 }, { id = W_M16A4, benchLevel = 3 },
-    { id = W_HK416, benchLevel = 3 }, { id = W_AUG, benchLevel = 3 },
-    { id = AMMO_762, benchLevel = 4 }, { id = RELOAD_762, benchLevel = 4 },
-    { id = AMMO_40MM, benchLevel = 4 }, { id = RELOAD_40MM, benchLevel = 4 },
-    { id = W_SCARH, benchLevel = 4 }, { id = W_MK14, benchLevel = 4 },
-    { id = W_M24, benchLevel = 4 }, { id = W_M249, benchLevel = 4 },
-    { id = W_M79, benchLevel = 4 },
-    { id = AMMO_50BMG, benchLevel = 4 }, { id = RELOAD_50BMG, benchLevel = 4 },
-    { id = W_M240B, benchLevel = 5 }, { id = W_M82A1, benchLevel = 5 },
-    { id = W_M32, benchLevel = 5 },
+    { id = AMMO_45ACP, benchLevel = 7 }, { id = RELOAD_45ACP, benchLevel = 7 },
+    { id = AMMO_9X19, benchLevel = 8 }, { id = RELOAD_9X19, benchLevel = 8 },
+    { id = AMMO_12G, benchLevel = 9 }, { id = RELOAD_12G, benchLevel = 9 },
+    { id = AMMO_357, benchLevel = 11 }, { id = RELOAD_357, benchLevel = 11 },
+    { id = AMMO_57X28, benchLevel = 11 }, { id = RELOAD_57X28, benchLevel = 11 },
+    { id = AMMO_556, benchLevel = 11 }, { id = RELOAD_556, benchLevel = 11 },
+    { id = AMMO_762, benchLevel = 15 }, { id = RELOAD_762, benchLevel = 15 },
+    { id = AMMO_40MM, benchLevel = 15 }, { id = RELOAD_40MM, benchLevel = 15 },
+    { id = AMMO_50BMG, benchLevel = 17 }, { id = RELOAD_50BMG, benchLevel = 17 },
+    { id = W_M1911, benchLevel = 7, isNeedUnlock = true, isBuyBaseNpc = true },
+    { id = W_M9, benchLevel = 8, isNeedUnlock = true, isBuyBaseNpc = true },
+    { id = W_MP5, benchLevel = 9, isNeedUnlock = true, isBuyBaseNpc = true },
+    { id = W_M590, benchLevel = 10, isNeedUnlock = true, isBuyBaseNpc = true },
+    { id = W_UMP45, benchLevel = 10, isNeedUnlock = true, isBuyBaseNpc = true },
+    { id = W_PYTHON, benchLevel = 11, isNeedUnlock = true, isBuyBaseNpc = true },
+    { id = W_FN57, benchLevel = 11, isNeedUnlock = true, isBuyBaseNpc = true },
+    { id = W_M4A1, benchLevel = 12, isNeedUnlock = true, isBuyBaseNpc = true },
+    { id = W_VECTOR, benchLevel = 12, isNeedUnlock = true, isBuyBaseNpc = true },
+    { id = W_P90, benchLevel = 12, isNeedUnlock = true, isBuyBaseNpc = true },
+    { id = W_M16A4, benchLevel = 13, isNeedUnlock = true, isBuyBaseNpc = true },
+    { id = W_AUG, benchLevel = 14, isNeedUnlock = true, isBuyBaseNpc = true },
+    { id = W_BENELLI, benchLevel = 14, isNeedUnlock = true, isBuyBaseNpc = true },
+    { id = W_HK416, benchLevel = 15, isNeedUnlock = true, isBuyBaseNpc = true },
+    { id = W_M24, benchLevel = 15, isNeedUnlock = true, isBuyBaseNpc = true },
+    { id = W_M79, benchLevel = 15, isNeedUnlock = true, isBuyBaseNpc = true },
+    { id = W_SCARH, benchLevel = 16, isNeedUnlock = true, isBuyBaseNpc = true },
+    { id = W_M249, benchLevel = 16, isNeedUnlock = true, isBuyBaseNpc = true },
+    { id = W_MK14, benchLevel = 17, isNeedUnlock = true, isBuyBaseNpc = true },
+    { id = W_M32, benchLevel = 18, isNeedUnlock = true, isBuyBaseNpc = true },
+    { id = W_M240B, benchLevel = 18, isNeedUnlock = true, isBuyBaseNpc = true },
+    { id = W_M82A1, benchLevel = 20, isNeedUnlock = true, isBuyBaseNpc = true },
 }
 
 -- 6. Settlement Specialist Repair, Caps Shop & Settlement Traders
@@ -1863,13 +1873,36 @@ local TRADER_BUY_ENTRIES = {
     { id = W_M82A1, quantity = 1, itemWorth = 11500, reputationLevel = 1, traderBuyMult = 2 },
     { id = W_M79, quantity = 1, itemWorth = 7000, reputationLevel = 1, traderBuyMult = 2 },
     { id = W_M32, quantity = 1, itemWorth = 11000, reputationLevel = 1, traderBuyMult = 2 },
+    { id = "recipe_" .. W_M1911, item = { W_M1911, 1 }, recipe = { W_M1911 }, quantity = 1, itemWorth = 1100, reputationLevel = 1, traderBuyMult = 2 },
+    { id = "recipe_" .. W_M9, item = { W_M9, 1 }, recipe = { W_M9 }, quantity = 1, itemWorth = 1150, reputationLevel = 1, traderBuyMult = 2 },
+    { id = "recipe_" .. W_MP5, item = { W_MP5, 1 }, recipe = { W_MP5 }, quantity = 1, itemWorth = 1600, reputationLevel = 1, traderBuyMult = 2 },
+    { id = "recipe_" .. W_M590, item = { W_M590, 1 }, recipe = { W_M590 }, quantity = 1, itemWorth = 1750, reputationLevel = 1, traderBuyMult = 2 },
+    { id = "recipe_" .. W_UMP45, item = { W_UMP45, 1 }, recipe = { W_UMP45 }, quantity = 1, itemWorth = 1800, reputationLevel = 1, traderBuyMult = 2 },
+    { id = "recipe_" .. W_PYTHON, item = { W_PYTHON, 1 }, recipe = { W_PYTHON }, quantity = 1, itemWorth = 1950, reputationLevel = 1, traderBuyMult = 2 },
+    { id = "recipe_" .. W_FN57, item = { W_FN57, 1 }, recipe = { W_FN57 }, quantity = 1, itemWorth = 2050, reputationLevel = 2, traderBuyMult = 2 },
+    { id = "recipe_" .. W_M4A1, item = { W_M4A1, 1 }, recipe = { W_M4A1 }, quantity = 1, itemWorth = 2200, reputationLevel = 2, traderBuyMult = 2 },
+    { id = "recipe_" .. W_VECTOR, item = { W_VECTOR, 1 }, recipe = { W_VECTOR }, quantity = 1, itemWorth = 2250, reputationLevel = 2, traderBuyMult = 2 },
+    { id = "recipe_" .. W_P90, item = { W_P90, 1 }, recipe = { W_P90 }, quantity = 1, itemWorth = 2400, reputationLevel = 2, traderBuyMult = 2 },
+    { id = "recipe_" .. W_M16A4, item = { W_M16A4, 1 }, recipe = { W_M16A4 }, quantity = 1, itemWorth = 2500, reputationLevel = 2, traderBuyMult = 2 },
+    { id = "recipe_" .. W_AUG, item = { W_AUG, 1 }, recipe = { W_AUG }, quantity = 1, itemWorth = 2200, reputationLevel = 2, traderBuyMult = 2 },
+    { id = "recipe_" .. W_BENELLI, item = { W_BENELLI, 1 }, recipe = { W_BENELLI }, quantity = 1, itemWorth = 2300, reputationLevel = 2, traderBuyMult = 2 },
+    { id = "recipe_" .. W_HK416, item = { W_HK416, 1 }, recipe = { W_HK416 }, quantity = 1, itemWorth = 2450, reputationLevel = 2, traderBuyMult = 2 },
+    { id = "recipe_" .. W_M24, item = { W_M24, 1 }, recipe = { W_M24 }, quantity = 1, itemWorth = 2550, reputationLevel = 2, traderBuyMult = 2 },
+    { id = "recipe_" .. W_M79, item = { W_M79, 1 }, recipe = { W_M79 }, quantity = 1, itemWorth = 2650, reputationLevel = 2, traderBuyMult = 2 },
+    { id = "recipe_" .. W_SCARH, item = { W_SCARH, 1 }, recipe = { W_SCARH }, quantity = 1, itemWorth = 2750, reputationLevel = 2, traderBuyMult = 2 },
+    { id = "recipe_" .. W_M249, item = { W_M249, 1 }, recipe = { W_M249 }, quantity = 1, itemWorth = 2900, reputationLevel = 2, traderBuyMult = 2 },
+    { id = "recipe_" .. W_MK14, item = { W_MK14, 1 }, recipe = { W_MK14 }, quantity = 1, itemWorth = 3100, reputationLevel = 2, traderBuyMult = 2 },
+    { id = "recipe_" .. W_M32, item = { W_M32, 1 }, recipe = { W_M32 }, quantity = 1, itemWorth = 3800, reputationLevel = 2, traderBuyMult = 2 },
+    { id = "recipe_" .. W_M240B, item = { W_M240B, 1 }, recipe = { W_M240B }, quantity = 1, itemWorth = 3700, reputationLevel = 2, traderBuyMult = 2 },
+    { id = "recipe_" .. W_M82A1, item = { W_M82A1, 1 }, recipe = { W_M82A1 }, quantity = 1, itemWorth = 4200, reputationLevel = 2, traderBuyMult = 2 },
 }
 
 local TRADER_ALL_IDS = {}
 for _, aId in ipairs(ALL_AMMOS) do TRADER_ALL_IDS[#TRADER_ALL_IDS + 1] = aId end
 for _, wId in ipairs(ALL_WEAPONS) do TRADER_ALL_IDS[#TRADER_ALL_IDS + 1] = wId end
+for _, wId in ipairs(ALL_WEAPONS) do TRADER_ALL_IDS[#TRADER_ALL_IDS + 1] = "recipe_" .. wId end
 
-local TRADER_LIGHT_IDS = { AMMO_9X19, AMMO_45ACP, AMMO_357, W_M9, W_M1911, W_PYTHON }
+local TRADER_LIGHT_IDS = { AMMO_9X19, AMMO_45ACP, AMMO_357, W_M9, W_M1911, W_PYTHON, "recipe_" .. W_M9, "recipe_" .. W_M1911, "recipe_" .. W_PYTHON }
 
 -- 7. Localization (49 IDs: 9 ammos + 9 shells + 9 reloads + 22 weapons)
 local ITEMS_LOC = {
@@ -1974,15 +2007,59 @@ ModAPI.onModule("lib.recipe.obj_list.recipe_list", function(list)
     return out
 end)
 
+local function upsertUnlockEntries(recipeList, unlocks, scaleLv, filterFn)
+    if type(recipeList) ~= "table" then return 0 end
+    local byId = {}
+    for _, item in ipairs(recipeList) do
+        if type(item) == "table" and item.id then byId[item.id] = item end
+    end
+    local count = 0
+    for _, u in ipairs(unlocks) do
+        if not filterFn or filterFn(u) then
+            local lvl = scaleLv and math.max(1, math.min(10, math.ceil((tonumber(u.benchLevel) or 1) / 2))) or u.benchLevel
+            local ex = byId[u.id]
+            if ex then
+                if ex._fwFallback or (tonumber(ex.benchLevel) or 1) ~= lvl then
+                    ex.benchLevel = lvl
+                end
+                if u.isNeedUnlock ~= nil then ex.isNeedUnlock = u.isNeedUnlock end
+                if u.isBuyBaseNpc ~= nil then ex.isBuyBaseNpc = u.isBuyBaseNpc end
+                ex._fwFallback = nil
+            else
+                local entry = { id = u.id, benchLevel = lvl }
+                if u.isNeedUnlock ~= nil then entry.isNeedUnlock = u.isNeedUnlock end
+                if u.isBuyBaseNpc ~= nil then entry.isBuyBaseNpc = u.isBuyBaseNpc end
+                recipeList[#recipeList + 1] = entry
+                byId[u.id] = entry
+                count = count + 1
+            end
+        end
+    end
+    if scaleLv and #recipeList > 1 then
+        table.sort(recipeList, function(a, b)
+            local la = tonumber(type(a) == "table" and a.benchLevel) or 1
+            local lb = tonumber(type(b) == "table" and b.benchLevel) or 1
+            if la ~= lb then return la < lb end
+            return tostring(type(a) == "table" and a.id or "") < tostring(type(b) == "table" and b.id or "")
+        end)
+    end
+    return count
+end
+
 ModAPI.onModule("lib.camp.obj_list.camp_bench_list", function(list)
     if type(list) ~= "table" then
         return list
     end
     for _, bench in ipairs(list) do
-        if type(bench) == "table" and bench.id == "workbench" and type(bench.recipeList) == "table" then
-            local _, n = appendUniqueById(bench.recipeList, WORKBENCH_UNLOCKS)
-            ModAPI.log(MOD_ID .. ": unlocked " .. n .. " recipe(s) on workbench")
-            break
+        if type(bench) == "table" and type(bench.recipeList) == "table" then
+            if bench.id == "workbench" then
+                local n = upsertUnlockEntries(bench.recipeList, WORKBENCH_UNLOCKS, false)
+                ModAPI.log(MOD_ID .. ": unlocked " .. n .. " recipe(s) on workbench")
+            elseif bench.id == "firearms_bench" then
+                upsertUnlockEntries(bench.recipeList, WORKBENCH_UNLOCKS, true, function(u) return u.isNeedUnlock == true end)
+            elseif bench.id == "ammo_bench" then
+                upsertUnlockEntries(bench.recipeList, WORKBENCH_UNLOCKS, true, function(u) return u.isNeedUnlock ~= true end)
+            end
         end
     end
     return list
