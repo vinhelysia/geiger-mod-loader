@@ -1,0 +1,568 @@
+-- Firearms & Ammunition Workbenches (firearms_workbenches v1.0.0)
+-- Separate pure vanilla-UI camp benches mod (uiId = "player_camp_workbench"):
+--   1. Firearms Workbench ("firearms_bench"): all vanilla + modded firearms + AKM attachments (gsp_*).
+--   2. Ammunition Workbench ("ammo_bench"): all vanilla + modded ammunition, reloads, casings, primers, gunpowder.
+-- Reuses vanilla workbench skins (no copied sprites/fonts) and leaves vanilla workbench intact. Lua 5.1.
+local ModAPI, modMeta = ...
+if not ModAPI then
+    ModAPI = _G.ModAPI
+end
+
+if _G.__firearms_workbenches_loaded then
+    return _G.FirearmsWorkbenches
+end
+
+local MOD_ID = (type(modMeta) == "table" and type(modMeta.id) == "string" and modMeta.id ~= "" and modMeta.id)
+    or "firearms_workbenches"
+
+local FIREARM_BENCH_ID = "firearms_bench"
+local AMMO_BENCH_ID = "ammo_bench"
+local FIREARM_SKIN_ID = "fw_firearms_skin"
+local AMMO_SKIN_ID = "fw_ammo_skin"
+local FIREARM_SKIN_1 = "fw_firearms_skin_1"
+local FIREARM_SKIN_2 = "fw_firearms_skin_2"
+local FIREARM_SKIN_3 = "fw_firearms_skin_3"
+local FIREARM_SKIN_4 = "fw_firearms_skin_4"
+local AMMO_SKIN_1 = "fw_ammo_skin_1"
+local AMMO_SKIN_2 = "fw_ammo_skin_2"
+local AMMO_SKIN_3 = "fw_ammo_skin_3"
+local AMMO_SKIN_4 = "fw_ammo_skin_4"
+
+local FIREARM_IDS = {
+    pm = true, tt = true, pb = true, aps = true, nagant = true,
+    pps = true, ppsh = true, aks74u = true, ak74_single = true, akms = true, akm = true, abakan = true,
+    mosin = true, mosin_sniper = true, svt = true, svd = true, svu = true,
+    izh = true, toz = true, toz87 = true, mc255 = true, saiga = true,
+    dp = true, rp46 = true, rpk74 = true, pk = true,
+    homemade_gun = true, homemade_rifle = true,
+    custom_pistol = true, custom_revolver = true, custom_pp = true,
+    custom_rifle = true, custom_ar = true, custom_mg = true,
+    armorpiercer = true, scorpion_pistol = true, pepperbox = true, berdan = true, musket = true, pugach = true, mt = true,
+    rpg7 = true, rocket_launcher = true,
+    gsp_pbs1 = true, gsp_okp7 = true, gsp_pso1 = true,
+}
+
+local AMMO_IDS = {
+    homemade_gun_ammo = true,
+    tt_ammo = true,
+    ak74_ammo = true,
+    shotgun_ammo = true,
+    mosin_ammo = true,
+    rpg7_ammo = true,
+    crossbow_ammo = true,
+    capsule = true,
+    gunpowder = true,
+    old_gunpowder = true,
+}
+
+local ATTACHMENT_RECIPES = {
+    {
+        id = "gsp_okp7",
+        tagList = { "component", "workbench_tag" },
+        craft = {
+            exp = 80,
+            sound = "craft",
+            spendTime = 20,
+            give = { { "gsp_okp7", 1, 0 } },
+            need = {
+                { "electronic_part", 1, true },
+                { "weapons_parts", 1, true },
+                { "tools_tag", 1 },
+            },
+        },
+    },
+    {
+        id = "gsp_pbs1",
+        tagList = { "component", "workbench_tag" },
+        craft = {
+            exp = 140,
+            sound = "carbuild",
+            spendTime = 35,
+            give = { { "gsp_pbs1", 1, 0 } },
+            need = {
+                { "weapons_parts", 2, true },
+                { "steel", 2, true },
+                { "rubber", 1, true },
+                { "tools_tag", 1 },
+            },
+        },
+    },
+    {
+        id = "gsp_pso1",
+        tagList = { "component", "workbench_tag" },
+        craft = {
+            exp = 180,
+            sound = "craft",
+            spendTime = 45,
+            give = { { "gsp_pso1", 1, 0 } },
+            need = {
+                { "electronic_part", 2, true },
+                { "weapons_parts", 2, true },
+                { "tools_tag", 1 },
+            },
+        },
+    },
+}
+
+local function copyTable(v, seen)
+    if type(v) ~= "table" then
+        return v
+    end
+    seen = seen or {}
+    if seen[v] then
+        return seen[v]
+    end
+    local out = {}
+    seen[v] = out
+    for k, val in pairs(v) do
+        out[k] = copyTable(val, seen)
+    end
+    return out
+end
+
+local function appendUniqueById(list, entries)
+    if type(list) ~= "table" then
+        return 0
+    end
+    local seen = {}
+    for _, item in ipairs(list) do
+        if type(item) == "table" and item.id then
+            seen[item.id] = true
+        end
+    end
+    local added = 0
+    for _, entry in ipairs(entries) do
+        if type(entry) == "table" and entry.id and not seen[entry.id] then
+            seen[entry.id] = true
+            list[#list + 1] = copyTable(entry)
+            added = added + 1
+        end
+    end
+    return added
+end
+
+local function hasTag(tags, target)
+    if type(tags) ~= "table" then return false end
+    for _, t in ipairs(tags) do
+        if t == target then return true end
+    end
+    return false
+end
+
+-- Classify a recipe id as "firearm", "ammo", or nil. Optional itemTable/bwTable let us catch any custom mod gun/ammo.
+local function classifyRecipe(recipeId, itemTable, bwTable, recipeObj)
+    if type(recipeId) ~= "string" or recipeId == "" then
+        return nil
+    end
+    if FIREARM_IDS[recipeId] then
+        return "firearm"
+    end
+    if AMMO_IDS[recipeId] then
+        return "ammo"
+    end
+    if string.sub(recipeId, 1, 5) == "ammo_" or string.find(recipeId, "_ammo", 1, true)
+        or string.find(recipeId, "_reload", 1, true) or string.sub(recipeId, 1, 6) == "shell_" then
+        return "ammo"
+    end
+    local giveId = recipeId
+    if type(recipeObj) == "table" and type(recipeObj.craft) == "table" and type(recipeObj.craft.give) == "table" then
+        local first = recipeObj.craft.give[1]
+        if type(first) == "table" and type(first[1]) == "string" then
+            giveId = first[1]
+        end
+    end
+    if string.sub(giveId, 1, 5) == "ammo_" or string.find(giveId, "_ammo", 1, true) or string.sub(giveId, 1, 6) == "shell_" then
+        return "ammo"
+    end
+    if type(itemTable) == "table" then
+        local it = rawget(itemTable, giveId)
+        if type(it) == "table" then
+            if type(it.ammo) == "table" and (it.weaponId or (type(bwTable) == "table" and rawget(bwTable, it.weaponId or giveId))) then
+                return "firearm"
+            end
+            if type(bwTable) == "table" then
+                local bw = rawget(bwTable, it.weaponId or giveId)
+                if type(bw) == "table" and (hasTag(bw.tagList, "firearm_tag") or hasTag(bw.tagList, "range_tag"))
+                    and not hasTag(bw.tagList, "melee_tag") and not hasTag(bw.tagList, "crossbow_tag") then
+                    return "firearm"
+                end
+            end
+        end
+    end
+    return nil
+end
+
+local function scaleBenchLevel(origLvl)
+    local n = tonumber(origLvl) or 1
+    return math.max(1, math.min(10, math.ceil(n / 2)))
+end
+
+local ATTACHMENT_BENCH_LEVEL = {
+    gsp_okp7 = 4, -- scales to Firearms Workbench Lv 2
+    gsp_pbs1 = 8, -- scales to Firearms Workbench Lv 4
+    gsp_pso1 = 12, -- scales to Firearms Workbench Lv 6
+}
+
+local function collectBenchRecipes(wb, recipeList, itemTable, bwTable)
+    local firearms, ammos = {}, {}
+    local seenF, seenA = {}, {}
+    local byId = {}
+    if type(recipeList) == "table" then
+        for _, r in ipairs(recipeList) do
+            if type(r) == "table" and r.id then byId[r.id] = r end
+        end
+    end
+
+    local function consider(id, rawLvl)
+        local kind = classifyRecipe(id, itemTable, bwTable, byId[id])
+        if kind == "firearm" and not seenF[id] then
+            seenF[id] = true
+            firearms[#firearms + 1] = { id = id, benchLevel = scaleBenchLevel(rawLvl) }
+        elseif kind == "ammo" and not seenA[id] then
+            seenA[id] = true
+            ammos[#ammos + 1] = { id = id, benchLevel = scaleBenchLevel(rawLvl) }
+        end
+    end
+
+    if type(wb) == "table" and type(wb.recipeList) == "table" then
+        for _, entry in ipairs(wb.recipeList) do
+            if type(entry) == "table" and entry.id then
+                consider(entry.id, entry.benchLevel)
+            end
+        end
+    end
+    -- Guarantee attachment parts + core firearms/ammo appear even if vanilla workbench recipeList was filtered.
+    for _, r in ipairs(ATTACHMENT_RECIPES) do
+        consider(r.id, ATTACHMENT_BENCH_LEVEL[r.id] or 8)
+    end
+    if type(recipeList) == "table" then
+        for _, r in ipairs(recipeList) do
+            if type(r) == "table" and r.id then
+                consider(r.id, 1)
+            end
+        end
+    end
+    return firearms, ammos
+end
+
+local function makeLevelList(tierSkins, upgrades)
+    local levels = {
+        { skinId = tierSkins[1] },
+    }
+    for _, u in ipairs(upgrades) do
+        local entry = {
+            duration = u.duration,
+            eventForUpgrade = {
+                need = u.need,
+                needLevel = { u.needLevel },
+            },
+            skinId = tierSkins[u.skinTier],
+        }
+        if u.free then
+            entry.isEventRealtimeFree = true
+        end
+        levels[#levels + 1] = entry
+    end
+    return levels
+end
+
+local FIREARMS_UPGRADES = {
+    { duration = 300,   needLevel = 5,  skinTier = 1, free = true, need = { { "scrap_metal", 10, true }, { "screw", 6, true }, { "nail", 8, true }, { "tools_tag", 1 } } },
+    { duration = 600,   needLevel = 10, skinTier = 2, free = true, need = { { "weapons_parts", 3, true }, { "simple_part", 2, true }, { "plank", 6, true }, { "screw", 10, true }, { "tools_tag", 1 } } },
+    { duration = 1800,  needLevel = 16, skinTier = 2, need = { { "weapons_parts", 5, true }, { "iron", 15, true }, { "simple_part", 4, true }, { "metal_plate", 4, true }, { "tools_tag", 1 } } },
+    { duration = 3600,  needLevel = 22, skinTier = 2, need = { { "weapons_parts", 8, true }, { "steel", 10, true }, { "metal_plate", 6, true }, { "coil", 2, true }, { "tools_tag", 1 } } },
+    { duration = 7200,  needLevel = 30, skinTier = 3, need = { { "drill_mill", 1, true }, { "weapons_parts", 10, true }, { "steel", 15, true }, { "complex_part", 4, true }, { "tools_tag", 1 } } },
+    { duration = 14400, needLevel = 40, skinTier = 3, need = { { "assault_rifle_parts", 4, true }, { "steel", 25, true }, { "aluminium", 15, true }, { "complex_part", 8, true }, { "electricity", 5, true }, { "tools_tag", 1 } } },
+    { duration = 21600, needLevel = 52, skinTier = 3, need = { { "metal_lathe", 1, true }, { "assault_rifle_parts", 6, true }, { "steel", 35, true }, { "electro_motor", 1, true }, { "electricity", 10, true }, { "tools_tag", 1 } } },
+    { duration = 28800, needLevel = 65, skinTier = 4, need = { { "machine_gun_parts", 4, true }, { "advanced_part", 8, true }, { "steel", 50, true }, { "cable", 10, true }, { "electricity", 15, true }, { "tools_tag", 1 } } },
+    { duration = 43200, needLevel = 80, skinTier = 4, need = { { "machine_gun_parts", 8, true }, { "advanced_part", 15, true }, { "steel", 80, true }, { "electro_motor_big", 1, true }, { "electricity", 20, true }, { "tools_tag", 1 } } },
+}
+
+local AMMO_UPGRADES = {
+    { duration = 300,   needLevel = 5,  skinTier = 1, free = true, need = { { "scrap_metal", 10, true }, { "gunpowder", 30, true }, { "nail", 8, true }, { "tools_tag", 1 } } },
+    { duration = 600,   needLevel = 10, skinTier = 2, free = true, need = { { "copper", 6, true }, { "lead", 20, true }, { "gunpowder", 50, true }, { "simple_part", 2, true }, { "tools_tag", 1 } } },
+    { duration = 1800,  needLevel = 16, skinTier = 2, need = { { "copper", 12, true }, { "lead", 40, true }, { "sulfur", 20, true }, { "metal_plate", 4, true }, { "tools_tag", 1 } } },
+    { duration = 3600,  needLevel = 22, skinTier = 2, need = { { "steel", 10, true }, { "copper", 16, true }, { "saltpeter", 30, true }, { "simple_part", 6, true }, { "tools_tag", 1 } } },
+    { duration = 7200,  needLevel = 30, skinTier = 3, need = { { "metal_lathe", 1, true }, { "steel", 15, true }, { "lead", 60, true }, { "complex_part", 4, true }, { "tools_tag", 1 } } },
+    { duration = 14400, needLevel = 40, skinTier = 3, need = { { "copper", 25, true }, { "steel", 25, true }, { "gunpowder", 120, true }, { "complex_part", 8, true }, { "electricity", 5, true }, { "tools_tag", 1 } } },
+    { duration = 21600, needLevel = 52, skinTier = 3, need = { { "drill_mill", 1, true }, { "copper", 35, true }, { "lead", 100, true }, { "electro_motor", 1, true }, { "electricity", 10, true }, { "tools_tag", 1 } } },
+    { duration = 28800, needLevel = 65, skinTier = 4, need = { { "advanced_part", 8, true }, { "steel", 45, true }, { "copper", 45, true }, { "cable", 10, true }, { "electricity", 15, true }, { "tools_tag", 1 } } },
+    { duration = 43200, needLevel = 80, skinTier = 4, need = { { "advanced_part", 15, true }, { "steel", 70, true }, { "copper", 60, true }, { "electro_motor_big", 1, true }, { "electricity", 20, true }, { "tools_tag", 1 } } },
+}
+
+local function cloneBench(wb, id, nameKey, tierSkins, upgrades, categories, recipes)
+    local bench = copyTable(wb)
+    bench.id = id
+    bench.name = "<strings." .. nameKey .. ">"
+    bench.uiId = "player_camp_workbench"
+    bench.skinList = nil
+    bench.levelList = makeLevelList(tierSkins, upgrades)
+    bench.recipeCategoryUIList = categories
+    bench.recipeList = recipes
+    return bench
+end
+
+local function injectCampBenches(list, recipeList, itemTable, bwTable)
+    if type(list) ~= "table" then
+        return false
+    end
+    local wb = nil
+    local hasF, hasA = false, false
+    for _, b in ipairs(list) do
+        if type(b) == "table" then
+            if b.id == "workbench" then wb = b
+            elseif b.id == FIREARM_BENCH_ID then hasF = true
+            elseif b.id == AMMO_BENCH_ID then hasA = true
+            end
+        end
+    end
+    if not wb then
+        return false
+    end
+    local firearms, ammos = collectBenchRecipes(wb, recipeList, itemTable, bwTable)
+    if not hasF then
+        list[#list + 1] = cloneBench(
+            wb,
+            FIREARM_BENCH_ID,
+            "firearms_bench.name",
+            { FIREARM_SKIN_1, FIREARM_SKIN_2, FIREARM_SKIN_3, FIREARM_SKIN_4 },
+            FIREARMS_UPGRADES,
+            {
+                { id = "all", iconFile = "recipe_all2" },
+                { id = "weapon", groupNameId = { "category", "weapon_related" }, iconFile = "recipe_weapon2", notGroup = true },
+                { id = "component", groupNameId = { "category", "component" }, iconFile = "recipe_misc", notGroup = true },
+            },
+            firearms
+        )
+    end
+    if not hasA then
+        list[#list + 1] = cloneBench(
+            wb,
+            AMMO_BENCH_ID,
+            "ammo_bench.name",
+            { AMMO_SKIN_1, AMMO_SKIN_2, AMMO_SKIN_3, AMMO_SKIN_4 },
+            AMMO_UPGRADES,
+            {
+                { id = "all", iconFile = "recipe_all2" },
+                { id = "weapon", groupNameId = { "category", "weapon_related" }, iconFile = "recipe_weapon2", notGroup = true },
+                { id = "component", groupNameId = { "category", "component" }, iconFile = "recipe_misc", notGroup = true },
+            },
+            ammos
+        )
+    end
+    return true
+end
+
+local function makeBenchSkinEntry(id, imageStem, benchKey)
+    return {
+        id = id,
+        imageFile = imageStem,
+        nameId = { benchKey, "name" },
+        textId = { "skin_default", "text" },
+        obj = {
+            {
+                alpha = 0,
+                height = 3.081,
+                id = "tap",
+                rectRadius = 1.422,
+                width = 3.081,
+                x = 0,
+                y = -0.474,
+            },
+            {
+                imageFile = imageStem,
+                objTemplate = "bench",
+                width = 4.74,
+            },
+        },
+    }
+end
+
+local function injectCampBenchSkins(skinList)
+    if type(skinList) ~= "table" then
+        return false
+    end
+    local seen = {}
+    for _, s in ipairs(skinList) do
+        if type(s) == "table" and s.id then
+            seen[s.id] = true
+        end
+    end
+    local defs = {
+        { FIREARM_SKIN_1, "fw_firearms_bench_1", "firearms_bench" },
+        { FIREARM_SKIN_2, "fw_firearms_bench", "firearms_bench" },
+        { FIREARM_SKIN_3, "fw_firearms_bench_3", "firearms_bench" },
+        { FIREARM_SKIN_4, "fw_firearms_bench_4", "firearms_bench" },
+        { FIREARM_SKIN_ID, "fw_firearms_bench", "firearms_bench" },
+        { AMMO_SKIN_1, "fw_ammo_bench_1", "ammo_bench" },
+        { AMMO_SKIN_2, "fw_ammo_bench", "ammo_bench" },
+        { AMMO_SKIN_3, "fw_ammo_bench_3", "ammo_bench" },
+        { AMMO_SKIN_4, "fw_ammo_bench_4", "ammo_bench" },
+        { AMMO_SKIN_ID, "fw_ammo_bench", "ammo_bench" },
+    }
+    for _, d in ipairs(defs) do
+        if not seen[d[1]] then
+            seen[d[1]] = true
+            skinList[#skinList + 1] = makeBenchSkinEntry(d[1], d[2], d[3])
+        end
+    end
+    return true
+end
+
+local function injectCampPlacements(campList)
+    if type(campList) ~= "table" or type(campList[1]) ~= "table" or type(campList[1].benchList) ~= "table" then
+        return false
+    end
+    local bl = campList[1].benchList
+    local hasF, hasA = false, false
+    local maxId = 10
+    for _, b in ipairs(bl) do
+        if type(b) == "table" then
+            if b.benchId == FIREARM_BENCH_ID then hasF = true end
+            if b.benchId == AMMO_BENCH_ID then hasA = true end
+            if type(b.id) == "number" and b.id > maxId then maxId = b.id end
+        end
+    end
+    if not hasF then
+        maxId = maxId + 1
+        bl[#bl + 1] = { benchId = FIREARM_BENCH_ID, id = maxId, x = -4.2, y = -2.2, eventForAccess = { needLevel = { 1 } } }
+    end
+    if not hasA then
+        maxId = maxId + 1
+        bl[#bl + 1] = { benchId = AMMO_BENCH_ID, id = maxId, x = 4.1, y = -1.6, eventForAccess = { needLevel = { 1 } } }
+    end
+    return true
+end
+
+local cachedRecipes = nil
+local cachedCampBenches = nil
+
+local function syncAll()
+    local clsItem = ModAPI and ModAPI.getClass and ModAPI.getClass("item")
+    local clsBw = ModAPI and ModAPI.getClass and ModAPI.getClass("battle_weapon")
+    local itemTable = clsItem and clsItem.table or nil
+    local bwTable = clsBw and clsBw.table or nil
+
+    -- Fallback item stubs if firearms_workbenches is loaded standalone without gunsmith_bench.
+    if type(itemTable) == "table" then
+        local defs = {
+            { id = "gsp_pbs1", icon = "steel", name = "PBS-1 Suppressor", desc = "Steel AK baffle suppressor." },
+            { id = "gsp_okp7", icon = "electronic_part", name = "OKP-7 Reflex Sight", desc = "Open reflex sight." },
+            { id = "gsp_pso1", icon = "electronic_part", name = "PSO-1M2 4x24 Scope", desc = "Soviet 4x24 optic." },
+        }
+        for _, d in ipairs(defs) do
+            if rawget(itemTable, d.id) == nil then
+                local donor = rawget(itemTable, d.icon) or rawget(itemTable, "weapons_parts")
+                if type(donor) == "table" then
+                    local clone = copyTable(donor)
+                    clone.id = d.id
+                    clone.name = d.name
+                    clone.description = d.desc
+                    rawset(itemTable, d.id, clone)
+                end
+            end
+        end
+    end
+
+    if type(cachedCampBenches) == "table" then
+        local wb = nil
+        local fBench, aBench = nil, nil
+        for _, b in ipairs(cachedCampBenches) do
+            if type(b) == "table" then
+                if b.id == "workbench" then wb = b
+                elseif b.id == FIREARM_BENCH_ID then fBench = b
+                elseif b.id == AMMO_BENCH_ID then aBench = b
+                end
+            end
+        end
+        if wb and fBench and aBench then
+            local firearms, ammos = collectBenchRecipes(wb, cachedRecipes, itemTable, bwTable)
+            appendUniqueById(fBench.recipeList, firearms)
+            appendUniqueById(aBench.recipeList, ammos)
+        end
+    end
+end
+
+if ModAPI and type(ModAPI.addStrings) == "function" then
+    ModAPI.addStrings("en", {
+        ["firearms_bench.name"] = "Firearms Workbench",
+        ["ammo_bench.name"] = "Ammunition Workbench",
+        ["gsp_pbs1.name"] = "PBS-1 Suppressor",
+        ["gsp_pbs1.description"] = "Steel AK baffle suppressor. Mount at the Gunsmith.",
+        ["gsp_okp7.name"] = "OKP-7 Reflex Sight",
+        ["gsp_okp7.description"] = "Open reflex collimator. Mount at the Gunsmith.",
+        ["gsp_pso1.name"] = "PSO-1M2 4x24 Scope",
+        ["gsp_pso1.description"] = "Soviet 4x24 optic. Mount at the Gunsmith.",
+    })
+    ModAPI.addStrings("ru_v2", {
+        ["firearms_bench.name"] = "Оружейный верстак",
+        ["ammo_bench.name"] = "Станок для патронов",
+    })
+end
+
+if ModAPI and type(ModAPI.registerAssets) == "function" then
+    local spriteMap = {}
+    for _, stem in ipairs({
+        "fw_firearms_bench_1",
+        "fw_firearms_bench",
+        "fw_firearms_bench_3",
+        "fw_firearms_bench_4",
+        "fw_ammo_bench_1",
+        "fw_ammo_bench",
+        "fw_ammo_bench_3",
+        "fw_ammo_bench_4",
+    }) do
+        local rel = "sprites/" .. stem .. ".png"
+        spriteMap["bench_512/" .. stem .. ".png"] = rel
+        spriteMap["image/camp/bench_256/" .. stem .. ".png"] = rel
+        spriteMap["image/items/skins/" .. stem .. ".png"] = rel
+    end
+    ModAPI.registerAssets(MOD_ID, spriteMap)
+end
+
+if ModAPI and type(ModAPI.onModule) == "function" then
+    ModAPI.onModule("lib.recipe.obj_list.recipe_list", function(list)
+        cachedRecipes = list
+        local n = appendUniqueById(list, ATTACHMENT_RECIPES)
+        syncAll()
+        if ModAPI.log then ModAPI.log("[" .. MOD_ID .. "] added " .. n .. " attachment recipe(s)") end
+        return list
+    end)
+
+    ModAPI.onModule("lib.camp.obj_list.camp_bench_skin_list", function(list)
+        injectCampBenchSkins(list)
+        return list
+    end)
+
+    ModAPI.onModule("lib.camp.obj_list.camp_bench_list", function(list)
+        cachedCampBenches = list
+        injectCampBenches(list, cachedRecipes, nil, nil)
+        syncAll()
+        if ModAPI.log then ModAPI.log("[" .. MOD_ID .. "] registered firearms_bench + ammo_bench") end
+        return list
+    end)
+
+    ModAPI.onModule("lib.camp.obj_list.camp_list", function(list)
+        injectCampPlacements(list)
+        return list
+    end)
+end
+
+if ModAPI and type(ModAPI.onGameBoot) == "function" then
+    ModAPI.onGameBoot(syncAll)
+end
+
+local API = {
+    version = "1.3.0",
+    classifyRecipe = classifyRecipe,
+    collectBenchRecipes = collectBenchRecipes,
+    injectCampBenchSkins = injectCampBenchSkins,
+    injectCampBenches = injectCampBenches,
+    injectCampPlacements = injectCampPlacements,
+    ATTACHMENT_RECIPES = ATTACHMENT_RECIPES,
+}
+
+_G.__firearms_workbenches_loaded = true
+_G.FirearmsWorkbenches = API
+if ModAPI and ModAPI.log then ModAPI.log("[" .. MOD_ID .. "] loaded") end
+return API

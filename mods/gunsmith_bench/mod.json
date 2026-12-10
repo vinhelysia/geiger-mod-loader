@@ -1,0 +1,11 @@
+{
+  "id": "gunsmith_bench",
+  "name": "Gunsmith Bench",
+  "version": "0.4.0",
+  "author": "VinhElysia",
+  "game_version": "1.920.1.2+",
+  "icon": "assets/builds/ak74_pbs1_pso1.png",
+  "description": "Clean AKM & AK-74 dovetail attachment UI (PBS-1, OKP-7, PSO-1M2 -> 5 exact combinations) with suppressed EFT gunshot audio & flash.",
+  "entry": "init.lua",
+  "enabled": true
+}
