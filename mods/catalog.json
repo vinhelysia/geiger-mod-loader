@@ -13551,31 +13551,31 @@
     {
       "id": "firearms_workbenches",
       "name": "Firearms & Ammunition Workbenches",
-      "version": "1.3.1",
+      "version": "1.4.0",
       "author": "VinhElysia",
-      "description": "Adds dedicated vanilla-UI Firearms Workbench and Ammunition Workbench to your camp with 10-level progression and tiered 256x256 isometric diorama sprites.",
+      "description": "Adds dedicated vanilla-UI Firearms Workbench and Ammunition Workbench to your camp with 10-level progression, tiered 256x256 isometric diorama sprites, and optional Geiger UI Framework base expansion/plot support.",
       "kind": "folder",
       "entry": "init.lua",
       "dependencies": [],
-      "total_bytes": 583222,
+      "total_bytes": 584924,
       "zip_path": "mod_packages/firearms_workbenches.zip",
-      "zip_size": 564955,
-      "zip_sha256": "8ab2dd81c4dbb69d902e044f66a6709d9341c24f0492bcf1c5614104b5fc540a",
+      "zip_size": 565371,
+      "zip_sha256": "d6679e0e3ac3e5ba3beb0f69896b09325e08fdac7951af96b7b3552bf011be31",
       "files": [
         {
           "path": "README.md",
           "repo_path": "mods/firearms_workbenches/README.md",
-          "size": 1355
+          "size": 1487
         },
         {
           "path": "init.lua",
           "repo_path": "mods/firearms_workbenches/init.lua",
-          "size": 24767
+          "size": 26170
         },
         {
           "path": "mod.json",
           "repo_path": "mods/firearms_workbenches/mod.json",
-          "size": 424
+          "size": 591
         },
         {
           "path": "sprites/fw_ammo_bench.png",
@@ -13681,22 +13681,27 @@
     },
     {
       "id": "geiger_loot_ui_framework",
-      "name": "Geiger Loot UI Framework",
-      "version": "1.3.1",
+      "name": "Geiger UI Framework",
+      "version": "2.0.0",
       "author": "VinhElysia",
-      "description": "Clipped, scrollable location and locked-building peek loot previews with bottom scroll cue, reusable site-specific loot registration, Caps Shop multi-stat card auto-reflow, and shared item/disease localization helpers for ModLoader 3.2+.",
+      "description": "Shared Day R UI framework: progressive Camp Base Expansion & Modded Workbench Plot Manager (28x14 -> 42x21 -> 56x28 with camera zoom/pan), clipped scrollable loot & peek grids, Caps Shop card reflow, and shared item/disease localization helpers for ModLoader 3.2+.",
       "kind": "folder",
       "entry": "init.lua",
       "dependencies": [],
-      "total_bytes": 63276,
+      "total_bytes": 104874,
       "zip_path": "mod_packages/geiger_loot_ui_framework.zip",
-      "zip_size": 18769,
-      "zip_sha256": "b2e7d047a2b13ee099e3f610d1e4b02f28bc72b6c08586c52445b7b3330c8ada",
+      "zip_size": 28611,
+      "zip_sha256": "586b2a252bd3d8fa287e9d3d6228bdad5492f20fc01c9e9e8864849fd8e236aa",
       "files": [
         {
           "path": "README.md",
           "repo_path": "mods/geiger_loot_ui_framework/README.md",
-          "size": 3940
+          "size": 2892
+        },
+        {
+          "path": "camp_framework.lua",
+          "repo_path": "mods/geiger_loot_ui_framework/camp_framework.lua",
+          "size": 40109
         },
         {
           "path": "icon.png",
@@ -13706,12 +13711,12 @@
         {
           "path": "init.lua",
           "repo_path": "mods/geiger_loot_ui_framework/init.lua",
-          "size": 55170
+          "size": 57685
         },
         {
           "path": "mod.json",
           "repo_path": "mods/geiger_loot_ui_framework/mod.json",
-          "size": 459
+          "size": 481
         }
       ],
       "game_version": "1.920.1.2+",

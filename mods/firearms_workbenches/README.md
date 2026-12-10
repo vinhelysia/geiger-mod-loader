@@ -1,6 +1,6 @@
-# Firearms & Ammunition Workbenches (`firearms_workbenches` v1.3.1)
+# Firearms & Ammunition Workbenches (`firearms_workbenches` v1.4.0)
 
-Adds two dedicated vanilla-UI camp stations for Day R Survival `1.920.1.2+` (PC & Android via ModLoader v4.0):
+Adds two dedicated vanilla-UI camp stations for Day R Survival `1.920.1.2+` (PC & Android via ModLoader v4.0), with optional **Geiger UI Framework (`v2.0.0`)** integration so players can move both benches across unlocked camp expansion plots:
 
 - **Firearms Workbench** (`firearms_bench`, placed at camp coords `x = -4.2, y = -2.95`): crafts all firearms and weapon parts (`gsp_okp7` at Lv 2, `gsp_pbs1` at Lv 4, `gsp_pso1` at Lv 6).
 - **Ammunition Workbench** (`ammo_bench`, placed at camp coords `x = 3.4, y = -0.80`): crafts ammunition, gunpowder, and reloadable brass/shell recipes.

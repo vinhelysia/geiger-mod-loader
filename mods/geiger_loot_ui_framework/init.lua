@@ -1,12 +1,14 @@
 local ModAPI = ...
-local ID, VERSION = "geiger_loot_ui_framework", "1.3.1"
+local ID, VERSION = "geiger_loot_ui_framework", "2.0.0"
 if not ModAPI or not ModAPI.provide then
     if ModAPI and ModAPI.log then ModAPI.log(ID .. ": requires ModLoader 3.2+") end
     return
 end
-local FW = { id = ID, version = VERSION }
+local FW = { id = ID, name = "Geiger UI Framework", version = VERSION }
 if not ModAPI.provide(ID, VERSION, FW) then return end
+pcall(ModAPI.provide, "geiger_ui_framework", VERSION, FW)
 pcall(ModAPI.provide, "dayr_loot_ui_framework", VERSION, FW)
+_G.GeigerUIFramework = FW
 
 local abs, ceil, max, min, sqrt = math.abs, math.ceil, math.max, math.min, math.sqrt
 local function clamp(value, low, high) return max(low, min(high, value)) end
@@ -1201,5 +1203,56 @@ do
         end
         applyLocPairsToTable(package.loaded["lib.localization.ru_v2"], entry.ruPairs)
         return #entry.enPairs
+    end
+end
+
+do
+    local function loadModSibling(relFile, ctx)
+        if ModAPI and type(ModAPI.compileLuaFile) == "function" then
+            local okC, cachedFn = pcall(ModAPI.compileLuaFile, "mods/" .. ID .. "/" .. relFile)
+            if okC and type(cachedFn) == "function" then
+                return cachedFn(ctx)
+            end
+        end
+        local tried = {}
+        if debug and type(debug.getinfo) == "function" then
+            local info = debug.getinfo(1, "S")
+            local src = info and info.source
+            if type(src) == "string" and string.sub(src, 1, 1) == "@" then
+                local dir = string.match(string.gsub(string.sub(src, 2), "\\", "/"), "^(.*)/[^/]+$")
+                if dir then tried[#tried + 1] = dir .. "/" .. relFile end
+            end
+        end
+        if type(system) == "table" and type(system.pathForFile) == "function" then
+            if system.DocumentsDirectory ~= nil then
+                local p1 = system.pathForFile("mods/" .. ID .. "/" .. relFile, system.DocumentsDirectory)
+                if type(p1) == "string" and p1 ~= "" then tried[#tried + 1] = p1 end
+            end
+            if system.ResourceDirectory ~= nil then
+                local p2 = system.pathForFile("mods/" .. ID .. "/" .. relFile, system.ResourceDirectory)
+                if type(p2) == "string" and p2 ~= "" then tried[#tried + 1] = p2 end
+            end
+        end
+        for i = 1, #tried do
+            local f = io.open(tried[i], "rb")
+            if f then
+                local code = f:read("*a")
+                f:close()
+                if code and string.sub(code, 1, 3) == "\239\187\191" then code = string.sub(code, 4) end
+                local fn, err = loadstring(code, "@" .. tried[i])
+                if not fn then error("compile error in " .. relFile .. ": " .. tostring(err)) end
+                return fn(ctx)
+            end
+        end
+        error("could not locate sibling module: " .. tostring(relFile))
+    end
+
+    local okCamp, campMod = pcall(loadModSibling, "camp_framework.lua", { ModAPI = ModAPI, FW = FW })
+    if okCamp and type(campMod) == "table" then
+        FW.camp = campMod
+        pcall(ModAPI.provide, "geiger_camp_framework", VERSION, campMod)
+        _G.GeigerCampFramework = campMod
+    elseif ModAPI and ModAPI.log then
+        ModAPI.log(ID .. ": camp_framework load failed: " .. tostring(campMod))
     end
 end

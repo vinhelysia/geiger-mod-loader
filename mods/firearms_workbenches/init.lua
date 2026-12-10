@@ -484,8 +484,37 @@ end
 
 local cachedRecipes = nil
 local cachedCampBenches = nil
+local registeredInFramework = false
+
+local function registerWithCampFramework()
+    if registeredInFramework then return true end
+    local cf = _G.GeigerCampFramework
+        or (ModAPI and type(ModAPI.getFramework) == "function" and ModAPI.getFramework("geiger_camp_framework", "2.0.0"))
+    if type(cf) == "table" and type(cf.registerBench) == "function" then
+        cf.registerBench({
+            id = FIREARM_BENCH_ID,
+            name = benchDisplayName(FIREARM_BENCH_ID),
+            preferredPlot = "I1",
+            preferredZone = "west",
+            defaultX = -4.2,
+            defaultY = -2.95,
+        })
+        cf.registerBench({
+            id = AMMO_BENCH_ID,
+            name = benchDisplayName(AMMO_BENCH_ID),
+            preferredPlot = "I2",
+            preferredZone = "east",
+            defaultX = 3.4,
+            defaultY = -0.80,
+        })
+        registeredInFramework = true
+        return true
+    end
+    return false
+end
 
 local function syncAll()
+    registerWithCampFramework()
     local clsItem = ModAPI and ModAPI.getClass and ModAPI.getClass("item")
     local clsBw = ModAPI and ModAPI.getClass and ModAPI.getClass("battle_weapon")
     local itemTable = clsItem and clsItem.table or nil
@@ -584,7 +613,16 @@ if ModAPI and type(ModAPI.onModule) == "function" then
     end)
 
     ModAPI.onModule("lib.camp.obj_list.camp_list", function(list)
-        injectCampPlacements(list)
+        if not registerWithCampFramework() then
+            injectCampPlacements(list)
+        else
+            local cf = _G.GeigerCampFramework
+            if type(cf) == "table" and type(cf.assignBenchCoords) == "function" then
+                cf.assignBenchCoords(list)
+            else
+                injectCampPlacements(list)
+            end
+        end
         return list
     end)
 
@@ -606,13 +644,16 @@ if ModAPI and type(ModAPI.onGameBoot) == "function" then
     ModAPI.onGameBoot(syncAll)
 end
 
+registerWithCampFramework()
+
 local API = {
-    version = "1.3.1",
+    version = "1.4.0",
     classifyRecipe = classifyRecipe,
     collectBenchRecipes = collectBenchRecipes,
     injectCampBenchSkins = injectCampBenchSkins,
     injectCampBenches = injectCampBenches,
     injectCampPlacements = injectCampPlacements,
+    registerWithCampFramework = registerWithCampFramework,
     ATTACHMENT_RECIPES = ATTACHMENT_RECIPES,
 }
 
