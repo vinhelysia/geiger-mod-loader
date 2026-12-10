@@ -548,11 +548,15 @@ function UI.installEntry()
             hideInMenu = true,
             build = function(grp)
                 fonts()
-                local W = display.contentWidth
-                local hit = image(grp, SPR.btn, W - 74, 150, 128, 40) or display.newRect(grp, W - 74, 150, 128, 40)
+                local m = metrics()
+                local right = m.cx + m.sw * 0.5
+                local bw, bh = 128 * m.u, 40 * m.u
+                local bx = right - 74 * m.u
+                local by = m.top + 115 * m.u
+                local hit = image(grp, SPR.btn, bx, by, bw, bh) or display.newRect(grp, bx, by, bw, bh)
                 local base = BTN_STYLE.beige
                 tint(hit, base)
-                local t = display.newText({ parent = grp, text = "GUNSMITH", x = W - 74, y = 149, font = FONT_TITLE, fontSize = 16 })
+                local t = display.newText({ parent = grp, text = "GUNSMITH", x = bx, y = by - 1 * m.u, font = FONT_TITLE, fontSize = math.max(10, 16 * m.u) })
                 tint(t, INK)
                 bindTouch(hit, base, UI.toggle)
             end,

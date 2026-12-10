@@ -1,4 +1,4 @@
-# Gunsmith Bench (`gunsmith_bench` v0.4.0)
+# Gunsmith Bench (`gunsmith_bench` v0.4.1)
 
 Clean dovetail attachment customization mod for Day R Survival `1.920.1.2+` (PC & Android via ModLoader v4.0), featuring custom hand-matched `170x167` RGBA item/build icons and suppressed EFT weapon audio.
 

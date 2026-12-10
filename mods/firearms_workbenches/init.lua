@@ -290,11 +290,61 @@ local AMMO_UPGRADES = {
     { duration = 43200, needLevel = 80, skinTier = 4, need = { { "advanced_part", 15, true }, { "steel", 70, true }, { "copper", 60, true }, { "electro_motor_big", 1, true }, { "electricity", 20, true }, { "tools_tag", 1 } } },
 }
 
-local function cloneBench(wb, id, nameKey, tierSkins, upgrades, categories, recipes)
+local STR_EN = {
+    ["firearms_bench.name"] = "Firearms Workbench",
+    ["ammo_bench.name"] = "Ammunition Workbench",
+    ["gsp_pbs1.name"] = "PBS-1 Suppressor",
+    ["gsp_pbs1.description"] = "Steel AK baffle suppressor. Mount at the Gunsmith.",
+    ["gsp_okp7.name"] = "OKP-7 Reflex Sight",
+    ["gsp_okp7.description"] = "Open reflex collimator. Mount at the Gunsmith.",
+    ["gsp_pso1.name"] = "PSO-1M2 4x24 Scope",
+    ["gsp_pso1.description"] = "Soviet 4x24 optic. Mount at the Gunsmith.",
+}
+local STR_RU = {
+    ["firearms_bench.name"] = "Оружейный верстак",
+    ["ammo_bench.name"] = "Станок для патронов",
+}
+
+local function isRussianLocale()
+    local st = type(_G.main) == "table" and _G.main.setting or nil
+    local lang = type(st) == "table" and (st.language or st.lang or st.locale) or nil
+    if type(lang) ~= "string" and type(system) == "table" and type(system.getPreference) == "function" then
+        local ok, pref = pcall(system.getPreference, "locale", "language")
+        if ok and type(pref) == "string" then lang = pref end
+    end
+    return type(lang) == "string" and string.sub(string.lower(lang), 1, 2) == "ru"
+end
+
+local function benchDisplayName(id)
+    if id == FIREARM_BENCH_ID then
+        return isRussianLocale() and "Оружейный верстак" or "Firearms Workbench"
+    end
+    return isRussianLocale() and "Станок для патронов" or "Ammunition Workbench"
+end
+
+local function injectBenchStringTable(target)
+    if type(target) ~= "table" then return end
+    local fName = benchDisplayName(FIREARM_BENCH_ID)
+    local aName = benchDisplayName(AMMO_BENCH_ID)
+    if type(target.firearms_bench) ~= "table" then
+        target.firearms_bench = { name = fName }
+    elseif target.firearms_bench.name == nil then
+        target.firearms_bench.name = fName
+    end
+    if type(target.ammo_bench) ~= "table" then
+        target.ammo_bench = { name = aName }
+    elseif target.ammo_bench.name == nil then
+        target.ammo_bench.name = aName
+    end
+end
+
+local function cloneBench(wb, id, tierSkins, upgrades, categories, recipes)
     local bench = copyTable(wb)
     bench.id = id
-    bench.name = "<strings." .. nameKey .. ">"
+    bench.name = benchDisplayName(id)
     bench.uiId = "player_camp_workbench"
+    bench.nameHintUI = { x = 0, y = 0.55 }
+    bench.notifyUI = { x = 0.85, y = -1.25 }
     bench.skinList = nil
     bench.levelList = makeLevelList(tierSkins, upgrades)
     bench.recipeCategoryUIList = categories
@@ -324,7 +374,6 @@ local function injectCampBenches(list, recipeList, itemTable, bwTable)
         list[#list + 1] = cloneBench(
             wb,
             FIREARM_BENCH_ID,
-            "firearms_bench.name",
             { FIREARM_SKIN_1, FIREARM_SKIN_2, FIREARM_SKIN_3, FIREARM_SKIN_4 },
             FIREARMS_UPGRADES,
             {
@@ -339,7 +388,6 @@ local function injectCampBenches(list, recipeList, itemTable, bwTable)
         list[#list + 1] = cloneBench(
             wb,
             AMMO_BENCH_ID,
-            "ammo_bench.name",
             { AMMO_SKIN_1, AMMO_SKIN_2, AMMO_SKIN_3, AMMO_SKIN_4 },
             AMMO_UPGRADES,
             {
@@ -353,7 +401,7 @@ local function injectCampBenches(list, recipeList, itemTable, bwTable)
     return true
 end
 
-local function makeBenchSkinEntry(id, imageStem, benchKey)
+local function makeBenchSkinEntry(id, imageStem, benchKey, worldWidth)
     return {
         id = id,
         imageFile = imageStem,
@@ -362,17 +410,17 @@ local function makeBenchSkinEntry(id, imageStem, benchKey)
         obj = {
             {
                 alpha = 0,
-                height = 3.081,
+                height = 2.0,
                 id = "tap",
-                rectRadius = 1.422,
-                width = 3.081,
+                rectRadius = 1.0,
+                width = 2.2,
                 x = 0,
-                y = -0.474,
+                y = -0.35,
             },
             {
                 imageFile = imageStem,
                 objTemplate = "bench",
-                width = 4.74,
+                width = worldWidth or 2.90,
             },
         },
     }
@@ -389,21 +437,21 @@ local function injectCampBenchSkins(skinList)
         end
     end
     local defs = {
-        { FIREARM_SKIN_1, "fw_firearms_bench_1", "firearms_bench" },
-        { FIREARM_SKIN_2, "fw_firearms_bench", "firearms_bench" },
-        { FIREARM_SKIN_3, "fw_firearms_bench_3", "firearms_bench" },
-        { FIREARM_SKIN_4, "fw_firearms_bench_4", "firearms_bench" },
-        { FIREARM_SKIN_ID, "fw_firearms_bench", "firearms_bench" },
-        { AMMO_SKIN_1, "fw_ammo_bench_1", "ammo_bench" },
-        { AMMO_SKIN_2, "fw_ammo_bench", "ammo_bench" },
-        { AMMO_SKIN_3, "fw_ammo_bench_3", "ammo_bench" },
-        { AMMO_SKIN_4, "fw_ammo_bench_4", "ammo_bench" },
-        { AMMO_SKIN_ID, "fw_ammo_bench", "ammo_bench" },
+        { FIREARM_SKIN_1, "fw_firearms_bench_1", "firearms_bench", 2.55 },
+        { FIREARM_SKIN_2, "fw_firearms_bench", "firearms_bench", 2.85 },
+        { FIREARM_SKIN_3, "fw_firearms_bench_3", "firearms_bench", 3.25 },
+        { FIREARM_SKIN_4, "fw_firearms_bench_4", "firearms_bench", 3.65 },
+        { FIREARM_SKIN_ID, "fw_firearms_bench", "firearms_bench", 2.85 },
+        { AMMO_SKIN_1, "fw_ammo_bench_1", "ammo_bench", 2.55 },
+        { AMMO_SKIN_2, "fw_ammo_bench", "ammo_bench", 2.85 },
+        { AMMO_SKIN_3, "fw_ammo_bench_3", "ammo_bench", 3.25 },
+        { AMMO_SKIN_4, "fw_ammo_bench_4", "ammo_bench", 3.65 },
+        { AMMO_SKIN_ID, "fw_ammo_bench", "ammo_bench", 2.85 },
     }
     for _, d in ipairs(defs) do
         if not seen[d[1]] then
             seen[d[1]] = true
-            skinList[#skinList + 1] = makeBenchSkinEntry(d[1], d[2], d[3])
+            skinList[#skinList + 1] = makeBenchSkinEntry(d[1], d[2], d[3], d[4])
         end
     end
     return true
@@ -425,11 +473,11 @@ local function injectCampPlacements(campList)
     end
     if not hasF then
         maxId = maxId + 1
-        bl[#bl + 1] = { benchId = FIREARM_BENCH_ID, id = maxId, x = -4.2, y = -2.2, eventForAccess = { needLevel = { 1 } } }
+        bl[#bl + 1] = { benchId = FIREARM_BENCH_ID, id = maxId, x = -4.2, y = -2.95, eventForAccess = { needLevel = { 1 } } }
     end
     if not hasA then
         maxId = maxId + 1
-        bl[#bl + 1] = { benchId = AMMO_BENCH_ID, id = maxId, x = 4.1, y = -1.6, eventForAccess = { needLevel = { 1 } } }
+        bl[#bl + 1] = { benchId = AMMO_BENCH_ID, id = maxId, x = 3.4, y = -0.80, eventForAccess = { needLevel = { 1 } } }
     end
     return true
 end
@@ -475,29 +523,22 @@ local function syncAll()
                 end
             end
         end
+        if fBench then fBench.name = benchDisplayName(FIREARM_BENCH_ID) end
+        if aBench then aBench.name = benchDisplayName(AMMO_BENCH_ID) end
         if wb and fBench and aBench then
             local firearms, ammos = collectBenchRecipes(wb, cachedRecipes, itemTable, bwTable)
             appendUniqueById(fBench.recipeList, firearms)
             appendUniqueById(aBench.recipeList, ammos)
         end
     end
+    injectBenchStringTable(_G.strings)
 end
 
-if ModAPI and type(ModAPI.addStrings) == "function" then
-    ModAPI.addStrings("en", {
-        ["firearms_bench.name"] = "Firearms Workbench",
-        ["ammo_bench.name"] = "Ammunition Workbench",
-        ["gsp_pbs1.name"] = "PBS-1 Suppressor",
-        ["gsp_pbs1.description"] = "Steel AK baffle suppressor. Mount at the Gunsmith.",
-        ["gsp_okp7.name"] = "OKP-7 Reflex Sight",
-        ["gsp_okp7.description"] = "Open reflex collimator. Mount at the Gunsmith.",
-        ["gsp_pso1.name"] = "PSO-1M2 4x24 Scope",
-        ["gsp_pso1.description"] = "Soviet 4x24 optic. Mount at the Gunsmith.",
-    })
-    ModAPI.addStrings("ru_v2", {
-        ["firearms_bench.name"] = "Оружейный верстак",
-        ["ammo_bench.name"] = "Станок для патронов",
-    })
+if ModAPI and type(ModAPI.addLocalization) == "function" then
+    ModAPI.addLocalization({ en = STR_EN, ru_v2 = STR_RU })
+elseif ModAPI and type(ModAPI.addStrings) == "function" then
+    ModAPI.addStrings("en", STR_EN)
+    ModAPI.addStrings("ru_v2", STR_RU)
 end
 
 if ModAPI and type(ModAPI.registerAssets) == "function" then
@@ -546,6 +587,19 @@ if ModAPI and type(ModAPI.onModule) == "function" then
         injectCampPlacements(list)
         return list
     end)
+
+    ModAPI.onModule("lib.language_strings.language_strings", function(tbl)
+        injectBenchStringTable(tbl)
+        return tbl
+    end)
+end
+
+if ModAPI and type(ModAPI.wrapMethod) == "function" then
+    ModAPI.wrapMethod("lib.language_strings.language_master", "load", function(origLoad, selfObj, ...)
+        local res = { origLoad(selfObj, ...) }
+        syncAll()
+        return unpack(res)
+    end)
 end
 
 if ModAPI and type(ModAPI.onGameBoot) == "function" then
@@ -553,7 +607,7 @@ if ModAPI and type(ModAPI.onGameBoot) == "function" then
 end
 
 local API = {
-    version = "1.3.0",
+    version = "1.3.1",
     classifyRecipe = classifyRecipe,
     collectBenchRecipes = collectBenchRecipes,
     injectCampBenchSkins = injectCampBenchSkins,

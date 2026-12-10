@@ -1,4 +1,4 @@
--- Gunsmith Bench (gunsmith_bench v0.4.0)
+-- Gunsmith Bench (gunsmith_bench v0.4.1)
 -- Attachment custom UI only: 3 plain parts (gsp_pbs1, gsp_okp7, gsp_pso1) -> 5 exact AKM combos (3! = 6 states).
 -- Crafting of firearms, parts, and ammo lives in the separate firearms_workbenches vanilla-UI mod. Lua 5.1.
 local ModAPI, modMeta = ...
@@ -111,7 +111,7 @@ if not boot() then
 end
 
 local API = {
-    version = "0.4.0",
+    version = "0.4.1",
     data = ctx.data,
     ctx = ctx,
     open = function() if booted then ctx.ui.open() end end,

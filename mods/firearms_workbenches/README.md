@@ -1,9 +1,9 @@
-# Firearms & Ammunition Workbenches (`firearms_workbenches` v1.3.0)
+# Firearms & Ammunition Workbenches (`firearms_workbenches` v1.3.1)
 
 Adds two dedicated vanilla-UI camp stations for Day R Survival `1.920.1.2+` (PC & Android via ModLoader v4.0):
 
-- **Firearms Workbench** (`firearms_bench`, placed at camp coords `x = -4.2, y = -2.2`): crafts all firearms and weapon parts (`gsp_okp7` at Lv 2, `gsp_pbs1` at Lv 4, `gsp_pso1` at Lv 6).
-- **Ammunition Workbench** (`ammo_bench`, placed at camp coords `x = 4.1, y = -1.6`): crafts ammunition, gunpowder, and reloadable brass/shell recipes.
+- **Firearms Workbench** (`firearms_bench`, placed at camp coords `x = -4.2, y = -2.95`): crafts all firearms and weapon parts (`gsp_okp7` at Lv 2, `gsp_pbs1` at Lv 4, `gsp_pso1` at Lv 6).
+- **Ammunition Workbench** (`ammo_bench`, placed at camp coords `x = 3.4, y = -0.80`): crafts ammunition, gunpowder, and reloadable brass/shell recipes.
 
 ## Progression & Custom Visual Tiers
 Both benches feature a **10-level upgrade path** (`Lv 1..10`) with **4 distinct `256x256` RGBA isometric diorama tiers** per bench:
