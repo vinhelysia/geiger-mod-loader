@@ -1,4 +1,4 @@
-# Geiger Online & LAN Co-op (v2.3.2)
+# Geiger Online & LAN Co-op (v2.3.3)
 
 Cross-platform **4G/5G Online Relay**, **Tailscale / ZeroTier / Radmin Virtual P2P**, and **Wi-Fi / Mobile Hotspot LAN** multiplayer mod for **Day R Survival 1.920.1.2+** on **Windows, Android, macOS, and Linux** (ModLoader v4.0+).
 

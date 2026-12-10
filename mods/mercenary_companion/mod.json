@@ -1,7 +1,7 @@
 {
   "id": "mercenary_companion",
   "name": "Wasteland PMC Squadmate",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "author": "VinhElysia",
   "game_version": "1.920.1.2+",
   "description": "Hire corporate PMC & Stalker contractors at Survivor Settlements, equip them with real vanilla or modded firearms, ammo, armor, and medical gear, dispatch them on timed orders, and command them directly or via Tactical AI on 7x7, 12x9, and 15x10 battlefields. Fallen PMCs die permanently with all carried equipment lost, and you must pay a large Company Casualty Fine before hiring another PMC. 100% save-safe.",

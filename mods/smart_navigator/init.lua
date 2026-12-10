@@ -1,4 +1,4 @@
--- Smart Navigator (smart_navigator v1.1.3)
+-- Smart Navigator (smart_navigator v1.1.4)
 -- Cross-platform shortest-detour world map pathfinding for 1.920.1.2+
 -- Works on Windows PC & Android (Single-Tap and Double-Tap modes) across all vehicles.
 -- Clean-room Lua 5.1 module. Zero custom items; 100% save-safe.
@@ -32,6 +32,7 @@ local TILE_ROWS = 9
 local TILE_COUNT = 144
 local TILE_SIZE = 512
 local INV_TILE_SIZE = 1.0 / 512.0
+local SHAPE_BANDS = 16
 local WORLD_CELL_W = TILE_COLS * TILE_SIZE -- 8192
 local WORLD_CELL_H = TILE_ROWS * TILE_SIZE -- 4608
 
@@ -160,49 +161,51 @@ local function decodeTileBaseRows(tid)
     end
 
     local rows = {}
-    local rowBuf = {}
+    local pieces = {}
+    local pieceCount = 0
     local col = 0
-    local rowIdx = 0
     local pendingCount = nil
 
     for tok in string_gmatch(raw, "%d+") do
         local num = tonumber(tok)
-        if pendingCount ~= nil then
-            local b = num
-            local rem = pendingCount
-            pendingCount = nil
-            while rem > 0 do
-                local space = TILE_SIZE - col
-                if rem >= space then
-                    for k = col + 1, TILE_SIZE do
-                        rowBuf[k] = b
-                    end
-                    rowIdx = rowIdx + 1
-                    rows[rowIdx] = string_char(unpack_fn(rowBuf, 1, TILE_SIZE))
-                    col = 0
-                    rem = rem - space
-                else
-                    for k = col + 1, col + rem do
-                        rowBuf[k] = b
-                    end
-                    col = col + rem
-                    rem = 0
-                end
-            end
-        elseif num > 10 then
+        if not pendingCount and num > 10 then
             pendingCount = num - 10
         else
-            col = col + 1
-            rowBuf[col] = num
-            if col == TILE_SIZE then
-                rowIdx = rowIdx + 1
-                rows[rowIdx] = string_char(unpack_fn(rowBuf, 1, TILE_SIZE))
-                col = 0
+            local count = pendingCount or 1
+            pendingCount = nil
+            if num > 255 then
+                return nil
+            end
+            local byte = string_char(num)
+            if count < TILE_SIZE - col then
+                pieceCount = pieceCount + 1
+                pieces[pieceCount] = count == 1 and byte or string_rep(byte, count)
+                col = col + count
+            else
+                if count > TILE_SIZE * (TILE_SIZE - #rows) - col then return nil end
+                local finish = TILE_SIZE - col
+                pieceCount = pieceCount + 1
+                pieces[pieceCount] = string_rep(byte, finish)
+                rows[#rows + 1] = table_concat(pieces, "", 1, pieceCount)
+                count = count - finish
+                if count >= TILE_SIZE then
+                    local fullRow = string_rep(byte, TILE_SIZE)
+                    repeat
+                        rows[#rows + 1] = fullRow
+                        count = count - TILE_SIZE
+                    until count < TILE_SIZE
+                end
+                col = count
+                pieceCount = 0
+                if col > 0 then
+                    pieces[1] = string_rep(byte, col)
+                    pieceCount = 1
+                end
             end
         end
     end
 
-    if rowIdx ~= TILE_SIZE then
+    if #rows ~= TILE_SIZE or col ~= 0 or pendingCount then
         return nil
     end
 
@@ -217,19 +220,16 @@ end
 local function worldToCell(wx, wy)
     local x = clamp(wx, 0.0001, 15.9999)
     local y = clamp(wy, 0.0001, 8.9999)
-    local tx = clamp(math_ceil(x), 1, TILE_COLS)
-    local ty = clamp(math_ceil(y), 1, TILE_ROWS)
-    local rx = x - (tx - 1)
-    local ry = y - (ty - 1)
-    local cx = clamp(math_ceil(rx * TILE_SIZE), 1, TILE_SIZE)
-    local cy = clamp(math_ceil(ry * TILE_SIZE), 1, TILE_SIZE)
-    local gx = (tx - 1) * TILE_SIZE + (cx - 1)
-    local gy = (ty - 1) * TILE_SIZE + (cy - 1)
-    return gx, gy
+    -- Exact cell boundaries belong to the preceding cell, including tile seams.
+    return math_ceil(x * TILE_SIZE) - 1, math_ceil(y * TILE_SIZE) - 1
 end
 
 local function cellToWorld(gx, gy)
     return (gx + 0.5) * INV_TILE_SIZE, (gy + 0.5) * INV_TILE_SIZE
+end
+
+local function shapeBand(relativeY)
+    return clamp(math_floor(relativeY * SHAPE_BANDS), 0, SHAPE_BANDS - 1)
 end
 
 local function buildTileLocationOverlay(tid, baseRows)
@@ -270,11 +270,7 @@ local function buildTileLocationOverlay(tid, baseRows)
         end
         local r = rowOverrides[cy]
         if not r then
-            r = {}
-            local s = baseRows[cy]
-            for i = 1, TILE_SIZE do
-                r[i] = string_byte(s, i)
-            end
+            r = { string_byte(baseRows[cy], 1, TILE_SIZE) }
             rowOverrides[cy] = r
         end
         return r
@@ -329,7 +325,7 @@ local function buildTileLocationOverlay(tid, baseRows)
                     if not locShapes then
                         locShapes = {}
                     end
-                    locShapes[#locShapes + 1] = {
+                    local shape = {
                         x = loc.x,
                         y = loc.y,
                         halfRSq = halfRSq,
@@ -338,6 +334,18 @@ local function buildTileLocationOverlay(tid, baseRows)
                         hasCoastRing = hasCoastRing,
                         replaceLoc = (targetBiome == nil and type(loc.getReplaceBiomeObj) == "function") and loc or nil,
                     }
+                    -- Line-of-sight samples use continuous coordinates, including coast edges.
+                    -- Keep the original overlap priority in each horizontal band.
+                    local first = shapeBand(loc.y - outerR - originY)
+                    local last = shapeBand(loc.y + outerR - originY)
+                    for band = first, last do
+                        local list = locShapes[band]
+                        if not list then
+                            list = {}
+                            locShapes[band] = list
+                        end
+                        list[#list + 1] = shape
+                    end
 
                     for cy = minCy, maxCy do
                         local wy = originY + (cy - 0.5) * INV_TILE_SIZE
@@ -506,7 +514,8 @@ local function makeSearchBiomeSampler(customSampler)
         local cx = (gx % TILE_SIZE) + 1
         local cy = (gy % TILE_SIZE) + 1
         local baseB = string_byte(baseRows[cy], cx)
-        local shapes = loadedShapes[tid]
+        local bands = loadedShapes[tid]
+        local shapes = bands and bands[shapeBand(wy - (ty - 1))]
         if not shapes then
             return baseB
         end
@@ -1126,13 +1135,9 @@ local function computeShortestDetour(startWX, startWY, goalWX, goalWY, opts)
     local sampleBiome, extractSubgrid, sampleBiomeXY = makeSearchBiomeSampler(opts.sampleBiome)
     local passable = profile.passable
 
-    if profile.allPassable and isSegmentClearWorld(startWX, startWY, goalWX, goalWY, sampleBiomeXY, passable) then
-        return { { x = goalWX, y = goalWY } }, "direct_all_passable"
-    end
-
     -- Fast Path: straight line has zero blocked cells
     if isSegmentClearWorld(startWX, startWY, goalWX, goalWY, sampleBiomeXY, passable) then
-        return { { x = goalWX, y = goalWY } }, "direct_clear"
+        return { { x = goalWX, y = goalWY } }, profile.allPassable and "direct_all_passable" or "direct_clear"
     end
 
     local sx, sy = worldToCell(startWX, startWY)
@@ -1655,7 +1660,7 @@ end
 
 -- Public API for diagnostics, other mods, and live autotest verification
 local SmartNavigator = {
-    version = "1.1.3",
+    version = "1.1.4",
     computeShortestDetour = computeShortestDetour,
     worldToCell = worldToCell,
     cellToWorld = cellToWorld,
@@ -1695,5 +1700,5 @@ if ModAPI and type(ModAPI.registerModule) == "function" then
     pcall(ModAPI.registerModule, "smart_navigator.api", SmartNavigator)
 end
 
-logInfo("initialized v1.1.3 (cross-platform shortest-detour pathfinding" .. (nativeAccel and ", Rust native accel ON)" or " for all vehicles)"))
+logInfo("initialized v1.1.4 (cross-platform shortest-detour pathfinding" .. (nativeAccel and ", Rust native accel ON)" or " for all vehicles)"))
 return SmartNavigator

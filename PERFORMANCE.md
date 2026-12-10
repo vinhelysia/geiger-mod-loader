@@ -1,5 +1,34 @@
 # Day R heavy-mod performance setup
 
+## Windows audit and mod update · 10 December 2026
+
+Day R 1.920.1.2 loaded 32 installed mods plus the isolated test probe. With High RAM enabled, the loader reported 31 bytecode hits and 183.6 ms for mod discovery. The test opened inventory and the shop, decoded four map destinations and entered a night battle. The settled map and battle screenshots rendered correctly. The probe recorded zero unhandled or loader errors. It did not confirm a separate camp window.
+
+| Change | Before | Updated | What was measured |
+| --- | ---: | ---: | --- |
+| Smart Navigator 1.1.4 | 726.7 ms | 268.7 ms | Median time to calculate nine walking routes in the running game, five alternating trials per version |
+| Wasteland PMC Squadmate 1.1.2 | 506 ms | 113 ms | Median for 90,000 carry, search and light formula calls over seven Lua 5.1 trials with two active companions and a simulated item registry |
+| Geiger Online & LAN Co-op 2.3.3 | 3 scans | 1 scan | Network adapter enumeration during initialization, verified with eight offline and simulated network configurations |
+
+Smart Navigator groups locations into horizontal bands so each line-of-sight sample checks nearby shapes in their original priority order. The Windows comparison ran both versions with native acceleration, warmed tile data and route memoization disabled. Tiles 67, 51 and 85 had 168, 149 and 129 locations. The seven detours and two direct routes matched in mode and waypoint coordinates to 12 decimal places. The portable Lua decoder also matched all 144 installed tiles byte for byte. Tests covered 24,579 coordinate boundaries, a 1,024 × 1,024 overlay, 25,000 continuous samples and 2,400 shape edges.
+
+Companion world bonuses now read role and level directly. The test matched 900 formula results and compared full combat stats across roles and levels. Co-op shares the startup adapter list and identity, rebuilds room codes for a saved custom port and rescans on manual refresh. Live peer connections and Android device behavior remain unverified.
+
+The final three-second samples measured 21 ms p95 frame time on the world screen and 19 ms in battle. Launch timings and frame intervals varied across runs. These samples cannot establish a general FPS or startup improvement. The earlier long-session exit described below remains unresolved.
+
+### Audit coverage
+
+REA with Ghidra identified the x86 Windows executable. REA also inventoried the source XAPK. The repository CAR parser traversed all 1,207 Lua 5.1 modules and checked the relevant formula, map and biome constants. This covers the archive inventory and selected runtime behavior. Individual native functions and every game scenario were outside the verified coverage.
+
+All 149 Lua files checked across source, development and installed mod folders compiled. One copy of each of 41 distinct mods passed validation and CAR simulation. Ten mods produced asset warnings. The three updated packages passed without warnings, and their archive hashes and installed Lua contents matched the catalog and release files.
+
+- Windows run with High RAM enabled, including route timings and screenshots, under `outputs/mcp_tests/20261210_204305_pc_qol_72a81d/`
+- Previous 32-mod comparison under `outputs/mcp_tests/20261210_204108_pc_qol_c65ac6/`
+- REA executable overview `ev_17e00ec3aebb488ea498c720ea27aaad638dd3d198d9852537f042cbb218c9ba`
+- REA XAPK inspection `ev_0d09da4940c1a32e849d21a00169ad306c6cc85b6cfc8a44d48ef0dba3bca027`
+
+## Earlier 31-mod setup
+
 Open the rebuilt workspace launcher. It reads the workspace configuration and refreshes the installed runtime on launch. The optimized loader is already compiled in `pc-runtime/Resources/modloader.lu`. [Geiger Launcher release](https://github.com/vinhelysia/geiger-mod-loader/releases/tag/v1.7.5)
 
 New desktop configurations default to **Game archive cache** off. On the test PC that saves up to 45.5 MiB of resident CAR data, plus temporary allocation during the read. For an existing heavy mod profile, turn the cache off in Settings. Keep one version of each mod ID in the active pack, and use a fresh profile when comparing packs that add items, quests, or maps.

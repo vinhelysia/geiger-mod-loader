@@ -1,4 +1,4 @@
--- Geiger Online & LAN Co-op (geiger_lan_coop v2.3.2)
+-- Geiger Online & LAN Co-op (geiger_lan_coop v2.3.3)
 -- Authentic Day R Online mechanics over 4G/5G HTTPS Relay, Tailscale/ZeroTier/Radmin P2P, and Wi-Fi / LAN across Windows, Android, macOS, and Linux.
 -- Features:
 --   - Exact vanilla Day R Online map player icons (playerOnline + green party range + speech bubbles + Global Map pins)
@@ -72,7 +72,8 @@ local Core = loadModSibling("lan_core.lua")
 local BridgeMod = loadModSibling("lan_online_bridge.lua")
 local UI = loadModSibling("lan_ui.lua")
 
-local autoId = Core.generateDefaultIdentity(ModAPI)
+local adapters = Core.detectNetworkAdapters(Core.DEFAULT_TCP_PORT)
+local autoId = Core.generateDefaultIdentity(ModAPI, adapters[1].ip)
 local defaultCfg = {
     playerId = autoId.playerId,
     playerName = autoId.playerName,
@@ -88,7 +89,7 @@ local defaultCfg = {
 }
 
 local savedCfg = (ModAPI and type(ModAPI.loadData) == "function" and ModAPI.loadData(MOD_ID, defaultCfg)) or defaultCfg
-local ctrl = Core.createController(ModAPI, savedCfg)
+local ctrl = Core.createController(ModAPI, savedCfg, autoId, adapters)
 local view = UI.create(ModAPI, Core, ctrl, nil)
 local bridge = BridgeMod.create(ModAPI, Core, ctrl, {
     isLanPopupOpen = function()

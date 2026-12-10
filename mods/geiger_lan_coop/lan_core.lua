@@ -1,4 +1,4 @@
--- Geiger LAN Co-op Core Engine (geiger_lan_coop v2.3.2)
+-- Geiger LAN Co-op Core Engine (geiger_lan_coop v2.3.3)
 -- Cross-platform Lua 5.1 non-blocking TCP/UDP transport, zero-config auto-identity,
 -- mod parity check, dedicated Online/Co-op Save isolation & Host-approved Offline Save import,
 -- separate per-player loot & atomic Host Vault sync,
@@ -12,7 +12,7 @@ local sbyte, schar, sfind, sformat, sgmatch, sgsub, slower, ssub, supper =
     string.byte, string.char, string.find, string.format, string.gmatch, string.gsub, string.lower, string.sub, string.upper
 local tconcat, tremove, tsort = table.concat, table.remove, table.sort
 
-M.VERSION = "2.3.2"
+M.VERSION = "2.3.3"
 M.PROTOCOL_VERSION = 2
 M.DEFAULT_TCP_PORT = 47895
 M.DEFAULT_UDP_PORT = 47896
@@ -785,7 +785,7 @@ function M.resolveOfflineCharacterName(ModAPI)
     return nil
 end
 
-function M.generateDefaultIdentity(ModAPI)
+function M.generateDefaultIdentity(ModAPI, localIp)
     local seedParts = { tostring(M.resolveDocsRoot(ModAPI) or "docs") }
     if type(system) == "table" and type(system.getInfo) == "function" then
         for _, k in ipairs({ "deviceID", "name", "model", "platformName" }) do
@@ -795,7 +795,7 @@ function M.generateDefaultIdentity(ModAPI)
             end
         end
     end
-    seedParts[#seedParts + 1] = tostring(M.detectLocalLanIp())
+    seedParts[#seedParts + 1] = tostring(localIp or M.detectLocalLanIp())
     local h = M.wireHash(tconcat(seedParts, "|"))
     local shortHex = ssub(h, 1, 6)
     local pinNum = (tonumber(ssub(h, 7, 12), 16) or 4821) % 9000 + 1000
@@ -3424,9 +3424,17 @@ function M.parseWhisperPrefix(rawText)
     return nil, txt
 end
 
-function M.createController(ModAPI, savedCfg)
+function M.createController(ModAPI, savedCfg, defaultIdentity, startupAdapters)
     savedCfg = type(savedCfg) == "table" and savedCfg or {}
-    local autoId = M.generateDefaultIdentity(ModAPI)
+    local tcpPort = clamp(floor(tonumber(savedCfg.tcpPort) or M.DEFAULT_TCP_PORT), 1024, 65534)
+    local adapters = startupAdapters or M.detectNetworkAdapters(tcpPort)
+    local autoId = defaultIdentity or M.generateDefaultIdentity(ModAPI, adapters[1].ip)
+    -- The startup scan precedes loading the saved port. Only room codes depend on it.
+    if startupAdapters and tcpPort ~= M.DEFAULT_TCP_PORT then
+        for _, adapter in ipairs(adapters) do
+            adapter.roomCode = M.encodeRoomCode(adapter.ip, tcpPort) or ""
+        end
+    end
     local initPid = savedCfg.playerId
     if type(initPid) ~= "string" or initPid == "" then
         initPid = autoId.playerId
@@ -3454,12 +3462,12 @@ function M.createController(ModAPI, savedCfg)
         roomName = tostring(savedCfg.roomName or (ssub(tostring(initName), 1, 16) .. "'s Room")),
         roomPassword = tostring(savedCfg.roomPassword or ""),
         relayUrl = M.normalizeRelayUrl(initRelayRaw),
-        tcpPort = clamp(floor(tonumber(savedCfg.tcpPort) or M.DEFAULT_TCP_PORT), 1024, 65534),
+        tcpPort = tcpPort,
         connectInput = tostring(savedCfg.connectInput or ""),
         autoSyncSaves = (savedCfg.autoSyncSaves ~= false),
         autoLoadVaultOnConnect = (savedCfg.autoLoadVaultOnConnect ~= false),
         autoScanEnabled = false,
-        adapters = {},
+        adapters = adapters,
         selectedAdapterIdx = 1,
         localIp = "127.0.0.1",
         roomCode = "",
@@ -3522,7 +3530,6 @@ function M.createController(ModAPI, savedCfg)
         onParcelsChanged = nil,
         onRosterChanged = nil,
     }
-    ctrl.adapters = M.detectNetworkAdapters(ctrl.tcpPort)
     for i = 1, #ctrl.adapters do
         if ctrl.adapters[i].isP2P then
             ctrl.selectedAdapterIdx = i

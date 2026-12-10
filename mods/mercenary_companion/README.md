@@ -1,4 +1,4 @@
-# Wasteland PMC Squadmate (`mercenary_companion` v1.1.0)
+# Wasteland PMC Squadmate (`mercenary_companion` v1.1.2)
 
 Hire specialized corporate PMC & Stalker contractors at Survivor Settlements across the USSR, equip them with real vanilla or modded firearms, ammunition, armor, and medical supplies, issue timed overworld orders, and command them directly or via Tactical AI on `7x7`, `12x9`, and `15x10` battlefields alongside pets and LAN Co-op allies.
 

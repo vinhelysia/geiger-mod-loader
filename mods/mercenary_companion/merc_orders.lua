@@ -322,8 +322,8 @@ function Orders.installFormulaHooks(ModAPI, Roster, getSaveFn)
         for i = 1, #saveTbl.roster do
             local op = saveTbl.roster[i]
             if Orders.isAvailableForBattle(op) and (tonumber(op.ration) or 0) > 15 then
-                local st = Roster.computeCombatStats(op)
-                bonus = bonus + st.workloadGrams
+                local grams = Roster.getWorldBonuses(op)
+                bonus = bonus + grams
             end
         end
         return base + bonus
@@ -337,8 +337,8 @@ function Orders.installFormulaHooks(ModAPI, Roster, getSaveFn)
         for i = 1, #saveTbl.roster do
             local op = saveTbl.roster[i]
             if Orders.isAvailableForBattle(op) and (tonumber(op.ration) or 0) > 15 then
-                local st = Roster.computeCombatStats(op)
-                bonus = bonus + st.searchSpeed
+                local _, speed = Roster.getWorldBonuses(op)
+                bonus = bonus + speed
             end
         end
         return base + bonus
@@ -352,8 +352,8 @@ function Orders.installFormulaHooks(ModAPI, Roster, getSaveFn)
         for i = 1, #saveTbl.roster do
             local op = saveTbl.roster[i]
             if Orders.isAvailableForBattle(op) and (tonumber(op.ration) or 0) > 15 then
-                local st = Roster.computeCombatStats(op)
-                bonus = max(bonus, st.graphicLight)
+                local _, _, light = Roster.getWorldBonuses(op)
+                bonus = max(bonus, light)
             end
         end
         return base + bonus

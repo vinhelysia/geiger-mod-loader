@@ -1,4 +1,4 @@
--- Wasteland PMC Contractors (mercenary_companion v1.1.0)
+-- Wasteland PMC Contractors (mercenary_companion v1.1.2)
 -- Contract specialized human PMC & Stalker companions from the Syndicate at Survivor Settlements,
 -- equip them with real vanilla or modded firearms, ammo, armor, and medical gear,
 -- issue timed overworld orders, and command them directly or via Tactical AI in combat.
@@ -157,7 +157,7 @@ if type(Runtime) == "table" and type(Runtime.addEventListener) == "function" the
 end
 
 local api = {
-    version = "1.1.1",
+    version = "1.1.2",
     Roster = Roster,
     Orders = Orders,
     Battle = Battle,
@@ -175,10 +175,10 @@ local api = {
 
 _G.MercenaryCompanion = api
 if ModAPI and type(ModAPI.provide) == "function" then
-    ModAPI.provide(MOD_ID, "1.1.0", api)
+    ModAPI.provide(MOD_ID, "1.1.2", api)
 end
 if ModAPI and type(ModAPI.log) == "function" then
-    ModAPI.log("[mercenary_companion] initialized v1.1.0")
+    ModAPI.log("[mercenary_companion] initialized v1.1.2")
 end
 
 return api

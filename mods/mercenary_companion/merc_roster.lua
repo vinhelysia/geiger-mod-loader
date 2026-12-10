@@ -424,6 +424,21 @@ function M.computeMaxHp(op)
     return max(50, hp)
 end
 
+local function getWorkloadGrams(role, level)
+    local grams = role.workloadGrams
+    if role.id == "heavy" then
+        if level >= 5 then grams = grams + 10000 end
+        if level >= 50 then grams = grams + 15000 end
+    end
+    return grams
+end
+
+function M.getWorldBonuses(op)
+    local role = M.ROLES[op and op.role or "breacher"] or M.ROLES.breacher
+    local level = max(1, min(M.MAX_LEVEL, floor(tonumber(op and op.level) or 1)))
+    return getWorkloadGrams(role, level), role.searchSpeed, role.graphicLight or 0
+end
+
 function M.computeCombatStats(op)
     local r = M.ROLES[op and op.role or "breacher"] or M.ROLES.breacher
     local lv = max(1, min(M.MAX_LEVEL, floor(tonumber(op and op.level) or 1)))
@@ -440,8 +455,6 @@ function M.computeCombatStats(op)
     local cqbMult = r.cqbDamageMult or 0
     local armorDmgMult = r.armorDamageMult or 0
     local healMult = 1.0 + (r.healMult or 0)
-    local workloadGrams = r.workloadGrams
-    local searchSpeed = r.searchSpeed
 
     if r.id == "breacher" then
         if lv >= 15 then speed = speed + 1 end
@@ -458,11 +471,9 @@ function M.computeCombatStats(op)
         if lv >= 35 then speed = speed + 1 end
         if lv >= 50 then apRegen = apRegen + 1 end
     elseif r.id == "heavy" then
-        if lv >= 5 then workloadGrams = workloadGrams + 10000 end
         if lv >= 15 then bonusArmor = bonusArmor + 35 end
         if lv >= 25 then speed = speed + 1 end
         if lv >= 35 then apStart = apStart + 1 end
-        if lv >= 50 then workloadGrams = workloadGrams + 15000 end
     end
 
     -- Calculate equipped armor protection & speed penalty
@@ -496,8 +507,8 @@ function M.computeCombatStats(op)
         cqbMult = cqbMult,
         armorDmgMult = armorDmgMult,
         healMult = healMult,
-        workloadGrams = workloadGrams,
-        searchSpeed = searchSpeed,
+        workloadGrams = getWorkloadGrams(r, lv),
+        searchSpeed = r.searchSpeed,
         graphicLight = r.graphicLight or 0,
     }
 end
