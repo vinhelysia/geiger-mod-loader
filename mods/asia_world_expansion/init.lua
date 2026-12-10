@@ -4154,6 +4154,6 @@ ModAPI.onGameBoot(function()
     if ModAPI and ModAPI.log then
         local nBases = #(BASE_DATA.bases or {})
         local nLandmarks = #(LANDMARK_DATA.landmarks or {})
-        ModAPI.log("[" .. MOD_ID .. "] v" .. "1.7.3" .. " active: 16x18 world (288 tiles), " .. tostring(CITY_COUNT) .. " cities, " .. tostring(nBases) .. " bases, " .. tostring(nLandmarks) .. " landmarks (" .. detectLanguage() .. ", strings=" .. tostring(nStr) .. ")")
+        ModAPI.log("[" .. MOD_ID .. "] v" .. "1.7.4" .. " active: 16x18 world (288 tiles), " .. tostring(CITY_COUNT) .. " cities, " .. tostring(nBases) .. " bases, " .. tostring(nLandmarks) .. " landmarks (" .. detectLanguage() .. ", strings=" .. tostring(nStr) .. ")")
     end
 end)
