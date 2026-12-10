@@ -1,5 +1,5 @@
 local ModAPI = ...
-local ID, VERSION = "geiger_loot_ui_framework", "2.0.0"
+local ID, VERSION = "geiger_loot_ui_framework", "2.0.2"
 if not ModAPI or not ModAPI.provide then
     if ModAPI and ModAPI.log then ModAPI.log(ID .. ": requires ModLoader 3.2+") end
     return

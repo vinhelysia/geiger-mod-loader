@@ -1,9 +1,10 @@
-# Firearms & Ammunition Workbenches (`firearms_workbenches` v1.4.0)
+# Firearms & Ammunition Workbenches (`firearms_workbenches` v1.5.0)
 
-Adds two dedicated vanilla-UI camp stations for Day R Survival `1.920.1.2+` (PC & Android via ModLoader v4.0), with optional **Geiger UI Framework (`v2.0.0`)** integration so players can move both benches across unlocked camp expansion plots:
+Adds two dedicated vanilla-UI camp stations for Day R Survival `1.920.1.2+` (PC & Android via ModLoader v4.0), with optional **Geiger UI Framework (`v2.0.1`)** integration so players can move both benches across unlocked camp expansion plots:
 
-- **Firearms Workbench** (`firearms_bench`, placed at camp coords `x = -4.2, y = -2.95`): crafts all firearms and weapon parts (`gsp_okp7` at Lv 2, `gsp_pbs1` at Lv 4, `gsp_pso1` at Lv 6).
-- **Ammunition Workbench** (`ammo_bench`, placed at camp coords `x = 3.4, y = -0.80`): crafts ammunition, gunpowder, and reloadable brass/shell recipes.
+- **Firearms Workbench** (`firearms_bench`, placed at camp coords `x = -4.2, y = -2.95`): crafts all firearms and weapon parts (`gsp_okp7` at Lv 2, `gsp_pbs1` at Lv 4, `gsp_pso1` at Lv 6), sorted Lv 1 → Lv 10.
+- **Ammunition Workbench** (`ammo_bench`, placed at camp coords `x = 3.4, y = -0.80`): crafts firearm ammunition, gunpowder, and reloadable brass/shell recipes only (excludes crossbow/arrow ammo), sorted Lv 1 → Lv 10.
+- **Exclusive Split:** Firearms and firearm ammunition are automatically removed from the regular vanilla `workbench` while keeping melee, bows/crossbows, tools, and vehicles untouched.
 
 ## Progression & Custom Visual Tiers
 Both benches feature a **10-level upgrade path** (`Lv 1..10`) with **4 distinct `256x256` RGBA isometric diorama tiers** per bench:

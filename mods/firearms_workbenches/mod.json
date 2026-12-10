@@ -1,14 +1,14 @@
 {
   "id": "firearms_workbenches",
   "name": "Firearms & Ammunition Workbenches",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "author": "VinhElysia",
   "game_version": "1.920.1.2+",
   "icon": "sprites/fw_firearms_bench_4.png",
   "dependencies": [
     { "id": "geiger_loot_ui_framework", "min_version": "2.0.0", "optional": true }
   ],
-  "description": "Adds dedicated vanilla-UI Firearms Workbench and Ammunition Workbench to your camp with 10-level progression, tiered 256x256 isometric diorama sprites, and optional Geiger UI Framework base expansion/plot support.",
+  "description": "Adds dedicated 10-level Firearms Workbench and Firearm Ammunition Workbench (strictly excluding guns/firearm ammo from vanilla workbench), level-sorted recipe lists, tiered 256x256 sprites, and Geiger UI Framework plot support.",
   "entry": "init.lua",
   "enabled": true
 }

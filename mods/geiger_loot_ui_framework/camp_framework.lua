@@ -218,6 +218,48 @@ local function recordSkinList(skinList)
     return skinList
 end
 
+local function resolveGroundGroup(campObj)
+    if type(campObj) ~= "table" then return nil end
+    if type(campObj.getLayerObj) == "function" then
+        local ok1, g1 = pcall(campObj.getLayerObj, campObj, "ground")
+        if ok1 and type(g1) == "table" then return g1 end
+    end
+    if type(campObj.getImageLayerObj) == "function" then
+        local ok2, g2 = pcall(campObj.getImageLayerObj, campObj, "ground")
+        if ok2 and type(g2) == "table" then return g2 end
+    end
+    if type(campObj.layerTable) == "table" and type(campObj.layerTable.ground) == "table" then
+        return campObj.layerTable.ground
+    end
+    return nil
+end
+
+local function findExpandedBgAsset()
+    local candidates = {
+        "mods/geiger_loot_ui_framework/bg/camp_bg_expanded.jpg",
+        "mods/geiger_loot_ui_framework/assets/camp_bg_expanded.jpg",
+    }
+    if type(system) == "table" and type(system.pathForFile) == "function" then
+        for _, rel in ipairs(candidates) do
+            if system.DocumentsDirectory ~= nil then
+                local p1 = system.pathForFile(rel, system.DocumentsDirectory)
+                if type(p1) == "string" and p1 ~= "" then
+                    local f = io.open(p1, "rb")
+                    if f then f:close(); return rel, system.DocumentsDirectory end
+                end
+            end
+            if system.ResourceDirectory ~= nil then
+                local p2 = system.pathForFile(rel, system.ResourceDirectory)
+                if type(p2) == "string" and p2 ~= "" then
+                    local f = io.open(p2, "rb")
+                    if f then f:close(); return rel, system.ResourceDirectory end
+                end
+            end
+        end
+    end
+    return nil, nil
+end
+
 local function refreshExpandedGround(campObj)
     if type(campObj) ~= "table" then return end
     liveCampGraphic = campObj
@@ -230,24 +272,19 @@ local function refreshExpandedGround(campObj)
     if state.tier <= 0 or type(display) ~= "table" or type(display.newGroup) ~= "function" then
         return
     end
-    local skinId = campObj.skinId or "camp_skin1"
-    local base = skinBaseTiles[skinId] or skinBaseTiles.camp_skin1
-    if not base then return end
-
-    local groundGrp = (type(campObj.getImageLayerObj) == "function" and campObj:getImageLayerObj("ground"))
-        or (type(campObj.layerTable) == "table" and campObj.layerTable.ground)
+    local groundGrp = resolveGroundGroup(campObj)
     if type(groundGrp) ~= "table" or type(groundGrp.insert) ~= "function" then
         return
     end
 
     local cellW = (type(campObj.getCellWidth) == "function" and campObj:getCellWidth())
         or campObj.cellWidth or ((tonumber(_G.SHK) or 720) * 0.1)
-    local tiles = CF.computeMirroredTiles(base, state.tier)
     local tdef = CF.TIERS[state.tier]
+    local fullW, fullH = tdef.halfW * 2 * cellW, tdef.halfH * 2 * cellW
 
     local holder
     if type(display.newContainer) == "function" and state.tier == 1 then
-        holder = display.newContainer(tdef.halfW * 2 * cellW, tdef.halfH * 2 * cellW)
+        holder = display.newContainer(fullW, fullH)
     else
         holder = display.newGroup()
     end
@@ -256,22 +293,63 @@ local function refreshExpandedGround(campObj)
         holder:toBack()
     end
 
-    for _, t in ipairs(tiles) do
-        local tw, th = t.width * cellW, t.height * cellW
-        local img = nil
-        if system and system.ResourceDirectory and type(display.newImageRect) == "function" then
-            local ok, r = pcall(display.newImageRect, holder, t.image, system.ResourceDirectory, tw, th)
-            if ok and r then img = r end
+    -- Solid Day R dirt hit-surface covers 100% of expanded bounds so there is no black void and drag/tap works everywhere.
+    if type(display.newRect) == "function" then
+        local hitSurface = display.newRect(holder, 0, 0, fullW, fullH)
+        if hitSurface then
+            hitSurface.isVisible = true
+            hitSurface.isHitTestable = true
+            if type(hitSurface.setFillColor) == "function" then
+                hitSurface:setFillColor(0.365, 0.325, 0.267, 1)
+            end
         end
-        if not img and type(display.newImageRect) == "function" then
-            local ok2, r2 = pcall(display.newImageRect, holder, t.image, tw, th)
-            if ok2 and r2 then img = r2 end
+    end
+
+    local skinId = campObj.skinId or "camp_skin1"
+    local placedCustom = false
+    if skinId == "camp_skin1" and type(display.newImageRect) == "function" then
+        local vpath = "image/camp/camp_bg/geiger_camp_expanded.jpg"
+        local customImg = nil
+        if system and system.ResourceDirectory then
+            local okV, imgV = pcall(display.newImageRect, holder, vpath, system.ResourceDirectory, 56 * cellW, 28 * cellW)
+            if okV and imgV then customImg = imgV end
         end
-        if img then
-            img.x = t.x * cellW
-            img.y = t.y * cellW
-            img.xScale = t.xScale
-            img.yScale = t.yScale
+        if not customImg then
+            local customRel, customDir = findExpandedBgAsset()
+            if customRel then
+                local okC, imgC = pcall(display.newImageRect, holder, customRel, customDir, 56 * cellW, 28 * cellW)
+                if okC and imgC then customImg = imgC end
+            end
+        end
+        if customImg then
+            customImg.x = 0
+            customImg.y = 0
+            placedCustom = true
+        end
+    end
+
+    if not placedCustom then
+        local base = skinBaseTiles[skinId] or skinBaseTiles.camp_skin1
+        if base then
+            local tiles = CF.computeMirroredTiles(base, state.tier)
+            for _, t in ipairs(tiles) do
+                local tw, th = t.width * cellW, t.height * cellW
+                local img = nil
+                if system and system.ResourceDirectory and type(display.newImageRect) == "function" then
+                    local ok, r = pcall(display.newImageRect, holder, t.image, system.ResourceDirectory, tw, th)
+                    if ok and r then img = r end
+                end
+                if not img and type(display.newImageRect) == "function" then
+                    local ok2, r2 = pcall(display.newImageRect, holder, t.image, tw, th)
+                    if ok2 and r2 then img = r2 end
+                end
+                if img then
+                    img.x = t.x * cellW
+                    img.y = t.y * cellW
+                    img.xScale = t.xScale
+                    img.yScale = t.yScale
+                end
+            end
         end
     end
     campObj.__geigerExpandGrp = holder
@@ -603,17 +681,21 @@ end
 function CF.cycleZoom()
     zoomIdx = (zoomIdx % #CF.ZOOM_STEPS) + 1
     local z = CF.getActiveZoom()
-    if liveCampGraphic and type(liveCampGraphic.setZoom) == "function" then
-        pcall(liveCampGraphic.setZoom, liveCampGraphic, { value = z })
+    if liveCampGraphic then
+        liveCampGraphic.xScale = z
+        liveCampGraphic.yScale = z
+        local cx, cy = CF.clampCampXY(
+            liveCampGraphic.x or 0,
+            liveCampGraphic.y or 0,
+            _G.SW, _G.SH,
+            (liveCampGraphic.getCellWidth and liveCampGraphic:getCellWidth()) or (_G.SHK and _G.SHK * 0.1),
+            z, state.tier, 0, (_G.SHK or 720) * 0.12
+        )
         if type(liveCampGraphic.setPosition) == "function" then
-            local cx, cy = CF.clampCampXY(
-                liveCampGraphic.x or 0,
-                liveCampGraphic.y or 0,
-                _G.SW, _G.SH,
-                (liveCampGraphic.getCellWidth and liveCampGraphic:getCellWidth()) or (_G.SHK and _G.SHK * 0.1),
-                z, state.tier, 0, (_G.SHK or 720) * 0.12
-            )
             pcall(liveCampGraphic.setPosition, liveCampGraphic, { x = cx, y = cy })
+        else
+            liveCampGraphic.x = cx
+            liveCampGraphic.y = cy
         end
     end
     return z
@@ -869,6 +951,12 @@ local function installCampHooks()
     end
     CF._hooksInstalled = true
 
+    if type(ModAPI.registerAssets) == "function" then
+        pcall(ModAPI.registerAssets, "geiger_loot_ui_framework", {
+            ["image/camp/camp_bg/geiger_camp_expanded.jpg"] = "bg/camp_bg_expanded.jpg",
+        })
+    end
+
     if type(ModAPI.registerSaveData) == "function" then
         pcall(ModAPI.registerSaveData, "geiger_camp_expansion", {
             default = { tier = 0, benchPlots = {} },
@@ -911,8 +999,13 @@ local function installCampHooks()
         local origAll = tbl.updateAll
         if type(origAll) == "function" then
             tbl.updateAll = function(selfObj, ...)
-                liveCampGraphic = selfObj
-                return origAll(selfObj, ...)
+                local r = { origAll(selfObj, ...) }
+                if not selfObj.__geigerExpandGrp and state.tier > 0 then
+                    refreshExpandedGround(selfObj)
+                else
+                    liveCampGraphic = selfObj
+                end
+                return unpack(r)
             end
         end
         return tbl
@@ -929,7 +1022,7 @@ local function installCampHooks()
                 end
                 local target = params.target
                 liveCampGraphic = target
-                local z = target.xScale and target.height and target.getCellWidth and ((target.xScale * target.height) / max(1, target:getCellWidth())) or CF.getActiveZoom()
+                local z = tonumber(target.xScale) or CF.getActiveZoom()
                 if state.tier <= 0 and abs((z or 1.0) - 1.0) < 0.02 then
                     return origVerify(params)
                 end

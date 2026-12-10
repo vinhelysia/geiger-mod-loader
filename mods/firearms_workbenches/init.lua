@@ -1,8 +1,8 @@
 -- Firearms & Ammunition Workbenches (firearms_workbenches v1.0.0)
 -- Separate pure vanilla-UI camp benches mod (uiId = "player_camp_workbench"):
 --   1. Firearms Workbench ("firearms_bench"): all vanilla + modded firearms + AKM attachments (gsp_*).
---   2. Ammunition Workbench ("ammo_bench"): all vanilla + modded ammunition, reloads, casings, primers, gunpowder.
--- Reuses vanilla workbench skins (no copied sprites/fonts) and leaves vanilla workbench intact. Lua 5.1.
+--   2. Ammunition Workbench ("ammo_bench"): all vanilla + modded firearm ammunition, reloads, casings, primers, gunpowder.
+-- Moves firearms and firearm ammo exclusively onto the two dedicated benches (and leaves non-firearm/crossbow items on vanilla workbench). Lua 5.1.
 local ModAPI, modMeta = ...
 if not ModAPI then
     ModAPI = _G.ModAPI
@@ -49,7 +49,6 @@ local AMMO_IDS = {
     shotgun_ammo = true,
     mosin_ammo = true,
     rpg7_ammo = true,
-    crossbow_ammo = true,
     capsule = true,
     gunpowder = true,
     old_gunpowder = true,
@@ -149,9 +148,34 @@ local function hasTag(tags, target)
     return false
 end
 
+local function isNonFirearmAmmoId(s)
+    if type(s) ~= "string" then return false end
+    local lo = string.lower(s)
+    return string.find(lo, "crossbow", 1, true) ~= nil
+        or string.find(lo, "arrow", 1, true) ~= nil
+        or string.find(lo, "bolt", 1, true) ~= nil
+        or string.find(lo, "sling", 1, true) ~= nil
+        or string.find(lo, "blowgun", 1, true) ~= nil
+        or string.find(lo, "harpoon", 1, true) ~= nil
+        or string.find(lo, "spear", 1, true) ~= nil
+end
+
 -- Classify a recipe id as "firearm", "ammo", or nil. Optional itemTable/bwTable let us catch any custom mod gun/ammo.
 local function classifyRecipe(recipeId, itemTable, bwTable, recipeObj)
     if type(recipeId) ~= "string" or recipeId == "" then
+        return nil
+    end
+    if isNonFirearmAmmoId(recipeId) then
+        return nil
+    end
+    local giveId = recipeId
+    if type(recipeObj) == "table" and type(recipeObj.craft) == "table" and type(recipeObj.craft.give) == "table" then
+        local first = recipeObj.craft.give[1]
+        if type(first) == "table" and type(first[1]) == "string" then
+            giveId = first[1]
+        end
+    end
+    if isNonFirearmAmmoId(giveId) then
         return nil
     end
     if FIREARM_IDS[recipeId] then
@@ -163,13 +187,6 @@ local function classifyRecipe(recipeId, itemTable, bwTable, recipeObj)
     if string.sub(recipeId, 1, 5) == "ammo_" or string.find(recipeId, "_ammo", 1, true)
         or string.find(recipeId, "_reload", 1, true) or string.sub(recipeId, 1, 6) == "shell_" then
         return "ammo"
-    end
-    local giveId = recipeId
-    if type(recipeObj) == "table" and type(recipeObj.craft) == "table" and type(recipeObj.craft.give) == "table" then
-        local first = recipeObj.craft.give[1]
-        if type(first) == "table" and type(first[1]) == "string" then
-            giveId = first[1]
-        end
     end
     if string.sub(giveId, 1, 5) == "ammo_" or string.find(giveId, "_ammo", 1, true) or string.sub(giveId, 1, 6) == "shell_" then
         return "ammo"
@@ -202,6 +219,40 @@ local ATTACHMENT_BENCH_LEVEL = {
     gsp_pbs1 = 8, -- scales to Firearms Workbench Lv 4
     gsp_pso1 = 12, -- scales to Firearms Workbench Lv 6
 }
+
+local function sortRecipesByLevel(list)
+    if type(list) ~= "table" or #list <= 1 then return end
+    table.sort(list, function(a, b)
+        local la = tonumber(type(a) == "table" and a.benchLevel) or 1
+        local lb = tonumber(type(b) == "table" and b.benchLevel) or 1
+        if la ~= lb then
+            return la < lb
+        end
+        return tostring(type(a) == "table" and a.id or "") < tostring(type(b) == "table" and b.id or "")
+    end)
+end
+
+local function stripFirearmsAndAmmoFromWorkbench(wb, recipeList, itemTable, bwTable)
+    if type(wb) ~= "table" or type(wb.recipeList) ~= "table" then return 0 end
+    local byId = {}
+    if type(recipeList) == "table" then
+        for _, r in ipairs(recipeList) do
+            if type(r) == "table" and r.id then byId[r.id] = r end
+        end
+    end
+    local kept = {}
+    local removed = 0
+    for _, entry in ipairs(wb.recipeList) do
+        local kind = type(entry) == "table" and entry.id and classifyRecipe(entry.id, itemTable, bwTable, byId[entry.id]) or nil
+        if kind == "firearm" or kind == "ammo" then
+            removed = removed + 1
+        else
+            kept[#kept + 1] = entry
+        end
+    end
+    wb.recipeList = kept
+    return removed
+end
 
 local function collectBenchRecipes(wb, recipeList, itemTable, bwTable)
     local firearms, ammos = {}, {}
@@ -242,6 +293,8 @@ local function collectBenchRecipes(wb, recipeList, itemTable, bwTable)
             end
         end
     end
+    sortRecipesByLevel(firearms)
+    sortRecipesByLevel(ammos)
     return firearms, ammos
 end
 
@@ -398,6 +451,7 @@ local function injectCampBenches(list, recipeList, itemTable, bwTable)
             ammos
         )
     end
+    stripFirearmsAndAmmoFromWorkbench(wb, recipeList, itemTable, bwTable)
     return true
 end
 
@@ -558,6 +612,9 @@ local function syncAll()
             local firearms, ammos = collectBenchRecipes(wb, cachedRecipes, itemTable, bwTable)
             appendUniqueById(fBench.recipeList, firearms)
             appendUniqueById(aBench.recipeList, ammos)
+            sortRecipesByLevel(fBench.recipeList)
+            sortRecipesByLevel(aBench.recipeList)
+            stripFirearmsAndAmmoFromWorkbench(wb, cachedRecipes, itemTable, bwTable)
         end
     end
     injectBenchStringTable(_G.strings)
@@ -647,7 +704,7 @@ end
 registerWithCampFramework()
 
 local API = {
-    version = "1.4.0",
+    version = "1.5.0",
     classifyRecipe = classifyRecipe,
     collectBenchRecipes = collectBenchRecipes,
     injectCampBenchSkins = injectCampBenchSkins,

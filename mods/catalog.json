@@ -13551,31 +13551,31 @@
     {
       "id": "firearms_workbenches",
       "name": "Firearms & Ammunition Workbenches",
-      "version": "1.4.0",
+      "version": "1.5.0",
       "author": "VinhElysia",
-      "description": "Adds dedicated vanilla-UI Firearms Workbench and Ammunition Workbench to your camp with 10-level progression, tiered 256x256 isometric diorama sprites, and optional Geiger UI Framework base expansion/plot support.",
+      "description": "Adds dedicated 10-level Firearms Workbench and Firearm Ammunition Workbench (strictly excluding guns/firearm ammo from vanilla workbench), level-sorted recipe lists, tiered 256x256 sprites, and Geiger UI Framework plot support.",
       "kind": "folder",
       "entry": "init.lua",
       "dependencies": [],
-      "total_bytes": 584924,
+      "total_bytes": 587418,
       "zip_path": "mod_packages/firearms_workbenches.zip",
-      "zip_size": 565371,
-      "zip_sha256": "d6679e0e3ac3e5ba3beb0f69896b09325e08fdac7951af96b7b3552bf011be31",
+      "zip_size": 565878,
+      "zip_sha256": "6673f247520596ef186d8d44f7d5cb5e6164e8d774a6c468a6dbd4b7c1850b42",
       "files": [
         {
           "path": "README.md",
           "repo_path": "mods/firearms_workbenches/README.md",
-          "size": 1487
+          "size": 1763
         },
         {
           "path": "init.lua",
           "repo_path": "mods/firearms_workbenches/init.lua",
-          "size": 26170
+          "size": 28374
         },
         {
           "path": "mod.json",
           "repo_path": "mods/firearms_workbenches/mod.json",
-          "size": 591
+          "size": 605
         },
         {
           "path": "sprites/fw_ammo_bench.png",
@@ -13682,16 +13682,16 @@
     {
       "id": "geiger_loot_ui_framework",
       "name": "Geiger UI Framework",
-      "version": "2.0.0",
+      "version": "2.0.2",
       "author": "VinhElysia",
       "description": "Shared Day R UI framework: progressive Camp Base Expansion & Modded Workbench Plot Manager (28x14 -> 42x21 -> 56x28 with camera zoom/pan), clipped scrollable loot & peek grids, Caps Shop card reflow, and shared item/disease localization helpers for ModLoader 3.2+.",
       "kind": "folder",
       "entry": "init.lua",
       "dependencies": [],
-      "total_bytes": 104874,
+      "total_bytes": 430676,
       "zip_path": "mod_packages/geiger_loot_ui_framework.zip",
-      "zip_size": 28611,
-      "zip_sha256": "586b2a252bd3d8fa287e9d3d6228bdad5492f20fc01c9e9e8864849fd8e236aa",
+      "zip_size": 351669,
+      "zip_sha256": "52bf81e8f54d844363799b9b919e6411657f444354fd599759bc10aa9e48e401",
       "files": [
         {
           "path": "README.md",
@@ -13699,9 +13699,14 @@
           "size": 2892
         },
         {
+          "path": "bg/camp_bg_expanded.jpg",
+          "repo_path": "mods/geiger_loot_ui_framework/bg/camp_bg_expanded.jpg",
+          "size": 322212
+        },
+        {
           "path": "camp_framework.lua",
           "repo_path": "mods/geiger_loot_ui_framework/camp_framework.lua",
-          "size": 40109
+          "size": 43699
         },
         {
           "path": "icon.png",
