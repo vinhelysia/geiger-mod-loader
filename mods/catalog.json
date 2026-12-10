@@ -351,9 +351,9 @@
     {
       "id": "asia_world_expansion",
       "name": "East & Southeast Asia World Expansion (16x18)",
-      "version": "1.7.2",
+      "version": "1.7.3",
       "author": "VinhElysia",
-      "description": "CurseForge-style 16x18 East & Southeast Asia expansion modpack requiring Vietnam Z111 & Resistance Arsenal (vn_z111_arsenal >= 1.1.0), China PLA & Norinco 5.8x42mm Arsenal (cn_pla_arsenal >= 1.1.0), Asian Motorbikes, Trucks & Rivercraft (asia_regional_vehicles >= 1.0.0), and Cao Sao Vang & Vietnamese Field Medicine (vn_medical_and_rations >= 1.0.0). Extends vanilla Day R Russia/Siberia seamlessly across Mongolia, China, Vietnam, Laos, Cambodia, and Thailand with 3,891 balanced cities, 17 unique 1-of-1 Asian architectural landmarks, 100+ automated river-crossing bridges, 18 checkpoints, 24 marauder camps, 12 Bandit Fortresses, 24 Old Man & world encounters, 13 differentiated regional Survivor Bases with Z111/PLA traders, regional vehicles, and Vietnamese apothecary crates, live EN/VI switching, interactive Trans-Asian Railway, and O(1) runtime optimizations.",
+      "description": "CurseForge-style 16x18 East & Southeast Asia expansion modpack requiring Vietnam Z111 & Resistance Arsenal (vn_z111_arsenal >= 1.1.0), China PLA & Norinco 5.8x42mm Arsenal (cn_pla_arsenal >= 1.1.0), Asian Motorbikes, Trucks & Rivercraft (asia_regional_vehicles >= 1.0.0), and Cao Sao Vang & Vietnamese Field Medicine (vn_medical_and_rations >= 1.0.0). Extends vanilla Day R Russia/Siberia seamlessly across Mongolia, China, Vietnam, Laos, Cambodia, and Thailand with 3,890 balanced cities, 17 unique 1-of-1 Asian architectural landmarks, 100+ automated river-crossing bridges, 18 checkpoints, 24 marauder camps, 12 Bandit Fortresses, 24 Old Man & world encounters, 13 differentiated regional Survivor Bases with Z111/PLA traders, regional vehicles, and Vietnamese apothecary crates, live EN/VI switching, interactive Trans-Asian Railway, and O(1) runtime optimizations.",
       "kind": "folder",
       "entry": "init.lua",
       "dependencies": [
@@ -374,10 +374,10 @@
           "min_version": "1.0.0"
         }
       ],
-      "total_bytes": 55182353,
+      "total_bytes": 55176761,
       "zip_path": "mod_packages/asia_world_expansion.zip",
-      "zip_size": 47623969,
-      "zip_sha256": "c2bc32fceee8882f33d53a2f6acd8b361233c9f3f1275f323daf610b121e5ac1",
+      "zip_size": 47623743,
+      "zip_sha256": "f4ef95c114c4d1ebd40eb41ed261078a11f0e86ff516c1f311904e4b34628bce",
       "files": [
         {
           "path": "README.md",
@@ -402,12 +402,12 @@
         {
           "path": "asia_cities_2.lua",
           "repo_path": "mods/asia_world_expansion/asia_cities_2.lua",
-          "size": 135352
+          "size": 133947
         },
         {
           "path": "asia_cities_3.lua",
           "repo_path": "mods/asia_world_expansion/asia_cities_3.lua",
-          "size": 145678
+          "size": 145679
         },
         {
           "path": "asia_content.lua",
@@ -12167,12 +12167,12 @@
         {
           "path": "init.lua",
           "repo_path": "mods/asia_world_expansion/init.lua",
-          "size": 156848
+          "size": 152689
         },
         {
           "path": "mod.json",
           "repo_path": "mods/asia_world_expansion/mod.json",
-          "size": 1534
+          "size": 1505
         }
       ],
       "game_version": "1.920.1.2+",
