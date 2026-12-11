@@ -351,7 +351,7 @@
     {
       "id": "asia_world_expansion",
       "name": "East & Southeast Asia World Expansion (16x18)",
-      "version": "1.7.4",
+      "version": "1.7.5",
       "author": "VinhElysia",
       "description": "CurseForge-style 16x18 East & Southeast Asia expansion modpack requiring Vietnam Z111 & Resistance Arsenal (vn_z111_arsenal >= 1.1.0), China PLA & Norinco 5.8x42mm Arsenal (cn_pla_arsenal >= 1.1.0), Asian Motorbikes, Trucks & Rivercraft (asia_regional_vehicles >= 1.0.0), and Cao Sao Vang & Vietnamese Field Medicine (vn_medical_and_rations >= 1.0.0). Extends vanilla Day R Russia/Siberia seamlessly across Mongolia, China, Vietnam, Laos, Cambodia, and Thailand with 3,890 balanced cities, 17 unique 1-of-1 Asian architectural landmarks, 100+ automated river-crossing bridges, 18 checkpoints, 24 marauder camps, 12 Bandit Fortresses, 24 Old Man & world encounters, 13 differentiated regional Survivor Bases with Z111/PLA traders, regional vehicles, and Vietnamese apothecary crates, live EN/VI switching, interactive Trans-Asian Railway, and O(1) runtime optimizations.",
       "kind": "folder",
@@ -374,10 +374,10 @@
           "min_version": "1.0.0"
         }
       ],
-      "total_bytes": 55176314,
+      "total_bytes": 58216052,
       "zip_path": "mod_packages/asia_world_expansion.zip",
-      "zip_size": 47623728,
-      "zip_sha256": "a7ae7091424ec21131b1e92e4867a7efffe6e33fe2a32bceafc380977d843a8c",
+      "zip_size": 50712004,
+      "zip_sha256": "31bd0a6760b86fd314f33444d8982c81507483bb2e251305796f1c6077153fd2",
       "files": [
         {
           "path": "README.md",
@@ -5195,6 +5195,86 @@
           "size": 11082
         },
         {
+          "path": "assets/tile_biome/193_1x1.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/193_1x1.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/193_1x2.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/193_1x2.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/193_1x3.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/193_1x3.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/193_1x4.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/193_1x4.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/193_2x1.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/193_2x1.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/193_2x2.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/193_2x2.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/193_2x3.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/193_2x3.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/193_2x4.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/193_2x4.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/193_3x1.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/193_3x1.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/193_3x2.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/193_3x2.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/193_3x3.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/193_3x3.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/193_3x4.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/193_3x4.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/193_4x1.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/193_4x1.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/193_4x2.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/193_4x2.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/193_4x3.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/193_4x3.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/193_4x4.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/193_4x4.png",
+          "size": 11050
+        },
+        {
           "path": "assets/tile_biome/194_1x1.png",
           "repo_path": "mods/asia_world_expansion/assets/tile_biome/194_1x1.png",
           "size": 11083
@@ -6395,6 +6475,166 @@
           "size": 11026
         },
         {
+          "path": "assets/tile_biome/209_1x1.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/209_1x1.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/209_1x2.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/209_1x2.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/209_1x3.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/209_1x3.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/209_1x4.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/209_1x4.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/209_2x1.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/209_2x1.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/209_2x2.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/209_2x2.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/209_2x3.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/209_2x3.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/209_2x4.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/209_2x4.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/209_3x1.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/209_3x1.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/209_3x2.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/209_3x2.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/209_3x3.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/209_3x3.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/209_3x4.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/209_3x4.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/209_4x1.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/209_4x1.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/209_4x2.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/209_4x2.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/209_4x3.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/209_4x3.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/209_4x4.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/209_4x4.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/210_1x1.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/210_1x1.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/210_1x2.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/210_1x2.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/210_1x3.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/210_1x3.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/210_1x4.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/210_1x4.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/210_2x1.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/210_2x1.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/210_2x2.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/210_2x2.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/210_2x3.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/210_2x3.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/210_2x4.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/210_2x4.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/210_3x1.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/210_3x1.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/210_3x2.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/210_3x2.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/210_3x3.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/210_3x3.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/210_3x4.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/210_3x4.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/210_4x1.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/210_4x1.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/210_4x2.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/210_4x2.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/210_4x3.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/210_4x3.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/210_4x4.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/210_4x4.png",
+          "size": 11050
+        },
+        {
           "path": "assets/tile_biome/211_1x1.png",
           "repo_path": "mods/asia_world_expansion/assets/tile_biome/211_1x1.png",
           "size": 15652
@@ -7433,6 +7673,246 @@
           "path": "assets/tile_biome/223_4x4.png",
           "repo_path": "mods/asia_world_expansion/assets/tile_biome/223_4x4.png",
           "size": 11053
+        },
+        {
+          "path": "assets/tile_biome/224_1x1.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/224_1x1.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/224_1x2.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/224_1x2.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/224_1x3.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/224_1x3.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/224_1x4.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/224_1x4.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/224_2x1.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/224_2x1.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/224_2x2.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/224_2x2.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/224_2x3.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/224_2x3.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/224_2x4.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/224_2x4.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/224_3x1.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/224_3x1.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/224_3x2.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/224_3x2.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/224_3x3.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/224_3x3.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/224_3x4.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/224_3x4.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/224_4x1.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/224_4x1.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/224_4x2.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/224_4x2.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/224_4x3.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/224_4x3.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/224_4x4.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/224_4x4.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/225_1x1.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/225_1x1.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/225_1x2.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/225_1x2.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/225_1x3.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/225_1x3.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/225_1x4.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/225_1x4.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/225_2x1.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/225_2x1.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/225_2x2.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/225_2x2.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/225_2x3.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/225_2x3.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/225_2x4.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/225_2x4.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/225_3x1.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/225_3x1.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/225_3x2.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/225_3x2.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/225_3x3.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/225_3x3.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/225_3x4.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/225_3x4.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/225_4x1.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/225_4x1.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/225_4x2.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/225_4x2.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/225_4x3.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/225_4x3.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/225_4x4.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/225_4x4.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/226_1x1.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/226_1x1.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/226_1x2.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/226_1x2.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/226_1x3.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/226_1x3.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/226_1x4.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/226_1x4.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/226_2x1.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/226_2x1.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/226_2x2.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/226_2x2.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/226_2x3.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/226_2x3.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/226_2x4.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/226_2x4.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/226_3x1.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/226_3x1.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/226_3x2.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/226_3x2.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/226_3x3.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/226_3x3.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/226_3x4.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/226_3x4.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/226_4x1.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/226_4x1.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/226_4x2.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/226_4x2.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/226_4x3.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/226_4x3.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/226_4x4.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/226_4x4.png",
+          "size": 11050
         },
         {
           "path": "assets/tile_biome/227_1x1.png",
@@ -8475,6 +8955,166 @@
           "size": 11142
         },
         {
+          "path": "assets/tile_biome/240_1x1.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/240_1x1.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/240_1x2.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/240_1x2.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/240_1x3.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/240_1x3.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/240_1x4.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/240_1x4.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/240_2x1.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/240_2x1.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/240_2x2.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/240_2x2.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/240_2x3.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/240_2x3.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/240_2x4.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/240_2x4.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/240_3x1.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/240_3x1.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/240_3x2.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/240_3x2.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/240_3x3.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/240_3x3.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/240_3x4.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/240_3x4.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/240_4x1.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/240_4x1.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/240_4x2.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/240_4x2.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/240_4x3.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/240_4x3.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/240_4x4.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/240_4x4.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/241_1x1.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/241_1x1.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/241_1x2.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/241_1x2.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/241_1x3.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/241_1x3.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/241_1x4.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/241_1x4.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/241_2x1.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/241_2x1.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/241_2x2.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/241_2x2.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/241_2x3.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/241_2x3.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/241_2x4.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/241_2x4.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/241_3x1.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/241_3x1.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/241_3x2.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/241_3x2.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/241_3x3.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/241_3x3.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/241_3x4.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/241_3x4.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/241_4x1.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/241_4x1.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/241_4x2.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/241_4x2.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/241_4x3.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/241_4x3.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/241_4x4.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/241_4x4.png",
+          "size": 11050
+        },
+        {
           "path": "assets/tile_biome/242_1x1.png",
           "repo_path": "mods/asia_world_expansion/assets/tile_biome/242_1x1.png",
           "size": 11041
@@ -8793,6 +9433,166 @@
           "path": "assets/tile_biome/245_4x4.png",
           "repo_path": "mods/asia_world_expansion/assets/tile_biome/245_4x4.png",
           "size": 11060
+        },
+        {
+          "path": "assets/tile_biome/246_1x1.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/246_1x1.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/246_1x2.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/246_1x2.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/246_1x3.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/246_1x3.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/246_1x4.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/246_1x4.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/246_2x1.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/246_2x1.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/246_2x2.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/246_2x2.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/246_2x3.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/246_2x3.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/246_2x4.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/246_2x4.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/246_3x1.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/246_3x1.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/246_3x2.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/246_3x2.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/246_3x3.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/246_3x3.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/246_3x4.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/246_3x4.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/246_4x1.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/246_4x1.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/246_4x2.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/246_4x2.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/246_4x3.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/246_4x3.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/246_4x4.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/246_4x4.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/247_1x1.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/247_1x1.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/247_1x2.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/247_1x2.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/247_1x3.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/247_1x3.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/247_1x4.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/247_1x4.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/247_2x1.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/247_2x1.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/247_2x2.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/247_2x2.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/247_2x3.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/247_2x3.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/247_2x4.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/247_2x4.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/247_3x1.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/247_3x1.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/247_3x2.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/247_3x2.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/247_3x3.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/247_3x3.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/247_3x4.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/247_3x4.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/247_4x1.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/247_4x1.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/247_4x2.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/247_4x2.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/247_4x3.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/247_4x3.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/247_4x4.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/247_4x4.png",
+          "size": 11050
         },
         {
           "path": "assets/tile_biome/248_1x1.png",
@@ -9195,6 +9995,86 @@
           "size": 11033
         },
         {
+          "path": "assets/tile_biome/253_1x1.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/253_1x1.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/253_1x2.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/253_1x2.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/253_1x3.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/253_1x3.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/253_1x4.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/253_1x4.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/253_2x1.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/253_2x1.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/253_2x2.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/253_2x2.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/253_2x3.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/253_2x3.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/253_2x4.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/253_2x4.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/253_3x1.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/253_3x1.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/253_3x2.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/253_3x2.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/253_3x3.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/253_3x3.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/253_3x4.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/253_3x4.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/253_4x1.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/253_4x1.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/253_4x2.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/253_4x2.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/253_4x3.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/253_4x3.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/253_4x4.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/253_4x4.png",
+          "size": 11050
+        },
+        {
           "path": "assets/tile_biome/254_1x1.png",
           "repo_path": "mods/asia_world_expansion/assets/tile_biome/254_1x1.png",
           "size": 10989
@@ -9435,6 +10315,86 @@
           "size": 15399
         },
         {
+          "path": "assets/tile_biome/257_1x1.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/257_1x1.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/257_1x2.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/257_1x2.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/257_1x3.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/257_1x3.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/257_1x4.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/257_1x4.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/257_2x1.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/257_2x1.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/257_2x2.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/257_2x2.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/257_2x3.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/257_2x3.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/257_2x4.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/257_2x4.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/257_3x1.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/257_3x1.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/257_3x2.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/257_3x2.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/257_3x3.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/257_3x3.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/257_3x4.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/257_3x4.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/257_4x1.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/257_4x1.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/257_4x2.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/257_4x2.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/257_4x3.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/257_4x3.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/257_4x4.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/257_4x4.png",
+          "size": 11050
+        },
+        {
           "path": "assets/tile_biome/258_1x1.png",
           "repo_path": "mods/asia_world_expansion/assets/tile_biome/258_1x1.png",
           "size": 11010
@@ -9673,6 +10633,166 @@
           "path": "assets/tile_biome/260_4x4.png",
           "repo_path": "mods/asia_world_expansion/assets/tile_biome/260_4x4.png",
           "size": 17457
+        },
+        {
+          "path": "assets/tile_biome/261_1x1.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/261_1x1.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/261_1x2.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/261_1x2.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/261_1x3.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/261_1x3.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/261_1x4.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/261_1x4.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/261_2x1.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/261_2x1.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/261_2x2.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/261_2x2.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/261_2x3.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/261_2x3.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/261_2x4.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/261_2x4.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/261_3x1.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/261_3x1.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/261_3x2.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/261_3x2.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/261_3x3.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/261_3x3.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/261_3x4.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/261_3x4.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/261_4x1.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/261_4x1.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/261_4x2.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/261_4x2.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/261_4x3.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/261_4x3.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/261_4x4.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/261_4x4.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/262_1x1.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/262_1x1.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/262_1x2.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/262_1x2.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/262_1x3.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/262_1x3.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/262_1x4.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/262_1x4.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/262_2x1.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/262_2x1.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/262_2x2.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/262_2x2.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/262_2x3.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/262_2x3.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/262_2x4.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/262_2x4.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/262_3x1.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/262_3x1.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/262_3x2.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/262_3x2.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/262_3x3.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/262_3x3.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/262_3x4.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/262_3x4.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/262_4x1.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/262_4x1.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/262_4x2.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/262_4x2.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/262_4x3.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/262_4x3.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/262_4x4.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/262_4x4.png",
+          "size": 11050
         },
         {
           "path": "assets/tile_biome/263_1x1.png",
@@ -10635,6 +11755,86 @@
           "size": 11065
         },
         {
+          "path": "assets/tile_biome/275_1x1.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/275_1x1.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/275_1x2.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/275_1x2.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/275_1x3.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/275_1x3.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/275_1x4.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/275_1x4.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/275_2x1.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/275_2x1.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/275_2x2.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/275_2x2.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/275_2x3.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/275_2x3.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/275_2x4.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/275_2x4.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/275_3x1.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/275_3x1.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/275_3x2.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/275_3x2.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/275_3x3.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/275_3x3.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/275_3x4.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/275_3x4.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/275_4x1.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/275_4x1.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/275_4x2.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/275_4x2.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/275_4x3.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/275_4x3.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/275_4x4.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/275_4x4.png",
+          "size": 11050
+        },
+        {
           "path": "assets/tile_biome/276_1x1.png",
           "repo_path": "mods/asia_world_expansion/assets/tile_biome/276_1x1.png",
           "size": 11068
@@ -10713,6 +11913,166 @@
           "path": "assets/tile_biome/276_4x4.png",
           "repo_path": "mods/asia_world_expansion/assets/tile_biome/276_4x4.png",
           "size": 10992
+        },
+        {
+          "path": "assets/tile_biome/277_1x1.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/277_1x1.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/277_1x2.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/277_1x2.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/277_1x3.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/277_1x3.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/277_1x4.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/277_1x4.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/277_2x1.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/277_2x1.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/277_2x2.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/277_2x2.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/277_2x3.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/277_2x3.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/277_2x4.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/277_2x4.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/277_3x1.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/277_3x1.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/277_3x2.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/277_3x2.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/277_3x3.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/277_3x3.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/277_3x4.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/277_3x4.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/277_4x1.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/277_4x1.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/277_4x2.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/277_4x2.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/277_4x3.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/277_4x3.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/277_4x4.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/277_4x4.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/278_1x1.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/278_1x1.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/278_1x2.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/278_1x2.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/278_1x3.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/278_1x3.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/278_1x4.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/278_1x4.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/278_2x1.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/278_2x1.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/278_2x2.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/278_2x2.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/278_2x3.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/278_2x3.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/278_2x4.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/278_2x4.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/278_3x1.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/278_3x1.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/278_3x2.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/278_3x2.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/278_3x3.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/278_3x3.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/278_3x4.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/278_3x4.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/278_4x1.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/278_4x1.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/278_4x2.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/278_4x2.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/278_4x3.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/278_4x3.png",
+          "size": 11050
+        },
+        {
+          "path": "assets/tile_biome/278_4x4.png",
+          "repo_path": "mods/asia_world_expansion/assets/tile_biome/278_4x4.png",
+          "size": 11050
         },
         {
           "path": "assets/tile_biome/279_1x1.png",
@@ -11760,6 +13120,11 @@
           "size": 1881
         },
         {
+          "path": "assets/tile_mask/193.jpg",
+          "repo_path": "mods/asia_world_expansion/assets/tile_mask/193.jpg",
+          "size": 1820
+        },
+        {
           "path": "assets/tile_mask/194.jpg",
           "repo_path": "mods/asia_world_expansion/assets/tile_mask/194.jpg",
           "size": 4716
@@ -11835,6 +13200,16 @@
           "size": 1878
         },
         {
+          "path": "assets/tile_mask/209.jpg",
+          "repo_path": "mods/asia_world_expansion/assets/tile_mask/209.jpg",
+          "size": 1820
+        },
+        {
+          "path": "assets/tile_mask/210.jpg",
+          "repo_path": "mods/asia_world_expansion/assets/tile_mask/210.jpg",
+          "size": 1820
+        },
+        {
           "path": "assets/tile_mask/211.jpg",
           "repo_path": "mods/asia_world_expansion/assets/tile_mask/211.jpg",
           "size": 21183
@@ -11898,6 +13273,21 @@
           "path": "assets/tile_mask/223.jpg",
           "repo_path": "mods/asia_world_expansion/assets/tile_mask/223.jpg",
           "size": 1838
+        },
+        {
+          "path": "assets/tile_mask/224.jpg",
+          "repo_path": "mods/asia_world_expansion/assets/tile_mask/224.jpg",
+          "size": 1820
+        },
+        {
+          "path": "assets/tile_mask/225.jpg",
+          "repo_path": "mods/asia_world_expansion/assets/tile_mask/225.jpg",
+          "size": 1820
+        },
+        {
+          "path": "assets/tile_mask/226.jpg",
+          "repo_path": "mods/asia_world_expansion/assets/tile_mask/226.jpg",
+          "size": 1820
         },
         {
           "path": "assets/tile_mask/227.jpg",
@@ -11965,6 +13355,16 @@
           "size": 6690
         },
         {
+          "path": "assets/tile_mask/240.jpg",
+          "repo_path": "mods/asia_world_expansion/assets/tile_mask/240.jpg",
+          "size": 1820
+        },
+        {
+          "path": "assets/tile_mask/241.jpg",
+          "repo_path": "mods/asia_world_expansion/assets/tile_mask/241.jpg",
+          "size": 1820
+        },
+        {
           "path": "assets/tile_mask/242.jpg",
           "repo_path": "mods/asia_world_expansion/assets/tile_mask/242.jpg",
           "size": 1918
@@ -11983,6 +13383,16 @@
           "path": "assets/tile_mask/245.jpg",
           "repo_path": "mods/asia_world_expansion/assets/tile_mask/245.jpg",
           "size": 2547
+        },
+        {
+          "path": "assets/tile_mask/246.jpg",
+          "repo_path": "mods/asia_world_expansion/assets/tile_mask/246.jpg",
+          "size": 1820
+        },
+        {
+          "path": "assets/tile_mask/247.jpg",
+          "repo_path": "mods/asia_world_expansion/assets/tile_mask/247.jpg",
+          "size": 1820
         },
         {
           "path": "assets/tile_mask/248.jpg",
@@ -12010,6 +13420,11 @@
           "size": 4984
         },
         {
+          "path": "assets/tile_mask/253.jpg",
+          "repo_path": "mods/asia_world_expansion/assets/tile_mask/253.jpg",
+          "size": 1820
+        },
+        {
           "path": "assets/tile_mask/254.jpg",
           "repo_path": "mods/asia_world_expansion/assets/tile_mask/254.jpg",
           "size": 4037
@@ -12025,6 +13440,11 @@
           "size": 11700
         },
         {
+          "path": "assets/tile_mask/257.jpg",
+          "repo_path": "mods/asia_world_expansion/assets/tile_mask/257.jpg",
+          "size": 1820
+        },
+        {
           "path": "assets/tile_mask/258.jpg",
           "repo_path": "mods/asia_world_expansion/assets/tile_mask/258.jpg",
           "size": 2380
@@ -12038,6 +13458,16 @@
           "path": "assets/tile_mask/260.jpg",
           "repo_path": "mods/asia_world_expansion/assets/tile_mask/260.jpg",
           "size": 14455
+        },
+        {
+          "path": "assets/tile_mask/261.jpg",
+          "repo_path": "mods/asia_world_expansion/assets/tile_mask/261.jpg",
+          "size": 1820
+        },
+        {
+          "path": "assets/tile_mask/262.jpg",
+          "repo_path": "mods/asia_world_expansion/assets/tile_mask/262.jpg",
+          "size": 1820
         },
         {
           "path": "assets/tile_mask/263.jpg",
@@ -12100,9 +13530,24 @@
           "size": 1985
         },
         {
+          "path": "assets/tile_mask/275.jpg",
+          "repo_path": "mods/asia_world_expansion/assets/tile_mask/275.jpg",
+          "size": 1820
+        },
+        {
           "path": "assets/tile_mask/276.jpg",
           "repo_path": "mods/asia_world_expansion/assets/tile_mask/276.jpg",
           "size": 2706
+        },
+        {
+          "path": "assets/tile_mask/277.jpg",
+          "repo_path": "mods/asia_world_expansion/assets/tile_mask/277.jpg",
+          "size": 1820
+        },
+        {
+          "path": "assets/tile_mask/278.jpg",
+          "repo_path": "mods/asia_world_expansion/assets/tile_mask/278.jpg",
+          "size": 1820
         },
         {
           "path": "assets/tile_mask/279.jpg",
@@ -12167,7 +13612,7 @@
         {
           "path": "init.lua",
           "repo_path": "mods/asia_world_expansion/init.lua",
-          "size": 152689
+          "size": 155887
         },
         {
           "path": "mod.json",

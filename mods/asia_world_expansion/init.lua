@@ -196,23 +196,17 @@ do
         assets["global_map/map" .. q .. ".png"] = rel
         assets["image/global_map/map" .. q .. ".png"] = rel
     end
-    local landTiles = TILE_DATA.landTiles or {}
+    -- Every tile (water included) maps to its own file. graphics.newTexture() returns ONE shared userdata per
+    -- resolved file, and map.removeQuad() calls textureObj:releaseSelf(); aliasing the 17 water tiles onto a single
+    -- ocean file made the first release kill the texture for every other quad part, which threw inside Corona timer
+    -- listeners and silently stopped ALL timers (the "lag" when sailing west of the Andaman Islands).
     for tid = 145, 288 do
         assets["lib/biome/map_biome/map_biome_v5_" .. tid .. ".jsn"] = "assets/biome/map_biome_v5_" .. tid .. ".jsn"
-        if landTiles[tid] then
-            assets["image/tile_mask/" .. tid .. ".jpg"] = "assets/tile_mask/" .. tid .. ".jpg"
-            for r = 1, 4 do
-                for c = 1, 4 do
-                    local fn = tid .. "_" .. r .. "x" .. c .. ".png"
-                    assets["image/tile_biome/" .. fn] = "assets/tile_biome/" .. fn
-                end
-            end
-        else
-            assets["image/tile_mask/" .. tid .. ".jpg"] = "assets/tile_mask/ocean_mask.jpg"
-            for r = 1, 4 do
-                for c = 1, 4 do
-                    assets["image/tile_biome/" .. tid .. "_" .. r .. "x" .. c .. ".png"] = "assets/tile_biome/ocean_subtile.png"
-                end
+        assets["image/tile_mask/" .. tid .. ".jpg"] = "assets/tile_mask/" .. tid .. ".jpg"
+        for r = 1, 4 do
+            for c = 1, 4 do
+                local fn = tid .. "_" .. r .. "x" .. c .. ".png"
+                assets["image/tile_biome/" .. fn] = "assets/tile_biome/" .. fn
             end
         end
     end
@@ -2649,11 +2643,95 @@ local function _asiaCompressedPerformWithDelay(d, fn, iter)
     return orig(d, fn, iter)
 end
 
+-- Hook 8c: guards for the private quad functions of lib.map.map.
+-- A Lua error that escapes a Corona timer listener leaves the timer subsystem dead for the rest of the session
+-- (frames keep rendering, every timer.performWithDelay stops: map streaming, autosave, quests, UI timers).
+-- The private table is reached through the upvalues of the public map functions.
+local _asiaQuadGuardLogged = 0
+local function _asiaQuadGuardLog(fname, err)
+    _asiaQuadGuardLogged = _asiaQuadGuardLogged + 1
+    if _asiaQuadGuardLogged <= 5 and ModAPI and type(ModAPI.log) == "function" then
+        pcall(ModAPI.log, "[asia_world_expansion] map quad guard swallowed " .. tostring(fname) .. ": " .. tostring(err))
+    end
+end
+
+local function _asiaFindMapPriv(m)
+    if type(m) ~= "table" or type(debug) ~= "table" or type(debug.getupvalue) ~= "function" then
+        return nil
+    end
+    local names = { "updateTiles", "updateObjects", "update", "removeAll" }
+    for ni = 1, #names do
+        local fn = m[names[ni]]
+        if type(fn) == "function" then
+            for ui = 1, 16 do
+                local okUp, upName, upVal = pcall(debug.getupvalue, fn, ui)
+                if not okUp or upName == nil then
+                    break
+                end
+                if type(upVal) == "table" and type(upVal.timerTable) == "table"
+                   and type(upVal.updateQuadPart) == "function" and type(upVal.removeQuad) == "function" then
+                    return upVal
+                end
+            end
+        end
+    end
+    return nil
+end
+
+local function _asiaSanitizeQuadArgs(...)
+    for ai = 1, select("#", ...) do
+        local quad = select(ai, ...)
+        if type(quad) == "table" and type(quad.partList) == "table" then
+            for _, part in pairs(quad.partList) do
+                if type(part) == "table" and part.textureObj ~= nil then
+                    local tex = part.textureObj
+                    local tt = type(tex)
+                    if (tt ~= "table" and tt ~= "userdata") or type(tex.releaseSelf) ~= "function" then
+                        part.textureObj = nil
+                    end
+                end
+            end
+        end
+    end
+end
+
+local function _asiaInstallMapQuadGuards(m)
+    local priv = _asiaFindMapPriv(m)
+    if type(priv) ~= "table" or priv._asiaQuadGuarded then
+        return priv ~= nil
+    end
+    priv._asiaQuadGuarded = true
+    local guarded = {
+        "createQuad", "createQuadPart", "createQuadPartPixel",
+        "updateQuad", "updateQuadPart", "updateQuadPartPixel", "removeQuad",
+    }
+    for gi = 1, #guarded do
+        local fname = guarded[gi]
+        local orig = priv[fname]
+        if type(orig) == "function" then
+            local isRemove = (fname == "removeQuad")
+            priv[fname] = function(...)
+                if isRemove then
+                    _asiaSanitizeQuadArgs(...)
+                end
+                local ok, r1, r2, r3 = pcall(orig, ...)
+                if ok then
+                    return r1, r2, r3
+                end
+                _asiaQuadGuardLog(fname, r1)
+                return nil
+            end
+        end
+    end
+    return true
+end
+
 ModAPI.onModule("lib.map.map", function(m)
     if type(m) ~= "table" or m._asia16x18MapWrapped then
         return m
     end
     m._asia16x18MapWrapped = true
+    pcall(_asiaInstallMapQuadGuards, m)
     if type(m.updateObjects) == "function" then
         local origUpdateObjects = m.updateObjects
         m.updateObjects = function(selfObj, ...)
@@ -4154,6 +4232,6 @@ ModAPI.onGameBoot(function()
     if ModAPI and ModAPI.log then
         local nBases = #(BASE_DATA.bases or {})
         local nLandmarks = #(LANDMARK_DATA.landmarks or {})
-        ModAPI.log("[" .. MOD_ID .. "] v" .. "1.7.4" .. " active: 16x18 world (288 tiles), " .. tostring(CITY_COUNT) .. " cities, " .. tostring(nBases) .. " bases, " .. tostring(nLandmarks) .. " landmarks (" .. detectLanguage() .. ", strings=" .. tostring(nStr) .. ")")
+        ModAPI.log("[" .. MOD_ID .. "] v" .. "1.7.5" .. " active: 16x18 world (288 tiles), " .. tostring(CITY_COUNT) .. " cities, " .. tostring(nBases) .. " bases, " .. tostring(nLandmarks) .. " landmarks (" .. detectLanguage() .. ", strings=" .. tostring(nStr) .. ")")
     end
 end)
