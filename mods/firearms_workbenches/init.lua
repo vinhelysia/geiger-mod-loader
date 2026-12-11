@@ -1,4 +1,4 @@
--- Firearms & Ammunition Workbenches (firearms_workbenches v1.6.0)
+-- Firearms & Ammunition Workbenches (firearms_workbenches v1.6.1)
 -- Separate pure vanilla-UI camp benches mod (uiId = "player_camp_workbench"):
 --   1. Firearms Workbench ("firearms_bench"): all vanilla + modded firearms + AKM attachments (gsp_*).
 --   2. Ammunition Workbench ("ammo_bench"): all vanilla + modded firearm ammunition, reloads, casings, primers, gunpowder.

@@ -14996,16 +14996,16 @@
     {
       "id": "firearms_workbenches",
       "name": "Firearms & Ammunition Workbenches",
-      "version": "1.6.0",
+      "version": "1.6.1",
       "author": "VinhElysia",
       "description": "Adds dedicated 10-level Firearms Workbench and Firearm Ammunition Workbench (strictly excluding guns/firearm ammo from vanilla workbench), level-sorted recipe lists, tiered 256x256 sprites, and Geiger UI Framework plot support.",
       "kind": "folder",
       "entry": "init.lua",
       "dependencies": [],
-      "total_bytes": 593381,
+      "total_bytes": 582877,
       "zip_path": "mod_packages/firearms_workbenches.zip",
-      "zip_size": 566893,
-      "zip_sha256": "73f2996982e4ed6a23009f8994309be3e888c014f8d73d99db38b2aa72d0e9aa",
+      "zip_size": 556389,
+      "zip_sha256": "420c8937d7e3fe963c2b61bfe149bf8a662e2873da5e51a468bed8f90f513025",
       "files": [
         {
           "path": "README.md",
@@ -15035,12 +15035,12 @@
         {
           "path": "sprites/fw_ammo_bench_3.png",
           "repo_path": "mods/firearms_workbenches/sprites/fw_ammo_bench_3.png",
-          "size": 71101
+          "size": 76744
         },
         {
           "path": "sprites/fw_ammo_bench_4.png",
           "repo_path": "mods/firearms_workbenches/sprites/fw_ammo_bench_4.png",
-          "size": 82583
+          "size": 72544
         },
         {
           "path": "sprites/fw_firearms_bench.png",
@@ -15055,12 +15055,12 @@
         {
           "path": "sprites/fw_firearms_bench_3.png",
           "repo_path": "mods/firearms_workbenches/sprites/fw_firearms_bench_3.png",
-          "size": 70673
+          "size": 68251
         },
         {
           "path": "sprites/fw_firearms_bench_4.png",
           "repo_path": "mods/firearms_workbenches/sprites/fw_firearms_bench_4.png",
-          "size": 83449
+          "size": 79763
         }
       ],
       "game_version": "1.920.1.2+",
