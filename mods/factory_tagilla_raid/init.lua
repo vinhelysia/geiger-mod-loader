@@ -1,10 +1,15 @@
--- Factory Boss: Tagilla & Scav Raiders (v1.2.0)
--- Adds Escape from Tarkov's Factory Boss Tagilla and dual-weapon Scav raiders to Factory / Zavod locations.
+-- Factory Boss: Tagilla & Scav Raiders (v1.2.1)
+-- Adds Escape from Tarkov's Factory Boss Tagilla and dual-weapon Scav raiders to Production Workshop, Factory, and Production Plant (Zavod) locations.
 -- Bots fire AKs, Saiga-12, and MP / IZH shotguns from afar, and switch to Tagilla's Sledgehammer in close quarters.
 -- Compatible with build 1.920.1.2+ on Windows PC & Android (Geiger Mod Loader v3/v4, Lua 5.1).
 
 local ModAPI = (...) or _G.ModAPI
 local MOD_ID = "factory_tagilla_raid"
+
+local WORKPLACE_MAPS = {
+    "workplace_m1", "workplace_m2", "workplace_m3", "workplace_m4", "workplace_m5",
+    "workplace_m6", "workplace_m7", "workplace_m8", "workplace_m9", "workplace_m10",
+}
 
 local FACTORY_MAPS = {
     "factory_m1", "factory_m2", "factory_m3", "factory_m4", "factory_m5",
@@ -670,6 +675,30 @@ end)
 
 ModAPI.onModule("lib.battle.obj_list.enemy_bandit_list", function(list)
     local _, added = appendUniqueById(list, {
+        {
+            id = "workplace_tagilla_squad_saiga",
+            name = getLoc("enemies.tagilla_squad.name"),
+            template = "bandit",
+            isFixedPosition = true,
+            isInstantBattle = true,
+            exp = 280,
+            mapId = WORKPLACE_MAPS,
+            list = { "tagilla_boss_saiga", "factory_scav_ak", "factory_scav_shotgun" },
+            loot = {},
+            winAdId = "battle_city1",
+        },
+        {
+            id = "workplace_tagilla_squad_ak",
+            name = getLoc("enemies.tagilla_squad.name"),
+            template = "bandit",
+            isFixedPosition = true,
+            isInstantBattle = true,
+            exp = 280,
+            mapId = WORKPLACE_MAPS,
+            list = { "tagilla_boss_ak", "factory_scav_mp", "factory_scav_shotgun" },
+            loot = {},
+            winAdId = "battle_city1",
+        },
         {
             id = "factory_tagilla_squad_saiga",
             name = getLoc("enemies.tagilla_squad.name"),
@@ -1358,9 +1387,9 @@ local function installDualWeaponAIHooks()
 end
 
 -- ============================================================================
--- 5. Factory & Zavod Random Event Injection (Explore Ambush + Direct Raid)
+-- 5. Workplace, Factory & Zavod Random Event Injection (Explore Ambush + Direct Raid)
 -- ============================================================================
-local function patchFactoryEvent(ev, isZavod)
+local function patchFactoryEvent(ev, locTier)
     if type(ev) ~= "table" or type(ev.choiceTable) ~= "table" or type(ev.episodeTable) ~= "table" then
         return false
     end
@@ -1368,8 +1397,15 @@ local function patchFactoryEvent(ev, isZavod)
         return false
     end
 
-    local squadSaiga = isZavod and "zavod_tagilla_squad_saiga" or "factory_tagilla_squad_saiga"
-    local squadAk = isZavod and "zavod_tagilla_squad_ak" or "factory_tagilla_squad_ak"
+    local squadSaiga = "factory_tagilla_squad_saiga"
+    local squadAk = "factory_tagilla_squad_ak"
+    if locTier == "workplace" then
+        squadSaiga = "workplace_tagilla_squad_saiga"
+        squadAk = "workplace_tagilla_squad_ak"
+    elseif locTier == "zavod" then
+        squadSaiga = "zavod_tagilla_squad_saiga"
+        squadAk = "zavod_tagilla_squad_ak"
+    end
     local epImage = "event_bandits_miniloc"
 
     -- Choices to fight each Tagilla squad
@@ -1396,8 +1432,14 @@ local function patchFactoryEvent(ev, isZavod)
     }
 
     local quitIdx = 2
+    for idx, ch in ipairs(ev.choiceTable) do
+        if type(ch) == "table" and ch.isEscapeFromArea == true and not ch.enemyId and not ch.enemyEventGroup and not ch.enemyList then
+            quitIdx = idx
+            break
+        end
+    end
 
-    -- Ambush episodes for normal scavenging inside Factory / Zavod
+    -- Ambush episodes for normal scavenging inside Production Workshop / Factory / Zavod
     local epAmbushSaigaIdx = #ev.episodeTable + 1
     ev.episodeTable[epAmbushSaigaIdx] = {
         chance = 0.35,
@@ -1445,7 +1487,7 @@ local function patchFactoryEvent(ev, isZavod)
     if type(ep1) == "table" and type(ep1.choiceList) == "table" then
         local inserted = false
         for i, cId in ipairs(ep1.choiceList) do
-            if cId == 2 then
+            if cId == quitIdx then
                 table.insert(ep1.choiceList, i, chRaidIdx)
                 inserted = true
                 break
@@ -1465,10 +1507,12 @@ ModAPI.onModule("lib.random_event.obj_list.random_event_list", function(list)
         return list
     end
     local targets = {
-        miniloc_battle_factory_bandit = false,
-        miniloc_battle_factory_insect = false,
-        miniloc_battle_zavod_bandit = true,
-        miniloc_battle_zavod_insect = true,
+        miniloc_battle_workplace_bandit = "workplace",
+        miniloc_battle_workplace_insect = "workplace",
+        miniloc_battle_factory_bandit = "factory",
+        miniloc_battle_factory_insect = "factory",
+        miniloc_battle_zavod_bandit = "zavod",
+        miniloc_battle_zavod_insect = "zavod",
     }
     local patchedCount = 0
     for _, ev in ipairs(list) do
@@ -1478,7 +1522,7 @@ ModAPI.onModule("lib.random_event.obj_list.random_event_list", function(list)
             end
         end
     end
-    ModAPI.log(MOD_ID .. ": patched " .. tostring(patchedCount) .. " factory/zavod location event(s)")
+    ModAPI.log(MOD_ID .. ": patched " .. tostring(patchedCount) .. " workplace/factory/zavod location event(s)")
     return list
 end)
 
@@ -1530,6 +1574,8 @@ ModAPI.onGameBoot(function()
         end
     end
     local squadIds = {
+        workplace_tagilla_squad_saiga = true,
+        workplace_tagilla_squad_ak = true,
         factory_tagilla_squad_saiga = true,
         factory_tagilla_squad_ak = true,
         zavod_tagilla_squad_saiga = true,
