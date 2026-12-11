@@ -14828,21 +14828,21 @@
     {
       "id": "factory_tagilla_raid",
       "name": "Factory Boss: Tagilla & Scav Raiders",
-      "version": "1.2.1",
+      "version": "1.2.2",
       "author": "VinhElysia",
       "description": "Adds Escape from Tarkov's Factory Boss Tagilla and armed Scav raiders to Production Workshops, Factories, and Production Plants across all 988 industrial towns with 22 authentic EFT Tagilla & Russian Scav voice lines and battle callouts. Bots fire AKs, Saiga-12, and MP/pump shotguns at range, then pull out Tagilla's Sledgehammer to smash in close quarters.",
       "kind": "folder",
       "entry": "init.lua",
       "dependencies": [],
-      "total_bytes": 1019253,
+      "total_bytes": 1031010,
       "zip_path": "mod_packages/factory_tagilla_raid.zip",
-      "zip_size": 969938,
-      "zip_sha256": "545469b79bf638835cb682088593cd22a641e1f6664657e880baacc36bdfcfd6",
+      "zip_size": 972310,
+      "zip_sha256": "852f5e30ee53ed6dd53fc8d94fb716dd7efe659b4f5d2c06c156561aee14e057",
       "files": [
         {
           "path": "README.md",
           "repo_path": "mods/factory_tagilla_raid/README.md",
-          "size": 1757
+          "size": 2196
         },
         {
           "path": "assets/factory_scav_unit.png",
@@ -14872,7 +14872,7 @@
         {
           "path": "init.lua",
           "repo_path": "mods/factory_tagilla_raid/init.lua",
-          "size": 65500
+          "size": 76818
         },
         {
           "path": "mod.json",

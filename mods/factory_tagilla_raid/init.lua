@@ -1,4 +1,4 @@
--- Factory Boss: Tagilla & Scav Raiders (v1.2.1)
+-- Factory Boss: Tagilla & Scav Raiders (v1.2.2)
 -- Adds Escape from Tarkov's Factory Boss Tagilla and dual-weapon Scav raiders to Production Workshop, Factory, and Production Plant (Zavod) locations.
 -- Bots fire AKs, Saiga-12, and MP / IZH shotguns from afar, and switch to Tagilla's Sledgehammer in close quarters.
 -- Compatible with build 1.920.1.2+ on Windows PC & Android (Geiger Mod Loader v3/v4, Lua 5.1).
@@ -66,8 +66,10 @@ local STRINGS_EN = {
     ["enemies.factory_scav_mp.name"] = "Factory Scav (MP Shotgun)",
     ["enemies.factory_scav_shotgun.name"] = "Factory Scav (Shotgun)",
     ["randomEvent.tagilla_factory_ambush.choice.1"] = "Raid Tagilla's Workshop (Factory Boss)",
+    ["randomEvent.tagilla_factory_ambush.choice.2"] = "Search building normally",
     ["randomEvent.tagilla_factory_ambush.episode.1"] = "Heavy metallic clanging echoes off the rusted conveyor lines. Through the welding smoke steps Tagilla wearing a jagged painted welding mask, gripping a Saiga-12 shotgun with a massive red sledgehammer slung across his back, flanked by armed factory Scavs!",
     ["randomEvent.tagilla_factory_ambush.episode.2"] = "A ragged siren howls in the dark workshop. Tagilla charges out of the foundry mist firing bursts from a short AKS-74U while clutching a heavy red sledgehammer for anyone foolish enough to close the distance!",
+    ["randomEvent.tagilla_factory_ambush.episode.3"] = "Heavy metallic footsteps and muffled Russian curses echo behind the rusted machinery. Tagilla and his Factory Scavs have fortified this workshop - will you breach in and fight them, or slip past to scavenge?",
     ["phrases.tagilla.start1"] = "Ahahaha! Fresh meat just walked in!",
     ["phrases.tagilla.start2"] = "Do you know who the hell I am?!",
     ["phrases.tagilla.attack1"] = "KILL! KILL! KILL! KIIIIILL!",
@@ -98,8 +100,10 @@ local STRINGS_VI = {
     ["enemies.factory_scav_mp.name"] = "Scav Nhà Máy (Shotgun MP)",
     ["enemies.factory_scav_shotgun.name"] = "Scav Nhà Máy (Shotgun)",
     ["randomEvent.tagilla_factory_ambush.choice.1"] = "Đột kích xưởng của Tagilla (Trùm Nhà Máy)",
+    ["randomEvent.tagilla_factory_ambush.choice.2"] = "Tìm kiếm tòa nhà bình thường",
     ["randomEvent.tagilla_factory_ambush.episode.1"] = "Tiếng búa đập kim loại vang dội khắp dây chuyền gỉ sét. Từ trong làn khói hàn bước ra gã trùm Tagilla đeo mặt nạ hàn răng cưa đáng sợ, tay lăm lăm khẩu shotgun Saiga-12 cùng cây búa tạ đỏ khổng lồ sau lưng, đi kèm đám Scav nhà máy lăm lăm súng!",
     ["randomEvent.tagilla_factory_ambush.episode.2"] = "Còi báo động cũ rít lên giữa xưởng tối. Tagilla lao ra từ màn sương dầu mỡ, nã đạn liên thanh từ khẩu AKS-74U từ xa và sẵn sàng rút búa tạ đập nát bất kỳ ai áp sát!",
+    ["randomEvent.tagilla_factory_ambush.episode.3"] = "Tiếng bước chân kim loại nặng nề cùng tiếng chửi thề vang lên sau dãy máy móc gỉ sét. Tagilla và băng Scav Nhà Máy đã chiếm giữ khu xưởng này — bạn sẽ xông vào đột kích hay lặng lẽ tìm kiếm tòa nhà?",
     ["phrases.tagilla.start1"] = "Ha-ha-ha! Thịt tươi vừa tự mò xác vào kìa!",
     ["phrases.tagilla.start2"] = "Mày có biết tao là ai không hả?!",
     ["phrases.tagilla.attack1"] = "GIẾT! GIẾT! GIẾT! ĐẬP CHẾT NÓ!",
@@ -793,6 +797,100 @@ ModAPI.onModule("lib.battle.obj_list.unit_phrase_list", function(list)
     return list
 end)
 
+-- Track area for active Tagilla squad battle so victory marks that tile cleared cleanly
+local fallbackDefeatedAreas = {}
+local sessionSkippedAreas = {}
+local activeTagillaBattleAreaId = nil
+local activeDirectRaidAreaId = nil
+
+local TAGILLA_SQUAD_IDS = {
+    workplace_tagilla_squad_saiga = true,
+    workplace_tagilla_squad_ak = true,
+    factory_tagilla_squad_saiga = true,
+    factory_tagilla_squad_ak = true,
+    zavod_tagilla_squad_saiga = true,
+    zavod_tagilla_squad_ak = true,
+}
+
+local TAGILLA_EVENT_TO_TIER = {
+    miniloc_battle_workplace_bandit = "workplace",
+    miniloc_battle_workplace_insect = "workplace",
+    miniloc_battle_factory_bandit = "factory",
+    miniloc_battle_factory_insect = "factory",
+    miniloc_battle_zavod_bandit = "zavod",
+    miniloc_battle_zavod_insect = "zavod",
+}
+
+local DIRECT_RAID_EVENT_BY_TIER = {
+    workplace = "tagilla_direct_raid_workplace",
+    factory = "tagilla_direct_raid_factory",
+    zavod = "tagilla_direct_raid_zavod",
+}
+
+local DIRECT_RAID_EVENT_SET = {
+    tagilla_direct_raid_workplace = true,
+    tagilla_direct_raid_factory = true,
+    tagilla_direct_raid_zavod = true,
+}
+
+if ModAPI and type(ModAPI.registerSaveData) == "function" then
+    pcall(ModAPI.registerSaveData, MOD_ID, {
+        default = { defeatedAreas = {} },
+    })
+end
+
+local function getDefeatedAreasMap()
+    if ModAPI and type(ModAPI.getSaveData) == "function" then
+        local ok, data = pcall(ModAPI.getSaveData, MOD_ID)
+        if ok and type(data) == "table" then
+            if type(data.defeatedAreas) ~= "table" then
+                data.defeatedAreas = {}
+            end
+            return data.defeatedAreas
+        end
+    end
+    return fallbackDefeatedAreas
+end
+
+local function isTagillaDefeatedOnArea(areaId)
+    return type(areaId) == "string" and areaId ~= "" and getDefeatedAreasMap()[areaId] == true
+end
+
+local function markTagillaAreaDefeated(areaId)
+    if type(areaId) == "string" and areaId ~= "" then
+        getDefeatedAreasMap()[areaId] = true
+        sessionSkippedAreas[areaId] = true
+    end
+end
+
+local function resolveTagillaTierForArea(area)
+    if type(area) ~= "table" then
+        return nil
+    end
+    if area.randomEventId and TAGILLA_EVENT_TO_TIER[area.randomEventId] then
+        return TAGILLA_EVENT_TO_TIER[area.randomEventId]
+    end
+    local rawId = tostring(area.fromId or area.objId or (type(area.obj) == "table" and area.obj.id) or "")
+    if string.match(rawId, "^410") or string.match(rawId, "^411") then
+        return "workplace"
+    end
+    if string.match(rawId, "^420") or string.match(rawId, "^421") then
+        return "factory"
+    end
+    if string.match(rawId, "^430") or string.match(rawId, "^431") then
+        return "zavod"
+    end
+    return nil
+end
+
+local function captureActiveTagillaArea(meetParams)
+    if type(meetParams) == "table" and TAGILLA_SQUAD_IDS[meetParams.enemyId] then
+        local curArea = _G.main and _G.main.cache and type(_G.main.cache.get) == "function" and _G.main.cache:get("area") or nil
+        local charAreaId = _G.main and _G.main.character and type(_G.main.character.get) == "function" and _G.main.character:get("randomEventAreaId") or nil
+        activeTagillaBattleAreaId = (type(curArea) == "table" and type(curArea.id) == "string" and curArea.id) or activeDirectRaidAreaId or charAreaId
+    end
+end
+
 -- ============================================================================
 -- 4. Dual-Weapon Range-vs-Melee Stance Switching & Voiceover Playback
 -- ============================================================================
@@ -1328,6 +1426,8 @@ local function installDualWeaponAIHooks()
             return r1, r2, r3
         end)
         ModAPI.wrapMethod("lib.battle.battle_logic", "meetEnemy", function(orig, selfObj, ...)
+            local arg1 = ...
+            captureActiveTagillaArea(arg1)
             local b = type(_G.main) == "table" and _G.main.battle or selfObj
             attachBattleUnitWrappers(b)
             local r1, r2, r3 = orig(selfObj, ...)
@@ -1344,6 +1444,8 @@ local function installDualWeaponAIHooks()
         if type(bInst.meetEnemy) == "function" and not wrappedFnSet[bInst.meetEnemy] then
             local origMeet = bInst.meetEnemy
             local wrappedMeet = function(selfObj, ...)
+                local arg1 = ...
+                captureActiveTagillaArea(arg1)
                 attachBattleUnitWrappers(selfObj)
                 local r1, r2, r3 = origMeet(selfObj, ...)
                 attachBattleUnitWrappers(selfObj)
@@ -1439,6 +1541,8 @@ local function patchFactoryEvent(ev, locTier)
         end
     end
 
+    local origEpisodeCount = #ev.episodeTable
+
     -- Ambush episodes for normal scavenging inside Production Workshop / Factory / Zavod
     local epAmbushSaigaIdx = #ev.episodeTable + 1
     ev.episodeTable[epAmbushSaigaIdx] = {
@@ -1461,7 +1565,7 @@ local function patchFactoryEvent(ev, locTier)
         g[#g + 1] = epAmbushAkIdx
     end
 
-    -- Dedicated guaranteed Raid episodes + button on episode 1 (50/50 Saiga-12 vs AKS-74U)
+    -- Dedicated guaranteed Raid episodes + button on ALL vanilla episodes (including Madman Ep 4)
     local epRaidSaigaIdx = #ev.episodeTable + 1
     ev.episodeTable[epRaidSaigaIdx] = {
         chance = 0.5,
@@ -1483,23 +1587,161 @@ local function patchFactoryEvent(ev, locTier)
         textId = { "randomEvent", "tagilla_factory_ambush", "choice", 1 },
     }
 
-    local ep1 = ev.episodeTable[1]
-    if type(ep1) == "table" and type(ep1.choiceList) == "table" then
-        local inserted = false
-        for i, cId in ipairs(ep1.choiceList) do
-            if cId == quitIdx then
-                table.insert(ep1.choiceList, i, chRaidIdx)
-                inserted = true
-                break
+    for epIdx = 1, origEpisodeCount do
+        local ep = ev.episodeTable[epIdx]
+        if type(ep) == "table" and type(ep.choiceList) == "table" then
+            local alreadyPresent = false
+            for _, cId in ipairs(ep.choiceList) do
+                if cId == chRaidIdx then
+                    alreadyPresent = true
+                    break
+                end
             end
-        end
-        if not inserted then
-            ep1.choiceList[#ep1.choiceList + 1] = chRaidIdx
+            if not alreadyPresent then
+                local inserted = false
+                for i, cId in ipairs(ep.choiceList) do
+                    if cId == quitIdx then
+                        table.insert(ep.choiceList, i, chRaidIdx)
+                        inserted = true
+                        break
+                    end
+                end
+                if not inserted then
+                    ep.choiceList[#ep.choiceList + 1] = chRaidIdx
+                end
+            end
         end
     end
 
     ev._tagillaPatched = true
     return true
+end
+
+local function buildDirectRaidEvent(eventId, tierImageId, squadSaiga, squadAk)
+    return {
+        id = eventId,
+        isRemoveOnPause = true,
+        notArea = true,
+        isAlwaysFirstEpisode = true,
+        choiceTable = {
+            [1] = {
+                goToEpisode = { 2, 3 },
+                textId = { "randomEvent", "tagilla_factory_ambush", "choice", 1 },
+            },
+            [2] = {
+                textId = { "randomEvent", "tagilla_factory_ambush", "choice", 2 },
+            },
+            [3] = {
+                enemyId = squadSaiga,
+                isInstantBattle = true,
+                onAfterLose = {
+                    isEscapeFromArea = true,
+                    isEventPause = true,
+                },
+                textId = { "enemies", "attack" },
+            },
+            [4] = {
+                enemyId = squadAk,
+                isInstantBattle = true,
+                onAfterLose = {
+                    isEscapeFromArea = true,
+                    isEventPause = true,
+                },
+                textId = { "enemies", "attack" },
+            },
+            [5] = {
+                isEscapeFromArea = true,
+                isEventPause = true,
+                textId = { "buttons", "quit" },
+            },
+        },
+        episodeTable = {
+            [1] = {
+                choiceList = { 1, 2 },
+                imageId = tierImageId,
+                textId = { "randomEvent", "tagilla_factory_ambush", "episode", 3 },
+            },
+            [2] = {
+                chance = 0.5,
+                choiceList = { 3, 5 },
+                imageId = "event_bandits_miniloc",
+                textId = { "randomEvent", "tagilla_factory_ambush", "episode", 1 },
+            },
+            [3] = {
+                chance = 1.0,
+                choiceList = { 4, 5 },
+                imageId = "event_bandits_miniloc",
+                textId = { "randomEvent", "tagilla_factory_ambush", "episode", 2 },
+            },
+        },
+    }
+end
+
+local function installLocationRaidHooks(reOverride)
+    local reInst = (type(reOverride) == "table" and reOverride) or (_G.main and _G.main.randomEvent)
+    if type(reInst) ~= "table" then
+        return
+    end
+
+    if type(reInst.enterToArea) == "function" and not wrappedFnSet[reInst.enterToArea] then
+        local origEnter = reInst.enterToArea
+        local wrappedEnter = function(selfObj, area, ...)
+            local r1, r2, r3 = origEnter(selfObj, area, ...)
+            if type(area) == "table" and type(area.id) == "string" and area.id ~= "" then
+                local tier = resolveTagillaTierForArea(area)
+                if tier and (not isTagillaDefeatedOnArea(area.id)) and (not sessionSkippedAreas[area.id]) then
+                    local inBattle = _G.main and _G.main.cache and type(_G.main.cache.get) == "function" and _G.main.cache:get("isBattle")
+                    local activeEvId = _G.main and _G.main.character and type(_G.main.character.get) == "function" and _G.main.character:get("randomEventId")
+                    local savedAreaEv = _G.main and _G.main.character and type(_G.main.character.get) == "function" and _G.main.character:get("randomEventArea", area.id)
+                    local isWinOpen = _G.main and _G.main.interface and type(_G.main.interface.isOpen) == "function" and _G.main.interface:isOpen("random_event")
+                    local directId = DIRECT_RAID_EVENT_BY_TIER[tier]
+                    if (not inBattle) and (not activeEvId) and (not savedAreaEv) and (not isWinOpen) and directId and type(selfObj.get) == "function" and selfObj:get(directId) ~= nil then
+                        activeDirectRaidAreaId = area.id
+                        selfObj:run({ id = directId, notArea = true })
+                    end
+                end
+            end
+            return r1, r2, r3
+        end
+        wrappedFnSet[wrappedEnter] = true
+        reInst.enterToArea = wrappedEnter
+    end
+
+    if type(reInst.afterBattle) == "function" and not wrappedFnSet[reInst.afterBattle] then
+        local origAfterBattle = reInst.afterBattle
+        local wrappedAfterBattle = function(selfObj, params, ...)
+            if activeTagillaBattleAreaId then
+                local isLoseOrEscape = type(params) == "table" and (params.isEscape == true or params.isEventPause == true or params.isEscapeFromArea == true)
+                if not isLoseOrEscape then
+                    markTagillaAreaDefeated(activeTagillaBattleAreaId)
+                end
+                activeTagillaBattleAreaId = nil
+            end
+            return origAfterBattle(selfObj, params, ...)
+        end
+        wrappedFnSet[wrappedAfterBattle] = true
+        reInst.afterBattle = wrappedAfterBattle
+    end
+
+    if type(reInst.complete) == "function" and not wrappedFnSet[reInst.complete] then
+        local origComplete = reInst.complete
+        local wrappedComplete = function(selfObj, params, ...)
+            local evId = nil
+            if type(params) == "table" then
+                evId = (type(params.obj) == "table" and params.obj.id) or params.id or (type(params.info) == "table" and params.info.eventId)
+            end
+            if evId and DIRECT_RAID_EVENT_SET[evId] and activeDirectRaidAreaId then
+                local isPausedOrDead = type(params) == "table" and (params.isEventPause == true or params.isDeath == true)
+                if not isPausedOrDead then
+                    sessionSkippedAreas[activeDirectRaidAreaId] = true
+                end
+                activeDirectRaidAreaId = nil
+            end
+            return origComplete(selfObj, params, ...)
+        end
+        wrappedFnSet[wrappedComplete] = true
+        reInst.complete = wrappedComplete
+    end
 end
 
 ModAPI.onModule("lib.random_event.obj_list.random_event_list", function(list)
@@ -1522,9 +1764,34 @@ ModAPI.onModule("lib.random_event.obj_list.random_event_list", function(list)
             end
         end
     end
-    ModAPI.log(MOD_ID .. ": patched " .. tostring(patchedCount) .. " workplace/factory/zavod location event(s)")
+    local _, directAdded = appendUniqueById(list, {
+        buildDirectRaidEvent("tagilla_direct_raid_workplace", "event_city_workshop", "workplace_tagilla_squad_saiga", "workplace_tagilla_squad_ak"),
+        buildDirectRaidEvent("tagilla_direct_raid_factory", "event_city_factory", "factory_tagilla_squad_saiga", "factory_tagilla_squad_ak"),
+        buildDirectRaidEvent("tagilla_direct_raid_zavod", "event_city_zavod", "zavod_tagilla_squad_saiga", "zavod_tagilla_squad_ak"),
+    })
+    ModAPI.log(MOD_ID .. ": patched " .. tostring(patchedCount) .. " workplace/factory/zavod location event(s), added " .. tostring(directAdded) .. " direct-raid fallback event(s)")
     return list
 end)
+
+ModAPI.onModule("lib.random_event.random_event_logic", function(reMod)
+    installLocationRaidHooks(reMod)
+    return reMod
+end)
+
+if ModAPI and type(ModAPI.onClass) == "function" then
+    ModAPI.onClass("random_event", function(clsTbl)
+        installLocationRaidHooks(clsTbl)
+    end)
+end
+
+if ModAPI and ModAPI.events and type(ModAPI.events.on) == "function" then
+    ModAPI.events.on("game:start:post", function()
+        installLocationRaidHooks()
+    end)
+    ModAPI.events.on("game:load:post", function()
+        installLocationRaidHooks()
+    end)
+end
 
 -- ============================================================================
 -- 6. Localization (English + Vietnamese + _G.strings Nested Fallback)
@@ -1562,6 +1829,7 @@ ModAPI.onGameBoot(function()
         installAssetOverlay()
     end
     installDualWeaponAIHooks()
+    installLocationRaidHooks()
     if type(_G.strings) == "table" then
         populateGlobalStringsNested(_G.strings, isVietnameseActive() and STRINGS_VI or STRINGS_EN)
     end
@@ -1573,18 +1841,10 @@ ModAPI.onGameBoot(function()
             end
         end
     end
-    local squadIds = {
-        workplace_tagilla_squad_saiga = true,
-        workplace_tagilla_squad_ak = true,
-        factory_tagilla_squad_saiga = true,
-        factory_tagilla_squad_ak = true,
-        zavod_tagilla_squad_saiga = true,
-        zavod_tagilla_squad_ak = true,
-    }
     local squadList = package.loaded["lib.battle.obj_list.enemy_bandit_list"]
     if type(squadList) == "table" then
         for _, sq in ipairs(squadList) do
-            if type(sq) == "table" and sq.id and squadIds[sq.id] then
+            if type(sq) == "table" and sq.id and TAGILLA_SQUAD_IDS[sq.id] then
                 sq.name = getLoc("enemies.tagilla_squad.name")
             end
         end
