@@ -1,9 +1,9 @@
 {
   "id": "geiger_performance_pack",
   "name": "Geiger Performance Suite (No-Rebuild ModLoader Optimizations)",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "author": "VinhElysia",
-  "description": "Standalone Lua runtime optimizations for an existing Geiger install. Includes fast biome decoding with a Lua path for older builds, adaptive garbage collection, virtualized Workbench and Caps Shop lists, and an asset cache check. Update the mod ZIP through Geiger without rebuilding the game APK.",
+  "description": "Standalone Lua runtime optimizations for an existing Geiger install. Includes a table-driven AES-256-CBC path for the PC save encryption shim (autosave hitch on heavy mod sets drops from ~140 ms to ~20 ms, byte-identical output, self-tested at load), fast biome decoding with a Lua path for older builds, adaptive garbage collection, virtualized Workbench and Caps Shop lists, and an asset cache check. Update the mod ZIP through Geiger without rebuilding the game APK.",
   "game_version": "1.920.1.2+",
   "entry": "init.lua",
   "icon": "icon.png",

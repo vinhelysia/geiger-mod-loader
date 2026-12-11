@@ -6,7 +6,7 @@ if not ModAPI then
 end
 
 local MOD_ID = "geiger_performance_pack"
-local MOD_VERSION = "1.2.0"
+local MOD_VERSION = "1.3.0"
 local MOD_BIOME_VER = 3
 local MOD_GC_VER = 1
 local MAX_ASSET_CACHE_ENTRIES = 8192
@@ -267,8 +267,42 @@ local function installUiEngine(filename, builtIn, version)
     return mode or "mod_installed"
 end
 
+-- Kill switch for the AES optimisation: set _G.GEIGER_PERF_DISABLE = { aes = true }
+-- from any earlier-loading mod or the console to keep the vanilla path.
+local function perfDisabled(name)
+    local d = rawget(_G, "GEIGER_PERF_DISABLE")
+    return type(d) == "table" and d[name] == true
+end
+
 suite.status.workbench = installUiEngine("wb_perf.lua", _G.__dayr_workbench_perf_v1, 1)
 suite.status.shop = installUiEngine("shop_perf.lua", _G.__dayr_shop_v2_perf_v1, 2)
+
+-- ============================================================================
+-- 2b. Table-driven AES-256-CBC for the PC plugin.openssl shim (autosave hitch)
+-- ============================================================================
+-- Every autosave encrypts the whole save through the PC runtime's pure-Lua AES shim
+-- (~4 ms per KB). With a heavy mod set the save is ~34 KB, so each autosave froze the
+-- main thread for ~140 ms. aes_perf.lua produces byte-identical output (self-tested
+-- against the shim at install) and leaves Android's native plugin untouched.
+if perfDisabled("aes") then
+    suite.status.aes = "disabled_by_flag"
+else
+    local install, loadErr = loadModChunk("aes_perf.lua")
+    if type(install) ~= "function" then
+        suite.status.aes = "load_error:" .. tostring(loadErr)
+    else
+        local ok, mode, detail, stats = pcall(install, ModAPI, logPerf)
+        if not ok then
+            suite.status.aes = "error:" .. tostring(mode)
+        elseif mode == nil then
+            suite.status.aes = "skipped:" .. tostring(detail)
+        else
+            suite.status.aes = tostring(mode)
+            suite.aesStats = stats
+        end
+    end
+end
+logPerf("aes: " .. tostring(suite.status.aes))
 
 -- ============================================================================
 -- 3. Adaptive Heavy-Mod GC Tuning + Asset Cache Safety Cap (onGameBoot)
@@ -313,8 +347,9 @@ if type(ModAPI) == "table" and type(ModAPI.onGameBoot) == "function" then
         applyGcAndCacheGuards()
         local luaMiB = (collectgarbage("count") or 0) / 1024
         local texBytes = (type(system) == "table" and type(system.getInfo) == "function") and tonumber(system.getInfo("textureMemoryUsed")) or 0
-        logPerf(string.format("boot_summary: biome=%s gc=%s workbench=%s shop=%s lua=%.1fMiB tex=%.1fMiB",
+        logPerf(string.format("boot_summary: biome=%s aes=%s gc=%s workbench=%s shop=%s lua=%.1fMiB tex=%.1fMiB",
             tostring(suite.status.biome),
+            tostring(suite.status.aes),
             tostring(suite.status.gcProfile),
             tostring(suite.status.workbench),
             tostring(suite.status.shop),

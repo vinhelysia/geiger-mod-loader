@@ -1,9 +1,10 @@
-# Geiger Performance Suite v1.2.0
+# Geiger Performance Suite v1.3.0
 
 Install or update `geiger_performance_pack` from the Geiger Mod Catalog. You can also import `geiger_performance_pack.zip` as a local mod. Enable it and relaunch on PC, or use **Sync & Launch** on Android. The pack runs on Day R 1.920.1.2 with ModLoader v4.0 and uses the installed game APK.
 
 ## Included optimizations
 
+- PC save encryption: the desktop runtime encrypts every save through a pure-Lua AES-256-CBC shim (`plugin_openssl_compat.lua`), about 4 ms per KB. On a heavy mod set the autosave is ~34 KB, so each autosave froze the game for ~140 ms. The pack swaps in a table-driven implementation that produces the same bytes (checked against the shim at load; on any mismatch or runtime error the shim stays in charge). Android uses the native OpenSSL plugin and is not touched. Disable with `_G.GEIGER_PERF_DISABLE = { aes = true }`.
 - The biome decoder uses a native accelerator when the host provides it. Older builds get the optimized Lua decoder from the pack. Both preserve the game's packed biome values and first biome positions. The pack reuses a compatible decoder already installed by the loader.
 - Workbench blueprint caching and list virtualization, plus Caps Shop virtualization and filters. The pack loads these Lua modules only if the loader lacks the corresponding engine.
 - Adaptive Lua garbage collection settings and a boot-time check for oversized asset caches.
