@@ -1,0 +1,10 @@
+{
+  "id": "living_wasteland",
+  "name": "Living Wasteland",
+  "version": "1.0.1",
+  "author": "VinhElysia",
+  "entry": "init.lua",
+  "game_version": "1.920.1.2",
+  "description": "Roaming encounters and hunts follow local hazards, settlement security and distance from your original start. Leveling up no longer raises ordinary encounter budgets. Includes optional East & Southeast Asia support.",
+  "dependencies": []
+}

@@ -1,4 +1,6 @@
-# Geiger Performance Suite v1.3.0
+# Geiger Performance Suite v1.3.1
+
+Version 1.3.1 speeds up the portable Lua map decoder by reusing the current map segment across short runs. Native decoding and PC autosave acceleration remain available.
 
 Install or update `geiger_performance_pack` from the Geiger Mod Catalog. You can also import `geiger_performance_pack.zip` as a local mod. Enable it and relaunch on PC, or use **Sync & Launch** on Android. The pack runs on Day R 1.920.1.2 with ModLoader v4.0 and uses the installed game APK.
 

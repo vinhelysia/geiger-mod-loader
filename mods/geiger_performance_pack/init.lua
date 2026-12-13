@@ -6,8 +6,8 @@ if not ModAPI then
 end
 
 local MOD_ID = "geiger_performance_pack"
-local MOD_VERSION = "1.3.0"
-local MOD_BIOME_VER = 3
+local MOD_VERSION = "1.3.1"
+local MOD_BIOME_VER = 4
 local MOD_GC_VER = 1
 local MAX_ASSET_CACHE_ENTRIES = 8192
 
@@ -94,7 +94,7 @@ do
     local partWidth = 32
     local partsPerSide = tileWidth / partWidth
     local segmentsPerPartRow = tileWidth
-    local min, floor = math.min, math.floor
+    local floor = math.floor
     local digitPowers, repeatedDigits = {}, { [0] = 0 }
     for width = 1, groupWidth do
         digitPowers[width - 1] = 10 ^ (width - 1)
@@ -109,49 +109,51 @@ do
             for y = 1, partsPerSide do parts[x][y] = {} end
         end
         local packedCount, group, used, pixel, index = 0, 0, 0, 0, 1
-        while index <= #runs do
+        local length = #runs
+        local part, boundary = parts[1][1], partWidth
+        while index <= length do
             local biome = runs[index]
             if type(biome) ~= "number" then return nil end
             local count = 1
             if biome > 10 then
                 count = biome - 10
+                if count ~= floor(count) then return nil end
                 index = index + 1
                 biome = runs[index]
+                if type(biome) ~= "number" or biome > 10 then return nil end
             end
-            if type(biome) ~= "number" or biome < 0 or biome > 10 or biome ~= floor(biome)
-                or count ~= floor(count) or pixel + count > tilePixels then
+            local endPixel = pixel + count
+            if biome < 0 or biome ~= floor(biome) or endPixel > tilePixels then
                 return nil
             end
-            local remaining = count
-            local head = min(groupWidth - used, remaining)
+            local head = groupWidth - used
+            if head > count then head = count end
             group = group + biome * repeatedDigits[head] * digitPowers[used]
             used = used + head
-            remaining = remaining - head
             if used == groupWidth then
                 packedCount = packedCount + 1
                 packed[packedCount] = group
                 used, group = 0, 0
-            end
-            local wholeGroups = floor(remaining / groupWidth)
-            local repeated = biome * repeatedDigits[groupWidth]
-            for offset = 1, wholeGroups do packed[packedCount + offset] = repeated end
-            packedCount = packedCount + wholeGroups
-            if remaining > 0 then
-                used = remaining - wholeGroups * groupWidth
+                local remaining = count - head
+                if remaining >= groupWidth then
+                    local wholeGroups = floor(remaining / groupWidth)
+                    local repeated = biome * repeatedDigits[groupWidth]
+                    for offset = 1, wholeGroups do packed[packedCount + offset] = repeated end
+                    packedCount = packedCount + wholeGroups
+                    remaining = remaining - wholeGroups * groupWidth
+                end
+                used = remaining
                 group = biome * repeatedDigits[used]
             end
 
-            local endPixel = pixel + count
-            local firstSegment = floor(pixel / partWidth)
-            local lastSegment = floor((endPixel - 1) / partWidth)
-            local firstPosition = pixel + 1
-            -- A segment spans one 32-pixel part column within a pixel row.
-            for segment = firstSegment, lastSegment do
-                local partX = segment % partsPerSide + 1
-                local partY = floor(segment / segmentsPerPartRow) + 1
-                local part = parts[partX][partY]
-                if part[biome] == nil then part[biome] = firstPosition end
-                firstPosition = (segment + 1) * partWidth + 1
+            -- Most runs share a 32-pixel segment with their predecessor.
+            -- Advance the cursor only at a boundary, including an exact end.
+            if part[biome] == nil then part[biome] = pixel + 1 end
+            while boundary <= endPixel and boundary < tilePixels do
+                local segment = boundary / partWidth
+                part = parts[segment % partsPerSide + 1][floor(segment / segmentsPerPartRow) + 1]
+                if boundary < endPixel and part[biome] == nil then part[biome] = boundary + 1 end
+                boundary = boundary + partWidth
             end
             pixel = endPixel
             index = index + 1
@@ -238,7 +240,7 @@ do
             suite.stats.biomeDecodes = (suite.stats.biomeDecodes or 0) + 1
         end
         biome._geigerFastDecodeVer = MOD_BIOME_VER
-        suite.status.biome = getNativeDecodePacked() and "native_v2" or "lua_v3"
+        suite.status.biome = getNativeDecodePacked() and "native_v2" or "lua_v4"
         return biome
     end
 
