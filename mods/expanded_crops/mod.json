@@ -1,0 +1,13 @@
+{
+  "id": "expanded_crops",
+  "name": "Expanded Crops & Orchards",
+  "version": "1.0.0",
+  "author": "VinhElysia",
+  "game_version": "1.920.1.2+",
+  "description": "Adds 12 growable greenhouse crops (Banana, Papaya, Mint, Carrot, Onion, Shallot, Grape, Pear, Plum, Guava, Dates, Watermelon) with seed extraction, Farmer perk support, kitchen cooking compatibility, settlement traders, EMBA greenhouse drops, wild mint foraging, Caps Shop seed bundles, and EN/VI/RU localization.",
+  "entry": "init.lua",
+  "icon": "assets/watermelon.png",
+  "dependencies": [],
+  "category": "Food & Farming",
+  "enabled": true
+}

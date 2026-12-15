@@ -14826,6 +14826,99 @@
       "icon": "assets/stim_propital.png"
     },
     {
+      "id": "expanded_crops",
+      "name": "Expanded Crops & Orchards",
+      "version": "1.0.0",
+      "author": "VinhElysia",
+      "description": "Adds 12 growable greenhouse crops (Banana, Papaya, Mint, Carrot, Onion, Shallot, Grape, Pear, Plum, Guava, Dates, Watermelon) with seed extraction, Farmer perk support, kitchen cooking compatibility, settlement traders, EMBA greenhouse drops, wild mint foraging, Caps Shop seed bundles, and EN/VI/RU localization.",
+      "kind": "folder",
+      "entry": "init.lua",
+      "dependencies": [],
+      "total_bytes": 494215,
+      "zip_path": "mod_packages/expanded_crops.zip",
+      "zip_size": 460987,
+      "zip_sha256": "94a32c85f26cb446e527846f3454bbe34988957db35a50753b09447b13c5d9a2",
+      "files": [
+        {
+          "path": "README.md",
+          "repo_path": "mods/expanded_crops/README.md",
+          "size": 2931
+        },
+        {
+          "path": "assets/banana.png",
+          "repo_path": "mods/expanded_crops/assets/banana.png",
+          "size": 35764
+        },
+        {
+          "path": "assets/carrot.png",
+          "repo_path": "mods/expanded_crops/assets/carrot.png",
+          "size": 31160
+        },
+        {
+          "path": "assets/date_fruit.png",
+          "repo_path": "mods/expanded_crops/assets/date_fruit.png",
+          "size": 42227
+        },
+        {
+          "path": "assets/grape.png",
+          "repo_path": "mods/expanded_crops/assets/grape.png",
+          "size": 35418
+        },
+        {
+          "path": "assets/guava.png",
+          "repo_path": "mods/expanded_crops/assets/guava.png",
+          "size": 39449
+        },
+        {
+          "path": "assets/mint.png",
+          "repo_path": "mods/expanded_crops/assets/mint.png",
+          "size": 41731
+        },
+        {
+          "path": "assets/onion.png",
+          "repo_path": "mods/expanded_crops/assets/onion.png",
+          "size": 37746
+        },
+        {
+          "path": "assets/papaya.png",
+          "repo_path": "mods/expanded_crops/assets/papaya.png",
+          "size": 36560
+        },
+        {
+          "path": "assets/pear.png",
+          "repo_path": "mods/expanded_crops/assets/pear.png",
+          "size": 27181
+        },
+        {
+          "path": "assets/plum.png",
+          "repo_path": "mods/expanded_crops/assets/plum.png",
+          "size": 40045
+        },
+        {
+          "path": "assets/shallot.png",
+          "repo_path": "mods/expanded_crops/assets/shallot.png",
+          "size": 39120
+        },
+        {
+          "path": "assets/watermelon.png",
+          "repo_path": "mods/expanded_crops/assets/watermelon.png",
+          "size": 40371
+        },
+        {
+          "path": "init.lua",
+          "repo_path": "mods/expanded_crops/init.lua",
+          "size": 43899
+        },
+        {
+          "path": "mod.json",
+          "repo_path": "mods/expanded_crops/mod.json",
+          "size": 613
+        }
+      ],
+      "game_version": "1.920.1.2+",
+      "icon": "assets/watermelon.png"
+    },
+    {
       "id": "factory_tagilla_raid",
       "name": "Factory Boss: Tagilla & Scav Raiders",
       "version": "1.2.2",
