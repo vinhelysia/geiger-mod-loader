@@ -1139,6 +1139,46 @@ local function hookInterfaceLifecycle(iface)
     end
 end
 
+-- A save can retain benches from disabled mods. The game's resource count
+-- skips unresolved benches, but the debit loop dereferences them, freezing
+-- crafts such as Greenhouse before it reaches the generator.
+local function hookCampResourceSpend(methods)
+    if type(methods) ~= "table" or methods.__geigerResourceGuard then return methods end
+    local spend = methods.spendResourceInfo
+    if type(spend) ~= "function" then return methods end
+    methods.__geigerResourceGuard = true
+
+    methods.spendResourceInfo = function(camp, params, ...)
+        if type(params) ~= "table" or not params.resourceInfo then
+            return spend(camp, params, ...)
+        end
+        local info = params.info or camp:getObjInfo()
+        local benches = info and info.benchList
+        if type(benches) ~= "table" then return spend(camp, params, ...) end
+
+        -- Allocate only on a missing definition. Never prune the saved list or
+        -- retry a partially completed debit; keep every live slot by reference.
+        local active
+        for i = 1, #benches do
+            local entry = benches[i]
+            if not (entry and camp:getBenchObj(entry.objId)) then
+                if not active then
+                    active = {}
+                    for j = 1, i - 1 do active[j] = benches[j] end
+                end
+            elseif active then
+                active[#active + 1] = entry
+            end
+        end
+        if not active then return spend(camp, params, ...) end
+
+        local view = setmetatable({ benchList = active }, { __index = info })
+        local request = setmetatable({ info = view }, { __index = params })
+        return spend(camp, request, ...)
+    end
+    return methods
+end
+
 local function installCampHooks()
     if CF._hooksInstalled or not ModAPI or type(ModAPI.onModule) ~= "function" then
         return
@@ -1172,6 +1212,7 @@ local function installCampHooks()
         })
     end
 
+    ModAPI.onModule("lib.camp.method.camp_method", hookCampResourceSpend)
     ModAPI.onModule("lib.camp.obj_list.camp_skin_list", recordSkinList)
 
     ModAPI.onModule("lib.camp.obj_list.camp_list", function(list)
@@ -1249,6 +1290,7 @@ local function installCampHooks()
 
     -- Process already-loaded modules if any
     if type(package) == "table" and type(package.loaded) == "table" then
+        hookCampResourceSpend(package.loaded["lib.camp.method.camp_method"])
         if package.loaded["lib.camp.obj_list.camp_skin_list"] then
             recordSkinList(package.loaded["lib.camp.obj_list.camp_skin_list"])
         end

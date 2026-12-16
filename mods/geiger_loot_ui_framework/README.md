@@ -1,6 +1,12 @@
-# Geiger UI Framework 2.0.0 (`id: geiger_loot_ui_framework`)
+# Geiger UI Framework 2.0.4 (`id: geiger_loot_ui_framework`)
 
 Import and enable `geiger_loot_ui_framework.zip` in **Geiger Launcher** (PC) or **Geiger Mod Loader** (Android). The mod keeps ID `"geiger_loot_ui_framework"` for full compatibility with existing mods while expanding into the unified **Geiger UI Framework** for ModLoader 3.2+. Restart the game after changing enabled mods.
+
+## 2.0.4: Greenhouse construction fix
+
+If **Build** used to stop at **00:01** after a workbench mod was disabled, update this framework, restart the game, and load your save. On Android, sync the update before launching. No save editing or extra workbench mod is required.
+
+Camp resource spending now skips unavailable workbenches just as the resource counter does. Their saved entries remain intact if the mod is enabled again. The original game still charges the usual power and materials.
 
 ## Features
 - **Progressive Camp Base Expansion (`v2.0.0`):**
