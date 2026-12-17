@@ -96,6 +96,11 @@ function UI.getScreenMetrics()
         local ok,t,l,b,r=pcall(display.getSafeAreaInsets)
         if ok then top,left,bottom,right=tonumber(t) or 0,tonumber(l) or 0,tonumber(b) or 0,tonumber(r) or 0 end
     end
+    local sx,sy,sw,sh=tonumber(display.safeScreenOriginX),tonumber(display.safeScreenOriginY),
+        tonumber(display.safeActualContentWidth),tonumber(display.safeActualContentHeight)
+    if sx and sy and sw and sh and sw>0 and sh>0 then
+        left,top,right,bottom=sx-x,sy-y,x+w-(sx+sw),y+h-(sy+sh)
+    end
     local mobile,d=mobileScale(rw,rh)
     local sim=S.viewportOverride
     if sim then
@@ -179,6 +184,40 @@ local function getBtnTint(style)
     return {1,1,1,1}
 end
 
+-- In native Solar2D each focused display object has ONE contact slot.
+-- With multitouch the documented release is setFocus(theObject,nil). The
+-- no-ID mouse/single-touch path uses global focus and releases with setFocus(nil).
+local inputOwners, singleID = {}, {}
+local function own(target, id)
+    if inputOwners[target] then return false end
+    inputOwners[target] = id or singleID
+    local st = display.getCurrentStage()
+    if st and st.setFocus then
+        if id ~= nil then st:setFocus(target,id) else st:setFocus(target) end
+    end
+    return true
+end
+local function isOwner(target,id)
+    return inputOwners[target] == (id or singleID)
+end
+local function drop(target)
+    local id = inputOwners[target]
+    if id == nil then return end
+    inputOwners[target] = nil
+    local st = display.getCurrentStage()
+    if st and st.setFocus then
+        if id == singleID then st:setFocus(nil) else st:setFocus(target,nil) end
+    end
+end
+local function releaseControls()
+    for target in pairs(inputOwners) do drop(target) end
+end
+local function insideFace(face,x,y,w,h,slop)
+    if x==nil or y==nil then return false end
+    local lx,ly=face:contentToLocal(x,y)
+    return math.abs(lx)<=w*.5+(slop or 0) and math.abs(ly)<=h*.5+(slop or 0)
+end
+
 local function addVanillaButton(parent, bx, by, bw, bh, lbl, style, fn, fsize, scrollCtrl, uScale)
     local U = uScale or 1.0
     local baseTint = getBtnTint(style)
@@ -208,13 +247,12 @@ local function addVanillaButton(parent, bx, by, bw, bh, lbl, style, fn, fsize, s
         hitObj:addEventListener("touch", function(ev)
             local phase = ev.phase
             if phase == "began" then
+                if not own(hitObj,ev.id) then return true end
                 pressing = true
                 btnImg:setFillColor(baseTint[1] * 0.78, baseTint[2] * 0.76, baseTint[3] * 0.70, 1)
-                local stg = display.getCurrentStage()
-                if stg and stg.setFocus then stg:setFocus(hitObj, ev.id) end
                 return true
             end
-            if pressing then
+            if pressing and isOwner(hitObj,ev.id) then
                 if phase == "moved" then
                     local moveDelta = (scrollCtrl and scrollCtrl.axis == "x")
                         and abs((ev.x or 0) - (ev.xStart or ev.x or 0))
@@ -222,8 +260,7 @@ local function addVanillaButton(parent, bx, by, bw, bh, lbl, style, fn, fsize, s
                     if scrollCtrl and moveDelta > dragThresh then
                         pressing = false
                         btnImg:setFillColor(baseTint[1], baseTint[2], baseTint[3], baseTint[4])
-                        local stg = display.getCurrentStage()
-                        if stg and stg.setFocus then stg:setFocus(nil, ev.id) end
+                        drop(hitObj)
                         if type(scrollCtrl.handOffTouch) == "function" then
                             scrollCtrl.handOffTouch(ev)
                         end
@@ -233,14 +270,9 @@ local function addVanillaButton(parent, bx, by, bw, bh, lbl, style, fn, fsize, s
                 if phase == "ended" or phase == "cancelled" then
                     pressing = false
                     btnImg:setFillColor(baseTint[1], baseTint[2], baseTint[3], baseTint[4])
-                    local stg = display.getCurrentStage()
-                    if stg and stg.setFocus then stg:setFocus(nil, ev.id) end
+                    drop(hitObj)
                     if phase == "ended" then
-                        local okB, bnd = true, hitObj.contentBounds
-                        if type(bnd) == "table" and ev.x and ev.y then
-                            okB = (ev.x >= bnd.xMin - 6 and ev.x <= bnd.xMax + 6 and ev.y >= bnd.yMin - 6 and ev.y <= bnd.yMax + 6)
-                        end
-                        if okB then
+                        if insideFace(hitObj,ev.x,ev.y,bw,bh,0) then
                             fn()
                             if S.isOpen and not hitObj._wpoOwnRender then UI.render() end
                         end
@@ -289,12 +321,12 @@ local function createVerticalScroller(parent, cx, cy, cw, ch, contentH, scrollKe
         if maxScroll <= 0 then
             trackBg.isVisible = false
             thumbRect.isVisible = false
-            barHit.isVisible = false
+            barHit.isVisible,barHit.isHitTestable = false,false
             return
         end
         trackBg.isVisible = true
         thumbRect.isVisible = true
-        barHit.isVisible = true
+        barHit.isVisible,barHit.isHitTestable = true,true
         local ratio = curScroll / maxScroll
         local travel = max(1, trackH - thumbH)
         thumbRect.y = -trackH * 0.5 + thumbH * 0.5 + ratio * travel
@@ -323,19 +355,20 @@ local function createVerticalScroller(parent, cx, cy, cw, ch, contentH, scrollKe
     local function handleSwipe(ev)
         if maxScroll <= 0 then return true end
         if ev.phase == "began" then
+            if not own(bgCatch,ev.id) then return true end
             dragging = true
             startScroll = curScroll
-            startY = ev.y or 0
-            local stg = display.getCurrentStage()
-            if stg and stg.setFocus then stg:setFocus(bgCatch, ev.id) end
+            local _,ly=cont:contentToLocal(ev.x,ev.y)
+            startY = ly
         else
+            if not isOwner(bgCatch,ev.id) then return true end
             if dragging and ev.phase == "moved" then
-                setScroll(startScroll - ((ev.y or startY) - startY)/(S.m.mobile and S.m.dp or 1))
+                local _,ly=cont:contentToLocal(ev.x,ev.y)
+                setScroll(startScroll - (ly-startY))
             end
             if dragging and (ev.phase == "ended" or ev.phase == "cancelled") then
                 dragging = false
-                local stg = display.getCurrentStage()
-                if stg and stg.setFocus then stg:setFocus(nil, ev.id) end
+                drop(bgCatch)
             end
         end
         return true
@@ -346,10 +379,10 @@ local function createVerticalScroller(parent, cx, cy, cw, ch, contentH, scrollKe
     barHit:addEventListener("touch", function(ev)
         if maxScroll <= 0 then return true end
         if ev.phase == "began" then
+            if not own(barHit,ev.id) then return true end
             sbDrag = true
-            local stg = display.getCurrentStage()
-            if stg and stg.setFocus then stg:setFocus(barHit, ev.id) end
         else
+            if not isOwner(barHit,ev.id) then return true end
             if sbDrag and ev.phase == "moved" then
                 local bnd = trackBg.contentBounds
                 if type(bnd) == "table" and ev.y then
@@ -359,8 +392,7 @@ local function createVerticalScroller(parent, cx, cy, cw, ch, contentH, scrollKe
             end
             if sbDrag and (ev.phase == "ended" or ev.phase == "cancelled") then
                 sbDrag = false
-                local stg = display.getCurrentStage()
-                if stg and stg.setFocus then stg:setFocus(nil, ev.id) end
+                drop(barHit)
             end
         end
         return true
@@ -380,12 +412,11 @@ local function createVerticalScroller(parent, cx, cy, cw, ch, contentH, scrollKe
             barHit:toFront()
         end,
         handOffTouch = function(ev)
-            startScroll = curScroll
-            startY = ev.yStart or ev.y or 0
-            dragging = true
-            local stg = display.getCurrentStage()
-            if stg and stg.setFocus then stg:setFocus(bgCatch, ev.id) end
-            setScroll(startScroll - ((ev.y or startY) - startY)/(S.m.mobile and S.m.dp or 1))
+            if not own(bgCatch,ev.id) then return end
+            local _,first=cont:contentToLocal(ev.xStart or ev.x,ev.yStart or ev.y)
+            local _,ly=cont:contentToLocal(ev.x,ev.y)
+            startScroll,startY,dragging=curScroll,first,true
+            setScroll(startScroll-(ly-first))
         end,
     }
     function ctrl.setContentHeight(actual)
@@ -462,22 +493,21 @@ local function layoutButton(root, x, y, w, h, label, selected, onPress, color)
 
     local pressing = false
     body:addEventListener("touch", function(ev)
-        local st = display.getCurrentStage()
         if ev.phase == "began" then
+            if not own(body,ev.id) then return true end
             pressing = true
-            if st and st.setFocus then st:setFocus(body, ev.id) end
             body.alpha = 0.76
             return true
         end
-        if not pressing then return true end
+        if not pressing or not isOwner(body,ev.id) then return true end
         if ev.phase == "ended" or ev.phase == "cancelled" then
             pressing = false
-            if st and st.setFocus then st:setFocus(nil, ev.id) end
+            drop(body)
             body.alpha = 1
-            local b = body.contentBounds
-            if ev.phase == "ended" and b and ev.x and ev.y
-                and ev.x >= b.xMin and ev.x <= b.xMax and ev.y >= b.yMin and ev.y <= b.yMax then
+            if ev.phase=="ended" and insideFace(body,ev.x,ev.y,w,h,0) then
+                S.buttonEnd={x=ev.x,y=ev.y}
                 onPress()
+                S.buttonEnd=nil
             end
         end
         return true
@@ -902,14 +932,14 @@ end
 
 -- Content coordinates include the viewport offset and any drawer bias.
 local function mapWorldAt(v, sx, sy)
-    return (sx - v.cx - v.world.x) / v.world.xScale,
-           (sy - v.cy - v.world.y) / v.world.yScale
+    return v.world:contentToLocal(sx,sy)
 end
 
 local function placeMapAnchor(v, wx, wy, sx, sy, requested, smooth)
     local z = clampNum(requested, 0.50, v.zoomMax or 2.00)
     local sc = mapScale(v, z)
-    applyCamera(wx + (v.bias - (sx - v.cx)) / sc, wy - (sy - v.cy) / sc, z, smooth)
+    local lx,ly=v.container:contentToLocal(sx,sy)
+    applyCamera(wx+(v.bias-lx)/sc,wy-ly/sc,z,smooth)
 end
 
 local function zoomMapAt(newZoom, screenX, screenY, smooth)
@@ -928,15 +958,27 @@ local function zoomMapBy(delta)
 end
 
 local function graphPointAt(v, screenX, screenY)
-    local wx = (screenX - v.cx - v.world.x) / v.world.xScale
-    local wy = (screenY - v.cy - v.world.y) / v.world.yScale
-    local best, bdist = nil, 1e9
+    local wx,wy=mapWorldAt(v,screenX,screenY)
+    local best, bdist = nil, math.huge
+    local finger = S.m.mobile and 18*S.m.dp
     for i = 1, #Data.NODES do
         local p = Data.GRAPH.byId[Data.NODES[i].id]
         local dx, dy = wx - p.x, wy - p.y
         local d2 = dx * dx + dy * dy
         local radius = getNodeSize(p) * 0.5 + min(11, 6 / v.world.xScale)
-        if d2 <= radius * radius and d2 < bdist then best, bdist = p, d2 end
+        local eligible = d2 <= radius*radius
+        if finger then
+            local px,py=v.world:localToContent(p.x,p.y)
+            local lx,ly=v.container:contentToLocal(px,py)
+            -- Do not select offscreen nodes through the inspector or frame.
+            if math.abs(lx)<=v.w*.5 and math.abs(ly)<=v.h*.5 then
+                d2=(screenX-px)^2+(screenY-py)^2
+                eligible=eligible or d2<=finger*finger
+            else
+                eligible=false
+            end
+        end
+        if eligible and d2<bdist then best,bdist=p,d2 end
     end
     return best
 end
@@ -946,9 +988,23 @@ local function attachMapInput(v, catcher, U)
     -- may omit id; a private sentinel gives them ordinary single-drag behavior.
     local touches, order, anonymous = {}, {}, {}
     local drag, pinch, gestureWasPinch = nil, nil, false
-    local st = display.getCurrentStage()
-    local function focus(target, id)
-        if st and st.setFocus then st:setFocus(target, id) end
+    local sawPinch=false
+    local onMap
+    -- These tiny proxies have no ordinary hit region. Focus still dispatches
+    -- directly to them after a contact moves outside the map or over a button.
+    local function grab(t)
+        local proxy=display.newRect(v.container,0,0,1,1)
+        proxy.isVisible,proxy.isHitTestable=false,false
+        proxy:addEventListener("touch",onMap)
+        t.proxy=proxy
+        own(proxy,t.id)
+    end
+    local function release(t)
+        if t.proxy then
+            drop(t.proxy)
+            t.proxy:removeSelf()
+            t.proxy=nil
+        end
     end
     local function pair()
         return touches[order[1]], touches[order[2]]
@@ -959,7 +1015,8 @@ local function attachMapInput(v, catcher, U)
     end
     local function startSingle(t, resumed)
         syncCameraFromWorld()
-        drag = {x=t.x, y=t.y, cx=S.camera.x, cy=S.camera.y, scale=v.world.xScale,
+        local lx,ly=v.container:contentToLocal(t.x,t.y)
+        drag = {x=t.x,y=t.y,lx=lx,ly=ly,cx=S.camera.x,cy=S.camera.y,scale=v.world.xScale,
             moved=resumed, node=not resumed and graphPointAt(v,t.x,t.y) or nil}
         pinch=nil
     end
@@ -968,6 +1025,10 @@ local function attachMapInput(v, catcher, U)
         local a,b=pair()
         local wx,wy=mapWorldAt(v,(a.x+b.x)*0.5,(a.y+b.y)*0.5)
         pinch={wx=wx,wy=wy,span=max(8*U,distance(a,b)),zoom=S.camera.zoom}
+        if not sawPinch and S.m.mobile then
+            sawPinch=true
+            print("[WPO touch T2] two simultaneous contacts on tree")
+        end
         drag=nil
         gestureWasPinch=true
     end
@@ -975,7 +1036,8 @@ local function attachMapInput(v, catcher, U)
         local dx,dy=t.x-drag.x,t.y-drag.y
         if dx*dx+dy*dy>(9*U)*(9*U) then drag.moved=true end
         if pan and drag.moved then
-            applyCamera(drag.cx-dx/drag.scale,drag.cy-dy/drag.scale,S.camera.zoom,false)
+            local lx,ly=v.container:contentToLocal(t.x,t.y)
+            applyCamera(drag.cx-(lx-drag.lx)/drag.scale,drag.cy-(ly-drag.ly)/drag.scale,S.camera.zoom,false)
         end
     end
     local function updatePair()
@@ -984,11 +1046,11 @@ local function attachMapInput(v, catcher, U)
             pinch.zoom*distance(a,b)/pinch.span,false)
     end
     v.releaseInput=function()
-        for i=1,#order do focus(nil,touches[order[i]].id) end
+        for i=1,#order do release(touches[order[i]]) end
         touches,order={},{}
         drag,pinch,gestureWasPinch=nil,nil,false
     end
-    catcher:addEventListener("touch", function(e)
+    onMap=function(e)
         if S.graphView~=v or not S.isOpen then return true end
         local id=e.id or anonymous
         local t=touches[id]
@@ -998,7 +1060,7 @@ local function attachMapInput(v, catcher, U)
             t={id=e.id,x=e.x,y=e.y}
             touches[id]=t
             order[#order+1]=id
-            focus(catcher,e.id)
+            grab(t)
             if #order==1 then startSingle(t,false) end
             if #order==2 then startPair() end
             return true
@@ -1017,7 +1079,7 @@ local function attachMapInput(v, catcher, U)
         if drag then updateSingle(t,false) end
         local hit=phase=="ended" and not gestureWasPinch and drag and not drag.moved and drag.node
         local inPair=id==order[1] or id==order[2]
-        focus(nil,e.id)
+        release(t)
         touches[id]=nil
         for i=1,#order do
             if order[i]==id then table.remove(order,i);break end
@@ -1039,7 +1101,8 @@ local function attachMapInput(v, catcher, U)
             if S.m.mobile then focusPerk(hit,false) end
         end
         return true
-    end)
+    end
+    catcher:addEventListener("touch",onMap)
 end
 
 -- Snapshot live rank/readiness once per node per UI rebuild. The Logic module
@@ -1403,11 +1466,76 @@ local function drawFooter(root, x0, y0, w, h, stats, U, grid)
 end
 
 
+-- Touch and tap are separate event families in Solar2D. Keeping a real
+-- display hit target above the native map (under our controls) also blocks
+-- taps on margins and separate mouse events; do not trap the system Back.
+local function modalInput() return true end
+local function modalMouse(e)
+    if S.modalWheel then S.modalWheel(e) end
+    return true
+end
+local function removeTapTail()
+    local previous=S.tapTail
+    S.tapTail=nil
+    if previous and previous.removeSelf then previous:removeSelf() end
+end
+local function guardCloseTap(pos)
+    removeTapTail()
+    if not pos or not timer or not timer.performWithDelay then return end
+    -- A native tap may be synthesized after our X's ended callback already
+    -- removed the tree. Consume *that tap*, not the next deliberate touch.
+    local st=display.getCurrentStage()
+    local x,y=st:contentToLocal(pos.x,pos.y)
+    local reach=math.max(12,18*((S.m and S.m.dp) or 1))
+    local r=display.newRect(st,x,y,reach*2/math.max(.001,math.abs(st.xScale or 1)),
+                                       reach*2/math.max(.001,math.abs(st.yScale or 1)))
+    r.isVisible,r.isHitTestable=false,true
+    r._wpoTapTail=true
+    S.tapTail=r
+    r:addEventListener("touch",function(e)
+        if e.phase=="began" and S.tapTail==r then removeTapTail() end
+        return false
+    end)
+    r:addEventListener("tap",function(e)
+        if S.tapTail~=r then return false end
+        local same=e.x and e.y and (e.x-pos.x)^2+(e.y-pos.y)^2<=reach*reach
+        removeTapTail()
+        return same==true
+    end)
+    timer.performWithDelay(550,function() if S.tapTail==r then removeTapTail() end end)
+end
+local function keepModalFront()
+    local group=S.modalMount
+    if not group or not S.isOpen then return end
+    local stage=display.getCurrentStage()
+    if stage and stage.numChildren and stage[stage.numChildren]~=group then group:toFront() end
+    -- Some host UI layouts translate/scale their stage. Layout is defined in
+    -- global content units. With parent linear R*S the inverse is S^-1*R^-1;
+    -- compose it in two groups, rather than applying R^-1*S^-1 by mistake.
+    if stage and stage.contentToLocal then
+        local ox,oy=stage:contentToLocal(0,0)
+        local xs,ys=stage.xScale or 1,stage.yScale or 1
+        if xs~=0 and ys~=0 then
+            group.x,group.y=ox,oy
+            group.xScale,group.yScale=1/xs,1/ys
+            if S.rootGroup then S.rootGroup.rotation=-(stage.rotation or 0) end
+        end
+    end
+end
+local function unmount()
+    local group=S.modalMount or S.rootGroup
+    S.modalMount=nil
+    if group and group.removeSelf then group:removeSelf() end
+end
 local function paintMapFrame(root, cx, cy, w, h, U)
     local m = S.m
     local dim = display.newRect(root, m.viewLeft+m.SW*.5, m.viewTop+m.SH*.5, m.SW + 2, m.SH + 2)
     dim:setFillColor(.12,.08,.045,.96)
-    dim:addEventListener("touch",function() return true end)
+    dim._wpoModalShield=true
+    dim.isHitTestable=true
+    dim:addEventListener("touch",modalInput)
+    dim:addEventListener("tap",modalInput)
+    dim:addEventListener("mouse",modalMouse)
     local leather=newVanillaImage(root,"image/texture/bg_net.jpg",cx,cy,w,h)
     if leather then leather:setFillColor(.79,.74,.60,1) end
     plate(root,cx,cy,w-2,h-2,2,{.15,.12,.08,.28},{.42,.33,.21,1})
@@ -1637,16 +1765,20 @@ function UI.render()
     if not S.isOpen or not Data or not Logic then return end
     cancelMotion()
     if S.graphView and S.graphView.releaseInput then S.graphView.releaseInput() end
-    if S.rootGroup and type(S.rootGroup.removeSelf) == "function" then
-        pcall(S.rootGroup.removeSelf, S.rootGroup)
-    end
+    releaseControls()
+    unmount()
     S.rootGroup, S.graphView, S.inspScrollCtrl = nil, nil, nil
     S.verticalScrollControls = {}
     if type(display) ~= "table" or type(display.newGroup) ~= "function" then return end
-    local parentLayer = (MOD_REF and type(MOD_REF.getOverlayLayer) == "function" and MOD_REF.getOverlayLayer()) or display.getCurrentStage()
-    local root = display.newGroup()
-    if parentLayer and type(parentLayer.insert) == "function" then parentLayer:insert(root) end
-    S.rootGroup = root
+    -- Fullscreen system modal: do not inherit a sibling mod's overlay
+    -- transform, clipping rectangle, or the host game's HUD stacking order.
+    local stage=display.getCurrentStage()
+    local mount=display.newGroup()
+    if mount.parent~=stage then stage:insert(mount) end
+    local root=display.newGroup()
+    mount:insert(root)
+    S.rootGroup,S.modalMount=root,mount
+    keepModalFront()
     local m = UI.getScreenMetrics()
     S.m = m
     if m.mobile then
@@ -1712,6 +1844,7 @@ end
 
 function UI.open(branch)
     if type(system)=="table" and type(system.activate)=="function" then pcall(system.activate,"multitouch") end
+    removeTapTail()
     local want = Data and Data.GRAPH.laneById[branch or ""] and branch or "all"
     pcall(Logic.reconcileSave)
     S.activeTree, S.camera, S.inspectorOpen, S.selectedId = want, nil, false, nil
@@ -1719,7 +1852,11 @@ function UI.open(branch)
     S.confirmUninstall, S.confirmFullRespec, S.saveLoadoutMode = false, false, false
     S.menuPage,S.mobileSheet,S.backArmed=nil,nil,nil
     S.isOpen = true
+    if not S.modalWatching and Runtime and Runtime.addEventListener then
+        Runtime:addEventListener("enterFrame",keepModalFront);S.modalWatching=true
+    end
     UI.render()
+    if S.m and S.m.mobile then print("[WPO touch T2] modal open; full="..S.m.SW.."x"..S.m.SH.."; left="..S.m.viewLeft.."; safe="..S.m.safeLeft..","..S.m.safeTop..","..S.m.safeW..","..S.m.safeH) end
     if S.nextSelected then
         local queued = S.nextSelected
         S.nextSelected = nil
@@ -1729,14 +1866,16 @@ end
 
 function UI.close()
     S.isOpen=false;S.menuPage=nil;S.mobileSheet=nil
+    if S.modalWatching and Runtime and Runtime.removeEventListener then Runtime:removeEventListener("enterFrame",keepModalFront) end
+    S.modalWatching=nil
     cancelMotion()
     S.confirmUninstall, S.confirmFullRespec, S.saveLoadoutMode = false, false, false
     if S.graphView and S.graphView.releaseInput then S.graphView.releaseInput() end
-    if S.rootGroup and type(S.rootGroup.removeSelf) == "function" then
-        pcall(S.rootGroup.removeSelf, S.rootGroup)
-    end
+    releaseControls()
+    unmount()
     S.rootGroup, S.graphView, S.inspScrollCtrl = nil, nil, nil
     S.verticalScrollControls = {}
+    guardCloseTap(S.buttonEnd)
 end
 
 function UI.toggle()
@@ -1875,7 +2014,7 @@ end
 
 -- Single module-scope mousewheel, keyboard, and resize listeners (Lua 5.1 safe)
 if type(Runtime) == "table" and type(Runtime.addEventListener) == "function" then
-    Runtime:addEventListener("mouse", function(ev)
+    S.modalWheel=function(ev)
         if not S.isOpen or type(ev) ~= "table" then return false end
         local sy = tonumber(ev.scrollY) or 0
         if abs(sy) <= 0.01 then return false end
@@ -1900,7 +2039,8 @@ if type(Runtime) == "table" and type(Runtime.addEventListener) == "function" the
             return true
         end
         return false
-    end)
+    end
+    Runtime:addEventListener("mouse",S.modalWheel)
 
     Runtime:addEventListener("key", function(ev)
         if type(ev) ~= "table" then return false end
