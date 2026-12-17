@@ -174,19 +174,23 @@ local function addTextC(parent, str, cx, cy, size, opts)
 end
 
 local function getBtnTint(style)
-    if style == "green" then return { 0.745, 0.749, 0.341, 1 } end
-    if style == "red" then return { 0.68, 0.26, 0.22, 1 } end
-    if style == "off" then return { 0.52, 0.49, 0.45, 0.82 } end
-    return { 1.0, 0.820, 0.557, 1 }
+    if style == "red" then return {0.74,0.38,0.29,1} end
+    if style == "off" then return {.86,.83,.77,1} end
+    return {1,1,1,1}
 end
 
 local function addVanillaButton(parent, bx, by, bw, bh, lbl, style, fn, fsize, scrollCtrl, uScale)
     local U = uScale or 1.0
     local baseTint = getBtnTint(style)
-    local sprPath = (bw < bh * 2.2) and "image/interface/buttons/button_gray2_short.png" or "image/interface/buttons/button_gray2.png"
+    local sprPath = "image/interface/buttons/button1.png"
+    if style == "green" then sprPath = "image/interface/buttons/button1_green.png" end
+    if style == "off" then sprPath = "image/interface/buttons/button1_grey.png" end
     local btnImg = newVanillaImage(parent, sprPath, bx, by, bw, bh)
     if not btnImg then
         btnImg = display.newRect(parent, bx, by, bw, bh)
+        if style=="green" then baseTint={.67,.70,.41,1} end
+        if style=="off" then baseTint={.61,.60,.56,1} end
+        if style~="off" and style~="green" and style~="red" then baseTint={.86,.75,.57,1} end
     end
     if btnImg then
         btnImg:setFillColor(baseTint[1], baseTint[2], baseTint[3], baseTint[4])
@@ -432,15 +436,28 @@ local function plate(root, x, y, w, h, radius, fill, outline)
 end
 
 local function layoutButton(root, x, y, w, h, label, selected, onPress, color)
-    local path = w < h * 2.2 and "image/interface/buttons/button_gray2_short.png" or "image/interface/buttons/button_gray2.png"
-    if label == "X" then path = "image/interface/buttons/shop_button2.png" end
-    local body = newVanillaImage(root, path, x,y,w,h)
-    if not body then body = plate(root,x,y,w,h,3,PARCH,RIM) end
-    if label ~= "X" then
-        rgba(body,getBtnTint(selected and "green" or "beige"))
-        local size = fitSize(label,clampNum(h * 0.50,9,24), w - 7, 0.55)
-        local lab=addTextC(root,label,x,y,size,{color=INK,font=fontTitle()})
-        if lab and lab.width>w-7 then lab.xScale=(w-7)/lab.width end
+    -- Tabs are native paper faces, not purchase buttons. Keep each original
+    -- display object as the focus owner and retain its complete touch bounds.
+    local path = "image/interface/buttons/button5wide_over.png"
+    if selected then path = "image/interface/buttons/button1_green.png" end
+    local square = w < h * 1.30
+    if square then path = "image/interface/buttons/button2.png" end
+    local close = label=="X"
+    if close then path="image/interface/buttons/shop_button2.png" end
+    local body = newVanillaImage(root,path,x,y,w,h)
+    local actual = body ~= nil
+    if not body then body=plate(root,x,y,w,h,2,selected and {.85,.75,.54} or {.55,.46,.33},RIM) end
+    -- The game's transparent X has a small glyph on a full-size button:
+    -- never replace the focus element with a smaller image or hit rectangle.
+    if close and actual then
+        body.isHitTestable=true
+    else
+        local ink=INK
+        local pad=math.min(14,math.max(6,w*.18))
+        local available=math.max(7,w-2*pad)
+        local size=fitSize(label,clampNum(h*.41,9,19),available,.63)
+        local lab=addTextC(root,label,x,y,size,{color=ink,font=fontTitle()})
+        if lab and lab.width>available then lab.xScale=available/lab.width end
     end
 
     local pressing = false
@@ -1091,19 +1108,25 @@ end
 local function drawMapHeader(root,x,y,w,h,stats,U)
     local cy,p=y+h*.5,10*U
     local t=S.activeTree~="all" and Data.GRAPH.laneById[S.activeTree] or nil
-    local heading=t and tr(t.name.en,t.name.vi) or tr("SPECIALIZATIONS","CHUYÊN MÔN")
+    local heading=t and tr(t.name.en,t.name.vi) or tr("Skills","Kỹ năng")
     local stampW=w*.29
-    local title=addText(root,heading,x+p,cy,clampNum(h*.52,12,29),{ay=.5,color=CREAM,font=fontTitle()})
+    local band=newVanillaImage(root,"image/interface/bg/name_bg.png",x+stampW*.5,cy,stampW,h*.91)
+    if band then band:setFillColor(.32,.24,.15,1) end
+    local title=addText(root,heading,x+p,cy,clampNum(h*.52,13,29),{ay=.5,color=CREAM,font=fontTitle()})
     if title.width>stampW-2*p then title.xScale=(stampW-2*p)/title.width end
     local closeW=min(h*.85,w*.046)
     local zoomW=min(h*4.4,w*.24)
-    local telX=x+stampW
+    local telX=x+stampW+p
     local telW=w-stampW-zoomW-closeW-6*p
-    local plateIm=newVanillaImage(root,"image/interface/bg/currency_bg3.png",telX+telW*.5,cy,telW,h*.86)
-    if not plateIm then plate(root,telX+telW*.5,cy,telW,h*.82,5,RIM,COPPER) end
-    local details=sformat(tr("LV.%d   |   PTS %d   |   %d/%d   |   RUB %d","CẤP %d   |   Đ %d   |   %d/%d   |   RÚP %d"),stats.level,stats.availPoints,stats.spentPoints,stats.totalMaxPoints,stats.rubles)
-    local tt=addTextC(root,details,telX+telW*.5,cy,clampNum(h*.39,11,21),{color=CREAM,font=FONT_MONO})
-    if tt.width>telW-12*U then tt.xScale=(telW-12*U)/tt.width end
+    local telMid=telX+telW*.5
+    local plateIm=newVanillaImage(root,"image/interface/bg/currency_bg3.png",telMid,cy,telW,h*.94)
+    if not plateIm then plate(root,telMid,cy,telW,h*.90,3,RIM,COPPER) end
+    local label=sformat(tr("%d skill points","%d điểm kỹ năng"),stats.availPoints)
+    local spent=sformat(tr("Lv. %d   ·   %d/%d spent   ·   %d RUB","Cấp %d   ·   Đã dùng %d/%d   ·   %d Rúp"),stats.level,stats.spentPoints,stats.totalMaxPoints,stats.rubles)
+    local a=addTextC(root,label,telMid,cy-h*.14,clampNum(h*.34,11,19),{color=CREAM,font=fontTitle()})
+    local b=addTextC(root,spent,telMid,cy+h*.21,clampNum(h*.27,10,15),{color=PALE,font=FONT_MONO})
+    if a.width>telW-15*U then a.xScale=(telW-15*U)/a.width end
+    if b.width>telW-15*U then b.xScale=(telW-15*U)/b.width end
     local zx=x+w-closeW-2*p-zoomW
     local weights={.20,.31,.20,.29}
     local zs={"−","100%","+","FIT"}
@@ -1193,18 +1216,19 @@ local function drawInspector(root, x0, y0, w, h, U)
         lines[#lines + 1] = { txt = txt, size = size, color = color or INK, font = font or FONT_BODY, section=section }
     end
 
+    section=tr("Effect","Hiệu ứng")
+    pushLine(tr("Current: ", "Hiện tại: ") .. disp.curEffectText, clampNum(23 * U, 13.5, 26), disp.curRank > 0 and GOOD or INK, FONT_BODY)
+    if disp.curRank < disp.maxRank then
+        pushLine(tr("Next: ", "Tiếp theo: ") .. disp.nextEffectText, clampNum(23 * U, 13.5, 26), INK, FONT_BODY)
+    end
+    section=tr("Requirements","Điều kiện")
     pushLine(sformat(tr("Rank %d / %d  |  Cost: %d PT%s", "Cấp %d / %d  |  Tốn: %d Điểm%s"),
         disp.curRank, disp.maxRank, disp.cost, disp.nextReqLevel and sformat(tr("  |  Req Lv.%d", "  |  Cần Cấp %d"), disp.nextReqLevel) or ""),
         clampNum(22 * U, 13, 25), MUTE, FONT_MONO)
     if disp.lockReason and disp.curRank < disp.maxRank then
         pushLine(tr("Status: ", "Trạng thái: ") .. disp.lockReason, clampNum(22 * U, 13, 25), disp.canLearn and GOOD or BAD, FONT_MONO)
     end
-    section=tr("EFFECT","HIỆU ỨNG")
-    pushLine(tr("Current: ", "Hiện tại: ") .. disp.curEffectText, clampNum(23 * U, 13.5, 26), disp.curRank > 0 and GOOD or INK, FONT_BODY)
-    if disp.curRank < disp.maxRank then
-        pushLine(tr("Next: ", "Tiếp theo: ") .. disp.nextEffectText, clampNum(23 * U, 13.5, 26), INK, FONT_BODY)
-    end
-    section=tr("PREREQUISITES","ĐIỀU KIỆN")
+
     if #disp.prereqStatus > 0 then
         local modeTxt = (disp.prereqMode == "any") and tr("Prerequisites (Any):", "Điều kiện (1 trong):") or tr("Prerequisites (All):", "Điều kiện (Tất cả):")
         pushLine(modeTxt, clampNum(22 * U, 13, 25), INK, fontTitle())
@@ -1213,12 +1237,11 @@ local function drawInspector(root, x0, y0, w, h, U)
             pushLine(sformat("  %s %s (Rank %d/%d)", pr.ok and "[OK]" or "[X]", pr.name, pr.have, pr.need), clampNum(21 * U, 12, 24), pr.ok and GOOD or BAD, FONT_MONO)
         end
     end
-    section=tr("RANK RECORD","CÁC BẬC")
-    pushLine(tr("All Ranks:", "Các bậc kỹ năng:"), clampNum(22 * U, 13, 25), INK, fontTitle())
+    section=tr("Ranks","Các bậc")
     for i = 1, #disp.allRanksText do
         pushLine("  " .. disp.allRanksText[i], clampNum(21 * U, 12, 24), (i <= disp.curRank) and GOOD or INK, FONT_BODY)
     end
-    section=tr("SYNERGY","CỘNG HƯỞNG")
+    section=tr("Synergy","Cộng hưởng")
     if disp.synergyText then
         pushLine(tr("Synergy: ", "Cộng hưởng: ") .. disp.synergyText, clampNum(21 * U, 12, 24), { 0.16, 0.30, 0.48 }, FONT_BODY)
     end
@@ -1227,7 +1250,7 @@ local function drawInspector(root, x0, y0, w, h, U)
     end
 
     -- Estimate content height cleanly
-    local showcaseH = clampNum(110 * U, 68, 125)
+    local showcaseH = clampNum(92 * U, 58, 109)
     local estH = showcaseH + 14 * U
     for i = 1, #lines do
         local ln = lines[i]
@@ -1240,8 +1263,8 @@ local function drawInspector(root, x0, y0, w, h, U)
     S.inspScrollCtrl = scroller
     local inner = scroller.inner
 
-    local topY = 9 * U
-    local medSz = clampNum(100 * U, 60, 115)
+    local topY = 12 * U
+    local medSz = clampNum(84 * U, 52, 102)
     local medX = -w * 0.5 + pad + medSz * 0.5
     local medY = topY + medSz * 0.5
     local lane = Data.GRAPH.laneById[disp.tree]
@@ -1263,8 +1286,8 @@ local function drawInspector(root, x0, y0, w, h, U)
         local key=lines[idx].section
         local cardY=cursorY
         local card=newWorldLayer(inner)
-        local xLeft=-w*.5+pad+7*U
-        local head=addText(card,key,xLeft,cardY+6*U,clampNum(15*U,10,17),{color=MUTE,font=fontTitle()})
+        local xLeft=-w*.5+pad+9*U
+        local head=addText(card,key,xLeft,cardY+6*U,clampNum(18*U,12,20),{color=INK,font=fontTitle()})
         cursorY=cursorY+(head and head.height or 14*U)+11*U
         while idx<=#lines and lines[idx].section==key do
             local ln=lines[idx]
@@ -1273,11 +1296,8 @@ local function drawInspector(root, x0, y0, w, h, U)
             idx=idx+1
         end
         local ch=cursorY-cardY+3*U
-        local surface=plate(card,-5*U,cardY+ch*.5,w-pad*2-8*U,ch,3*U,
-            {.94,.83,.65,.92},{.43,.31,.18,.46})
-        surface:toBack()
-        local div=newVanillaImage(card,"image/texture/dotted_line.png",-5*U,cardY+ch-2*U,textW,1.8*U)
-        if div then div:setFillColor(.26,.16,.07,.42) end
+        local div=newVanillaImage(card,"image/texture/dotted_line.png",-5*U,cardY+ch,textW,2.3*U)
+        if div then div:setFillColor(.22,.15,.08,.55) end
         cursorY=cardY+ch+7*U
     end
     -- Last text clears the mask and pinned actions even on the short phone sheet.
@@ -1389,8 +1409,8 @@ local function paintMapFrame(root, cx, cy, w, h, U)
     dim:setFillColor(.12,.08,.045,.96)
     dim:addEventListener("touch",function() return true end)
     local leather=newVanillaImage(root,"image/texture/bg_net.jpg",cx,cy,w,h)
-    if leather then leather:setFillColor(.58,.38,.25,1) end
-    plate(root,cx,cy,w-2,h-2,5,{.28,.19,.13,.53},COPPER)
+    if leather then leather:setFillColor(.79,.74,.60,1) end
+    plate(root,cx,cy,w-2,h-2,2,{.15,.12,.08,.28},{.42,.33,.21,1})
     local edgeT=clampNum(13*U,7,15)
     local info={{cx,cy-h*.5+edgeT*.5,w,0,-1},{cx,cy+h*.5-edgeT*.5,w,0,1},
         {cx-w*.5+edgeT*.5,cy,h,90,1},{cx+w*.5-edgeT*.5,cy,h,-90,1}}
@@ -1415,16 +1435,15 @@ local function paintInspector(root, x, y, w, h, U)
     local fill = plate(root, x + w * 0.5, y + h * 0.5, w, h, 8,
         { 0.79, 0.71, 0.54, 1 }, { 0.96, 0.85, 0.60, 1 })
     fill:addEventListener("touch", function() return true end)
-    local paper = newVanillaImage(root, "image/texture/bg_paper.jpg", x + w * 0.5, y + h * 0.5, w - 3, h - 3)
-    if paper then paper:setFillColor(1.0, 0.9, 0.8, 1); paper.alpha=.40 end
-    plate(root, x + w * 0.5, y + titleH * 0.5, w, titleH, 6,
-        { 0.27, 0.18, 0.10, 1 }, { 0.60, 0.47, 0.28, 1 })
+    local paper = newVanillaImage(root,"image/texture/bg_paper_light.jpg",x+w*.5,y+h*.5,w-3,h-3)
+    if paper then paper.alpha=.93 end
+    local edge=newVanillaImage(root,"image/texture/edge_paper_wide.png",x+w*.5,y+max(4,8*U),w-2,max(8,16*U))
+    if edge then edge.alpha=.55 end
     local band=newVanillaImage(root,"image/interface/bg/name_bg.png",x+w*.5,y+titleH*.5,w,titleH)
-    if band then band:setFillColor(.55,.43,.31,.92) end
-    local seam=newVanillaImage(root,"image/texture/edge_leather.png",x+2*U,y+h*.5,h,max(3,6*U))
-    if seam then seam.rotation=90 end
-    addText(root, tr("PERK DOSSIER", "HỒ SƠ KỸ NĂNG"), x + 9, y + titleH * 0.5, clampNum(titleH * 0.58, 13, 23),
-        { ay = 0.5, color = PALE, font = fontTitle() })
+    if band then band:setFillColor(.25,.18,.10,.96) end
+    -- The native ribbon is transparent at its ends. Keep ink legible on paper.
+    addText(root,tr("Skill","Kỹ năng"),x+12*U,y+titleH*.5,clampNum(titleH*.47,13,22),
+        {ay=.5,color=INK,font=fontTitle()})
     local closeW=S.m.mobile and 48 or 26
     local closeBtn=layoutButton(root, x+w-closeW*.5-2, y+titleH*.5, closeW, S.m.mobile and titleH or titleH-5, "›", false, function()
         S.inspectorOpen = false
@@ -1551,21 +1570,41 @@ local function mobileHud(root,m)
     local menu=S.menuPage
     local inner=display.newGroup()
     hud:insert(inner);inner.x,inner.y=pad+iw*.5,pad+24
-    plate(inner,0,0,iw,48,5,RIM,COPPER)
-    local headLabel=sformat(tr("LV %d   •   %d PT","CẤP %d   •   %d Đ"),stats.level,stats.availPoints)
-    local info=sformat(tr("%d/%d spent   •   %d RUB","%d/%d đã dùng   •   %d Rúp"),stats.spentPoints,stats.totalMaxPoints,stats.rubles)
-    local tx=-iw*.5+8
-    local t1=addText(inner,headLabel,tx,-20,16,{color=CREAM,font=fontTitle()})
-    local t2=addText(inner,info,tx,1,14,{color=CREAM,font=FONT_MONO})
-    local maxW=iw-64
-    if t1.width>maxW then t1.xScale=maxW/t1.width end
-    if t2.width>maxW then t2.xScale=maxW/t2.width end
+    local avail=iw-52
+    local compact=avail<360
+    local left=-iw*.5
+    local nameW=compact and 0 or min(285,avail*.38)
+    if not compact then
+        local band=newVanillaImage(inner,"image/interface/bg/name_bg.png",left+nameW*.5,0,nameW,45)
+        if band then band:setFillColor(.30,.22,.13,1) end
+        local lane=Data.GRAPH.laneById[S.activeTree]
+        local short=SHORT_TREE[S.activeTree]
+        local name=lane and tr(lane.name.en,lane.name.vi) or tr("Skills","Kỹ năng")
+        if short and nameW<235 then name=tr(short[1],short[2]) end
+        local headline=addText(inner,name,left+8,0,19,{ay=.5,color=CREAM,font=fontTitle()})
+        if headline.width>nameW-16 then headline.xScale=(nameW-16)/headline.width end
+    end
+    local cw=avail-nameW
+    local cx=left+nameW+cw*.5
+    local bg=newVanillaImage(inner,"image/interface/bg/currency_bg3.png",cx,0,cw,44)
+    if not bg then plate(inner,cx,0,cw,44,3,RIM,COPPER) end
+    local title=sformat(tr("%d skill points","%d điểm kỹ năng"),stats.availPoints)
+    local info=sformat(tr("Lv. %d · %d/%d spent · %d RUB","Cấp %d · %d/%d đã dùng · %d Rúp"),stats.level,stats.spentPoints,stats.totalMaxPoints,stats.rubles)
+    if cw<230 then
+        info=sformat(tr("Lv.%d · %d/%d · %d RUB","C.%d · %d/%d · %d Rúp"),stats.level,stats.spentPoints,stats.totalMaxPoints,stats.rubles)
+    end
+    local t1=addTextC(inner,title,cx,-8,16,{color=CREAM,font=fontTitle()})
+    local t2=addTextC(inner,info,cx,10,13,{color=PALE,font=FONT_MONO})
+    if t1.width>cw-16 then t1.xScale=(cw-16)/t1.width end
+    if t2.width>cw-14 then t2.xScale=(cw-14)/t2.width end
     phoneButton(inner,iw*.5-24,0,48,48,"X",false,function() UI.close() end,"close")
     local yb=h-pad-foot*.5
     if menu then
         local group=display.newGroup();hud:insert(group);group.x,group.y=pad,by
         local bg=plate(group,iw*.5,bh*.5,iw,bh,5,PARCH,COPPER)
         bg:addEventListener("touch",function() return true end)
+        local menuPaper=newVanillaImage(group,"image/texture/bg_paper_light.jpg",iw*.5,bh*.5,iw-2,bh-2)
+        if menuPaper then menuPaper.alpha=.90 end
         drawMobileMenu(group,iw,bh,menu,stats)
         phoneButton(hud,pad+iw*.5,yb,iw,foot,tr("Back to map","Về bản đồ"),false,mobileBack,"back")
     else
@@ -1743,6 +1782,23 @@ function UI.setSimulatedViewport(sw, sh, notch)
     end
 end
 
+local function applySkillsEntry()
+    local m=type(_G.main)=="table" and _G.main
+    local button=m and m.button
+    local words=_G.strings
+    if type(button)~="table" or type(button.getTable)~="function" or type(words)~="table" then return end
+    local ok,def=pcall(button.getTable,button,"panel_perk")
+    local row=ok and type(def)=="table" and type(def.obj)=="table" and def.obj[2]
+    if type(row)~="table" or type(row.text)~="string" then return end
+    local current,target=words.perks,words.skills
+    -- Unknown locale/build or another mod's custom caption? Leave it alone.
+    if type(current)~="string" or type(target)~="string" or target=="" then return end
+    if row.text==current or row.text==S.skillsLabel then
+        row.text=target
+        S.skillsLabel=target
+    end
+end
+
 local function shouldInterceptWin(arg1, arg2)
     local target = (type(arg2) == "table" or type(arg2) == "string") and arg2 or arg1
     local winId = (type(target) == "table" and target.id) or target
@@ -1793,10 +1849,15 @@ function UI.init(ModAPI, dataRef, logicRef)
     MOD_REF = ModAPI
     Data = dataRef
     Logic = logicRef
+    applySkillsEntry()
 
     if MOD_REF and type(MOD_REF.onModule) == "function" then
         MOD_REF.onModule("lib.interface.ui_function", wrapInterfaceTable)
         MOD_REF.onModule("lib.interface.ui_logic", wrapInterfaceTable)
+        MOD_REF.onModule("lib.interface.main_screen.ui_game_bottom", function(result)
+            applySkillsEntry()
+            return result
+        end)
     end
     local m = type(_G.main) == "table" and _G.main or nil
     if m and type(m.interface) == "table" then
@@ -1805,6 +1866,7 @@ function UI.init(ModAPI, dataRef, logicRef)
 end
 
 function UI.onBoot()
+    applySkillsEntry()
     local m = type(_G.main) == "table" and _G.main or nil
     if m and type(m.interface) == "table" then
         wrapInterfaceTable(m.interface)
