@@ -454,6 +454,7 @@ local unpack = table.unpack or unpack
 
 local ModAPI = {
     version = "4.0",
+    loaderRevision = "1.8.1",
     platform = (system and system.getInfo and system.getInfo("platform")) or "unknown",
     gameVersion = "unknown",
     loadedMods = {},
@@ -527,6 +528,104 @@ local ModAPI = {
     _sandboxSelectPage = 1,
     _sandboxUiRegistered = false,
 }
+
+-- Automated test binaries set DAYR_TEST_MUTE=1 so live verification runs stay silent
+-- while still exercising audio handle creation, channel allocation, and fade/onComplete callbacks.
+do
+    local wantTestMute = (type(os) == "table" and type(os.getenv) == "function" and os.getenv("DAYR_TEST_MUTE") == "1")
+    if wantTestMute and not _G.__dayr_test_audio_muted then
+        _G.__dayr_test_audio_muted = true
+        if type(audio) == "table" then
+            if type(audio.setVolume) == "function" then
+                local origSetVolume = audio.setVolume
+                pcall(origSetVolume, 0)
+                for ch = 1, 32 do
+                    pcall(origSetVolume, 0, { channel = ch })
+                end
+                audio.setVolume = function(v, opts)
+                    if type(opts) == "table" then
+                        return origSetVolume(0, opts)
+                    end
+                    return origSetVolume(0)
+                end
+            end
+            if type(audio.setMaxVolume) == "function" then
+                local origSetMax = audio.setMaxVolume
+                audio.setMaxVolume = function(v, opts)
+                    if type(opts) == "table" then
+                        return origSetMax(0, opts)
+                    end
+                    return origSetMax(0)
+                end
+            end
+            if type(audio.setMinVolume) == "function" then
+                local origSetMin = audio.setMinVolume
+                audio.setMinVolume = function(v, opts)
+                    if type(opts) == "table" then
+                        return origSetMin(0, opts)
+                    end
+                    return origSetMin(0)
+                end
+            end
+            if type(audio.fade) == "function" then
+                local origFade = audio.fade
+                audio.fade = function(opts)
+                    if type(opts) ~= "table" then
+                        return origFade(opts)
+                    end
+                    local copy = {}
+                    for k, v in pairs(opts) do
+                        copy[k] = v
+                    end
+                    copy.volume = 0
+                    return origFade(copy)
+                end
+            end
+            if type(audio.play) == "function" then
+                local origPlay = audio.play
+                audio.play = function(handle, opts)
+                    pcall(audio.setVolume, 0)
+                    if type(opts) == "table" and type(opts.channel) == "number" then
+                        pcall(audio.setVolume, 0, { channel = opts.channel })
+                    end
+                    local ch, src = origPlay(handle, opts)
+                    pcall(audio.setVolume, 0)
+                    if type(ch) == "number" and ch > 0 then
+                        pcall(audio.setVolume, 0, { channel = ch })
+                    end
+                    return ch, src
+                end
+            end
+        end
+        if type(media) == "table" then
+            if type(media.setSoundVolume) == "function" then
+                local origMediaVol = media.setSoundVolume
+                pcall(origMediaVol, 0)
+                media.setSoundVolume = function()
+                    return origMediaVol(0)
+                end
+            end
+            if type(media.playSound) == "function" then
+                media.playSound = function(path, baseDir, onComplete)
+                    local cb = (type(baseDir) == "function" and baseDir) or (type(onComplete) == "function" and onComplete) or nil
+                    if cb then
+                        if type(timer) == "table" and type(timer.performWithDelay) == "function" then
+                            timer.performWithDelay(1, function() pcall(cb, { completed = true }) end)
+                        else
+                            pcall(cb, { completed = true })
+                        end
+                    end
+                    return true
+                end
+            end
+            if type(media.playEventSound) == "function" then
+                media.playEventSound = function()
+                    return true
+                end
+            end
+        end
+    end
+end
 
 local function nowTimerMs()
     if system and type(system.getTimer) == "function" then
@@ -1208,9 +1307,14 @@ end
 -- ============================================================================
 -- Shared PC + Android Custom Asset & Audio Overlay
 -- ============================================================================
+local assetFind, assetByte, assetType = string.find, string.byte, type
 local function normalizeVirtualPath(p)
-    if type(p) ~= "string" then
+    if assetType(p) ~= "string" then
         return nil
+    end
+    -- Return canonical paths untouched: this is the dominant register/bulk-load case.
+    if assetByte(p, 1) ~= 47 and not assetFind(p, "\\", 1, true) then
+        return p
     end
     local s = string.gsub(p, "\\", "/")
     s = string.gsub(s, "^/+", "")
@@ -1243,15 +1347,21 @@ local function installSharedAssetOverlay()
     local assetCacheCount = 0
 
     local function resolveAsset(virtualPath)
-        if type(virtualPath) ~= "string" then
+        if assetType(virtualPath) ~= "string" then
             return nil, nil, nil
         end
+        -- Registered keys are normalized on insert, so check the map before scanning.
         local norm = virtualPath
-        if string.find(norm, "\\", 1, true) or string.byte(norm, 1) == 47 then
+        local aliases = ModAPI._assetMap
+        local rel = aliases[norm]
+        if not rel then
+            if assetByte(norm, 1) ~= 47 and not assetFind(norm, "\\", 1, true) then
+                return nil, nil, nil
+            end
             norm = normalizeVirtualPath(norm)
+            rel = norm and aliases[norm]
+            if not rel then return nil, nil, nil end
         end
-        local rel = norm and ModAPI._assetMap[norm]
-        if not rel then return nil, nil, nil end
 
         -- Cache only registered paths so streaming vanilla tiles cannot fill the cache.
         local cache = ModAPI._assetResolveCache
@@ -1297,12 +1407,12 @@ local function installSharedAssetOverlay()
             or val == system.DocumentsDirectory
             or val == system.TemporaryDirectory
             or val == system.CachesDirectory
-            or type(val) == "userdata"
+            or assetType(val) == "userdata"
         )
     end
 
     local function rewriteDisplayArgs(origFn, a1, a2, a3, a4, a5, ...)
-        if type(a1) == "string" then
+        if assetType(a1) == "string" then
             local rel, dir = resolveAsset(a1)
             if not rel then
                 return origFn(a1, a2, a3, a4, a5, ...)
@@ -1311,7 +1421,7 @@ local function installSharedAssetOverlay()
                 return origFn(rel, dir, a3, a4, a5, ...)
             end
             return origFn(rel, dir, a2, a3, a4, a5, ...)
-        elseif type(a2) == "string" then
+        elseif assetType(a2) == "string" then
             local rel, dir = resolveAsset(a2)
             if not rel then
                 return origFn(a1, a2, a3, a4, a5, ...)
@@ -1325,7 +1435,7 @@ local function installSharedAssetOverlay()
     end
 
     system.pathForFile = function(filename, baseDir)
-        if type(filename) == "string" then
+        if assetType(filename) == "string" then
             local _, _, full = resolveAsset(filename)
             if full then
                 return full
@@ -1334,14 +1444,14 @@ local function installSharedAssetOverlay()
         return origPathForFile(filename, baseDir)
     end
 
-    if type(display) == "table" then
-        if type(display.newImage) == "function" then
+    if assetType(display) == "table" then
+        if assetType(display.newImage) == "function" then
             local origNewImage = display.newImage
             display.newImage = function(...)
                 return rewriteDisplayArgs(origNewImage, ...)
             end
         end
-        if type(display.newImageRect) == "function" then
+        if assetType(display.newImageRect) == "function" then
             local origNewImageRect = display.newImageRect
             display.newImageRect = function(...)
                 return rewriteDisplayArgs(origNewImageRect, ...)
@@ -1349,11 +1459,11 @@ local function installSharedAssetOverlay()
         end
     end
 
-    if type(graphics) == "table" then
-        if type(graphics.newImageSheet) == "function" then
+    if assetType(graphics) == "table" then
+        if assetType(graphics.newImageSheet) == "function" then
             local origNewImageSheet = graphics.newImageSheet
             graphics.newImageSheet = function(filename, ...)
-                if type(filename) == "string" then
+                if assetType(filename) == "string" then
                     local rel, dir = resolveAsset(filename)
                     if not rel then
                         return origNewImageSheet(filename, ...)
@@ -1367,10 +1477,10 @@ local function installSharedAssetOverlay()
                 return origNewImageSheet(filename, ...)
             end
         end
-        if type(graphics.newTexture) == "function" then
+        if assetType(graphics.newTexture) == "function" then
             local origNewTexture = graphics.newTexture
             graphics.newTexture = function(options)
-                if type(options) == "table" and type(options.filename) == "string" then
+                if assetType(options) == "table" and assetType(options.filename) == "string" then
                     local rel, dir = resolveAsset(options.filename)
                     if rel then
                         local copy = {}
@@ -1387,11 +1497,11 @@ local function installSharedAssetOverlay()
         end
     end
 
-    if type(audio) == "table" then
-        if type(audio.loadSound) == "function" then
+    if assetType(audio) == "table" then
+        if assetType(audio.loadSound) == "function" then
             local origLoadSound = audio.loadSound
             audio.loadSound = function(filename, baseDir)
-                if type(filename) == "string" then
+                if assetType(filename) == "string" then
                     local rel, dir = resolveAsset(filename)
                     if rel then
                         return origLoadSound(rel, dir)
@@ -1400,10 +1510,10 @@ local function installSharedAssetOverlay()
                 return origLoadSound(filename, baseDir)
             end
         end
-        if type(audio.loadStream) == "function" then
+        if assetType(audio.loadStream) == "function" then
             local origLoadStream = audio.loadStream
             audio.loadStream = function(filename, baseDir)
-                if type(filename) == "string" then
+                if assetType(filename) == "string" then
                     local rel, dir = resolveAsset(filename)
                     if rel then
                         return origLoadStream(rel, dir)
@@ -2855,13 +2965,34 @@ do
         return nativeBiomeMod and nativeBiomeMod.decode_biome_packed or nil
     end
 
+    local KNOWN_BIOME_BUILDS = { ["1.920.1.2"] = true, ["1.922.3.5"] = true }
+    local function isBiomeV5Compatible(origFn)
+        local ver = _G.CURRENT_VERSION or (type(ModAPI) == "table" and ModAPI.gameVersion)
+        if type(ver) == "string" and KNOWN_BIOME_BUILDS[ver] then
+            return true
+        end
+        if type(string.dump) == "function" and type(origFn) == "function" then
+            local okD, dumped = pcall(string.dump, origFn)
+            if okD and type(dumped) == "string" then
+                return string.find(dumped, "map_biome_v5_", 1, true) ~= nil
+                    and string.find(dumped, "partBiomeTable", 1, true) ~= nil
+                    and string.find(dumped, "isDecode", 1, true) ~= nil
+            end
+        end
+        return false
+    end
+
     ModAPI.onModule("lib.biome.biome_logic", function(biome)
         if type(biome) ~= "table" or type(biome.decode) ~= "function" then return biome end
         local originalDecode = biome.decode
+        local cachedCompat = nil
         biome._geigerOrigDecode = originalDecode
-        biome._geigerFastDecodeVer = 2
+        biome._geigerFastDecodeVer = 3
         biome.decode = function(self, tile, ...)
-            if CURRENT_VERSION ~= "1.920.1.2" or type(tile) ~= "table" or tile.id == nil then
+            if cachedCompat == nil then
+                cachedCompat = isBiomeV5Compatible(originalDecode)
+            end
+            if not cachedCompat or type(tile) ~= "table" or tile.id == nil then
                 return originalDecode(self, tile, ...)
             end
             local raw = main.file:load("lib/biome/map_biome/map_biome_v5_" .. tile.id .. ".jsn",
@@ -5761,6 +5892,20 @@ do
         end
 
         local function makeSyncVisibleSlots(headerH, cellW)
+            local function hideRows(itemTable, gm, first, last)
+                for r0 = first, last do
+                    local rowSlots = gm.rows[r0]
+                    if rowSlots then
+                        for s = 1, #rowSlots do
+                            local slot = itemTable[rowSlots[s].viewObjId]
+                            if slot and slot.isVisible ~= false then
+                                slot.isVisible = false
+                            end
+                        end
+                    end
+                end
+            end
+
             return function(wbUi, forceUpdateVisible)
                 if type(wbUi) ~= "table" or type(wbUi.itemCont) ~= "table"
                    or type(wbUi.itemCont.body) ~= "table" or type(wbUi.itemCont.body.removeSelf) ~= "function"
@@ -5792,24 +5937,26 @@ do
                     if type(gObj) == "table" and type(gObj.y) == "number" and gObj.insert then
                         local gTop = bodyY + gObj.y - gm.groupH * 0.5
                         local gBot = gTop + gm.groupH
-                        if gBot < minY or gTop > maxY then
-                            if forceUpdateVisible or gm.visibleCount > 0 then
-                                for r0 = 0, gm.maxRow0 do
-                                    local rowSlots = gm.rows[r0]
-                                    if rowSlots then
-                                        for s = 1, #rowSlots do
-                                            local slot = itemTable[rowSlots[s].viewObjId]
-                                            if slot and slot.isVisible ~= false then
-                                                slot.isVisible = false
-                                            end
-                                        end
-                                    end
-                                end
-                                gm.visibleCount = 0
-                            end
+                        -- Only visit rows in the buffered viewport and rows leaving the previous window.
+                        local first, last = 0, -1
+                        if not (gBot < minY or gTop > maxY) then
+                            first = math.max(0, math.floor((minY - gTop - headerH) / cellW) - 2)
+                            last = math.min(gm.maxRow0, math.ceil((maxY - gTop - headerH) / cellW) + 1)
+                        end
+                        local oldFirst = forceUpdateVisible and 0 or gm._windowFirst or 0
+                        local oldLast = forceUpdateVisible and gm.maxRow0 or gm._windowLast or gm.maxRow0
+                        if oldFirst < first then
+                            hideRows(itemTable, gm, oldFirst, math.min(oldLast, first - 1))
+                        end
+                        if oldLast > last then
+                            hideRows(itemTable, gm, math.max(oldFirst, last + 1), oldLast)
+                        end
+                        gm._windowFirst, gm._windowLast = first, last
+                        if first > last then
+                            gm.visibleCount = 0
                         else
                             local visInGroup = 0
-                            for r0 = 0, gm.maxRow0 do
+                            for r0 = first, last do
                                 local rowSlots = gm.rows[r0]
                                 if rowSlots then
                                     local rTop = gTop + headerH + r0 * cellW
@@ -6736,18 +6883,30 @@ do
             if type(cardTable) ~= "table" then
                 cardTable = {}
                 catCard.cardTable = cardTable
+                catCard._matCount = 0
+            elseif type(catCard._matCount) ~= "number" then
+                local n = 0
+                for _, cObj in pairs(cardTable) do
+                    if cObj and cObj.removeSelf then n = n + 1 end
+                end
+                catCard._matCount = n
             end
             local card = cardTable[slot.id]
             local wantedKey = slot.uiBuilder or slot.uiTemplateId
             if card and card.removeSelf and card._shopBuilderKey ~= nil and card._shopBuilderKey ~= wantedKey then
                 pcall(card.removeSelf, card)
                 cardTable[slot.id] = nil
+                catCard._matCount = math.max(0, (catCard._matCount or 1) - 1)
                 if shopUi and type(shopUi.cardUpdateOnTick) == "table" and shopUi.cardUpdateOnTick[catId] == card then
                     shopUi.cardUpdateOnTick[catId] = nil
                 end
                 card = nil
             end
             if not card or not card.removeSelf then
+                if card ~= nil then
+                    cardTable[slot.id] = nil
+                    catCard._matCount = math.max(0, (catCard._matCount or 1) - 1)
+                end
                 if slot.uiBuilder and type(slot.uiBuilder.createCard) == "function" then
                     card = slot.uiBuilder:createCard({ parent = catCard, shopData = slot.shopData })
                 elseif slot.uiTemplateId then
@@ -6758,6 +6917,9 @@ do
                     card.anchorY = 0
                     card._shopBuilderKey = wantedKey
                     cardTable[slot.id] = card
+                    if card.removeSelf then
+                        catCard._matCount = (catCard._matCount or 0) + 1
+                    end
                     if slot.shopData and slot.shopData.updateOnTick and shopUi and type(shopUi.cardUpdateOnTick) == "table" then
                         shopUi.cardUpdateOnTick[catId] = card
                     end
@@ -6791,6 +6953,9 @@ do
             if existing and existing.removeSelf and existing._shopBuilderKey ~= nil and existing._shopBuilderKey ~= dimKey then
                 pcall(existing.removeSelf, existing)
                 cardTable[offerId] = nil
+                if type(catCard._matCount) == "number" and catCard._matCount > 0 then
+                    catCard._matCount = catCard._matCount - 1
+                end
                 existing = nil
             end
             if existing and existing.removeSelf and type(existing.getWidth) == "function" and type(existing.getHeight) == "function" then
@@ -6845,7 +7010,15 @@ do
 
             local totalSlots = 0
             local matCount = 0
-            local catWidths = {}
+            local catWidths = perf.stats.categoryWidths
+            if type(catWidths) ~= "table" then
+                catWidths = {}
+                perf.stats.categoryWidths = catWidths
+            else
+                for k in pairs(catWidths) do
+                    catWidths[k] = nil
+                end
+            end
             local viewList = shopUi.categoryCardViewDataList or {}
             local catTable = shopUi.categoryCardTable or {}
 
@@ -6876,19 +7049,24 @@ do
                             end
                         end
                     end
-                    if type(catCard.cardTable) == "table" then
-                        for _, cObj in pairs(catCard.cardTable) do
-                            if cObj and cObj.removeSelf then
-                                matCount = matCount + 1
+                    local mc = catCard._matCount
+                    if type(mc) ~= "number" then
+                        mc = 0
+                        if type(catCard.cardTable) == "table" then
+                            for _, cObj in pairs(catCard.cardTable) do
+                                if cObj and cObj.removeSelf then
+                                    mc = mc + 1
+                                end
                             end
                         end
+                        catCard._matCount = mc
                     end
+                    matCount = matCount + mc
                 end
             end
 
             perf.stats.totalSlots = totalSlots
             perf.stats.materializedSlots = matCount
-            perf.stats.categoryWidths = catWidths
             perf.stats.syncCalls = perf.stats.syncCalls + 1
             perf.stats.lastSyncMs = nowTimerMs() - t0
             syncShopScrubberVisual(shopUi, scrollX)
@@ -7428,6 +7606,7 @@ do
                 end
 
                 if type(catCard.cardTable) == "table" then
+                    local keptMat = 0
                     for k, cObj in pairs(catCard.cardTable) do
                         if cObj and not seenIds[k] then
                             if type(cObj.removeSelf) == "function" then
@@ -7437,8 +7616,13 @@ do
                             if shopUi and type(shopUi.cardUpdateOnTick) == "table" and shopUi.cardUpdateOnTick[catId] == cObj then
                                 shopUi.cardUpdateOnTick[catId] = nil
                             end
+                        elseif cObj and cObj.removeSelf then
+                            keptMat = keptMat + 1
                         end
                     end
+                    catCard._matCount = keptMat
+                else
+                    catCard._matCount = 0
                 end
 
                 if type(display) == "table" and type(display.newRect) == "function" then
@@ -10113,6 +10297,7 @@ pub fn write_bootstrap_files(resource_dir: &Path, version_info: &GameVersionInfo
         resource_dir.join("plugin_openssl_compat.lua"),
         PLUGIN_OPENSSL_COMPAT_LUA,
     )?;
+    let _ = fs::remove_file(resource_dir.join("modloader.lu"));
     fs::write(resource_dir.join("modloader.lua"), MODLOADER_LUA)?;
 
     let mods_dir = resource_dir.join("mods");
@@ -10573,6 +10758,23 @@ mod tests {
                 assert_eq!(e.cache_fresh, Some(true));
             }
         }
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn write_bootstrap_files_removes_stale_modloader_lu_and_supports_1922() {
+        let dir = std::env::temp_dir().join(format!("dayr_bs_update_test_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("modloader.lu"), b"stale_bytecode").unwrap();
+        let ver = GameVersionInfo {
+            version: "1.922.3.5".to_string(),
+            version_code: Some(9220305),
+        };
+        write_bootstrap_files(&dir, &ver).unwrap();
+        assert!(!dir.join("modloader.lu").exists());
+        assert!(MODLOADER_LUA.contains("1.922.3.5"));
+        assert!(MODLOADER_LUA.contains("isBiomeV5Compatible"));
         let _ = fs::remove_dir_all(&dir);
     }
 }

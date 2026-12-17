@@ -623,17 +623,32 @@ def build_unsigned_apk(
             if not split_files:
                 split_files = [n for n in zsrc.namelist() if n.endswith(".apk")]
 
-            # Pick base + arm64_v8a (or armeabi_v7a) + preloadedAssets + primary en locale + mdpi
-            extra_splits: list[str] = []
-            for preferred in [
+            # Pick best ABI split + all density/locale config splits + preloadedAssets
+            abi_splits = {
                 "config.arm64_v8a.apk",
                 "config.armeabi_v7a.apk",
-                "config.en.apk",
-                "config.mdpi.apk",
-                "preloadedAssets.apk",
-            ]:
-                if preferred in split_files and preferred != base_entry_name:
-                    extra_splits.append(preferred)
+                "config.x86_64.apk",
+                "config.x86.apk",
+                "config.arm64-v8a.apk",
+                "config.armeabi-v7a.apk",
+            }
+            extra_splits: list[str] = []
+            for preferred_abi in (
+                "config.arm64_v8a.apk",
+                "config.armeabi_v7a.apk",
+                "config.x86_64.apk",
+                "config.x86.apk",
+            ):
+                if preferred_abi in split_files and preferred_abi != base_entry_name:
+                    extra_splits.append(preferred_abi)
+                    break
+            for sf in sorted(split_files):
+                if sf == base_entry_name or sf in abi_splits or sf == "preloadedAssets.apk":
+                    continue
+                if sf.endswith(".apk") and sf not in extra_splits:
+                    extra_splits.append(sf)
+            if "preloadedAssets.apk" in split_files and "preloadedAssets.apk" != base_entry_name:
+                extra_splits.append("preloadedAssets.apk")
 
             split_zips = [zipfile.ZipFile(io.BytesIO(zsrc.read(sf)), "r") for sf in extra_splits]
             try:

@@ -13632,10 +13632,10 @@
       "kind": "folder",
       "entry": "init.lua",
       "dependencies": [],
-      "total_bytes": 20683491,
+      "total_bytes": 20683492,
       "zip_path": "mod_packages/battle_decor.zip",
-      "zip_size": 20699199,
-      "zip_sha256": "783b1e6110d4a5c0f91383675b377a9e0daea205cdcca8933acd3402065ec718",
+      "zip_size": 20699201,
+      "zip_sha256": "a1fee4d48df1496a312ec46f0c597e218e4a93351d50661f79262c2a4a2cc5af",
       "files": [
         {
           "path": "assets/dune_1x1_1.png",
@@ -14185,10 +14185,10 @@
         {
           "path": "mod.json",
           "repo_path": "mods/battle_decor/mod.json",
-          "size": 253
+          "size": 254
         }
       ],
-      "game_version": "1.920.1.2",
+      "game_version": "1.920.1.2+",
       "icon": "assets/dune_1x1_1.png"
     },
     {
@@ -14263,10 +14263,10 @@
       "kind": "folder",
       "entry": "init.lua",
       "dependencies": [],
-      "total_bytes": 633931,
+      "total_bytes": 633932,
       "zip_path": "mod_packages/battle_ground.zip",
-      "zip_size": 634313,
-      "zip_sha256": "f0bfe47e3602bfa358b977636a94edb48fea814f619f6f4c5adc19e629e56ee9",
+      "zip_size": 634314,
+      "zip_sha256": "9168c611f03ed5c76b90fd1d49c30e593ba362c6098ae50f540d7d222cbeb8a4",
       "files": [
         {
           "path": "assets/battle_city.jpg",
@@ -14311,10 +14311,10 @@
         {
           "path": "mod.json",
           "repo_path": "mods/battle_ground/mod.json",
-          "size": 245
+          "size": 246
         }
       ],
-      "game_version": "1.920.1.2",
+      "game_version": "1.920.1.2+",
       "icon": "assets/battle_city.jpg"
     },
     {
@@ -14330,10 +14330,10 @@
           "id": "battle_ground"
         }
       ],
-      "total_bytes": 1054658,
+      "total_bytes": 1054659,
       "zip_path": "mod_packages/battle_prop_blend.zip",
-      "zip_size": 1056781,
-      "zip_sha256": "babd8c2f4bd6c237923020ba559757fa8e0989caf01c79574cd30b72b5458c2c",
+      "zip_size": 1056782,
+      "zip_sha256": "fba8ef24c023d4178856596fa9bc6a8ca488c68ecfa873e62ad38781a745d4c0",
       "files": [
         {
           "path": "assets/city_rock.png",
@@ -14503,10 +14503,10 @@
         {
           "path": "mod.json",
           "repo_path": "mods/battle_prop_blend/mod.json",
-          "size": 286
+          "size": 287
         }
       ],
-      "game_version": "1.920.1.2",
+      "game_version": "1.920.1.2+",
       "icon": "assets/city_rock.png"
     },
     {
@@ -14518,10 +14518,10 @@
       "kind": "folder",
       "entry": "init.lua",
       "dependencies": [],
-      "total_bytes": 487328,
+      "total_bytes": 487329,
       "zip_path": "mod_packages/battle_water.zip",
-      "zip_size": 488527,
-      "zip_sha256": "32004e12aaaebebf03a0a7164404c67b3df20d4162dc16bc037e431f9397bfcb",
+      "zip_size": 488528,
+      "zip_sha256": "70924511ecc7f94997f459f8e11d6d948ad6620df034c7e72acdfac0b0dbe598",
       "files": [
         {
           "path": "assets/water1.png",
@@ -14571,10 +14571,10 @@
         {
           "path": "mod.json",
           "repo_path": "mods/battle_water/mod.json",
-          "size": 234
+          "size": 235
         }
       ],
-      "game_version": "1.920.1.2",
+      "game_version": "1.920.1.2+",
       "icon": "assets/water1.png"
     },
     {
@@ -15162,16 +15162,16 @@
     {
       "id": "geiger_lan_coop",
       "name": "Geiger Online & LAN Co-op",
-      "version": "2.3.3",
+      "version": "2.3.4",
       "author": "VinhElysia",
       "description": "Play Day R together across 4G/5G Mobile Data & Internet (zero-app HTTPS Online Relay with 7-char Room Codes), Tailscale / ZeroTier / Radmin Virtual P2P, or local Wi-Fi / Hotspot across Windows, Android, macOS, and Linux. Features a dedicated Online/Co-op Save isolated from your Offline single-player save, Host choice to import their Offline save, Host Accept/Reject approval for friends requesting to bring their Offline save, official Day R Online map player icons, unrestricted native chat, separate per-player building loot, unrestricted ground-drop & inbox parcels, co-op battle allies, optional Room Password & Host Kick, 5-layer symmetric Mod Parity Guard, and automatic English / Vietnamese UI.",
       "kind": "folder",
       "entry": "init.lua",
       "dependencies": [],
-      "total_bytes": 483939,
+      "total_bytes": 483957,
       "zip_path": "mod_packages/geiger_lan_coop.zip",
-      "zip_size": 139609,
-      "zip_sha256": "3d2254c132c7f2e0deb377ff3f40fe21b8438053831d1129e93f3159e4cc0d60",
+      "zip_size": 139648,
+      "zip_sha256": "549d1037b615049abd18eb6816ed4e847b8cbd53cfb82aae464faee2df12aff5",
       "files": [
         {
           "path": "PLAYER_GUIDE_VI_EN.md",
@@ -15191,7 +15191,7 @@
         {
           "path": "init.lua",
           "repo_path": "mods/geiger_lan_coop/init.lua",
-          "size": 12711
+          "size": 12729
         },
         {
           "path": "lan_core.lua",
@@ -15268,16 +15268,16 @@
     {
       "id": "geiger_performance_pack",
       "name": "Geiger Performance Suite (No-Rebuild ModLoader Optimizations)",
-      "version": "1.3.1",
+      "version": "1.3.3",
       "author": "VinhElysia",
       "description": "Standalone Lua runtime optimizations for an existing Geiger install. Includes a table-driven AES-256-CBC path for the PC save encryption shim (autosave hitch on heavy mod sets drops from ~140 ms to ~20 ms, byte-identical output, self-tested at load), fast biome decoding with a Lua path for older builds, adaptive garbage collection, virtualized Workbench and Caps Shop lists, and an asset cache check. Update the mod ZIP through Geiger without rebuilding the game APK.",
       "kind": "folder",
       "entry": "init.lua",
       "dependencies": [],
-      "total_bytes": 155204,
+      "total_bytes": 158303,
       "zip_path": "mod_packages/geiger_performance_pack.zip",
-      "zip_size": 52038,
-      "zip_sha256": "11a9c2ea2c5031eb831778eda7f243249eb984a605f2d20b7be4e9adcd110d2c",
+      "zip_size": 52695,
+      "zip_sha256": "6596b7cd0aff9af5c6cd15a54b2469185c836d7fd891bc62511025121c3c8652",
       "files": [
         {
           "path": "README.md",
@@ -15297,7 +15297,7 @@
         {
           "path": "init.lua",
           "repo_path": "mods/geiger_performance_pack/init.lua",
-          "size": 14909
+          "size": 15757
         },
         {
           "path": "mod.json",
@@ -15307,12 +15307,12 @@
         {
           "path": "shop_perf.lua",
           "repo_path": "mods/geiger_performance_pack/shop_perf.lua",
-          "size": 66206
+          "size": 67693
         },
         {
           "path": "wb_perf.lua",
           "repo_path": "mods/geiger_performance_pack/wb_perf.lua",
-          "size": 31074
+          "size": 31838
         }
       ],
       "game_version": "1.920.1.2+",
@@ -15511,10 +15511,10 @@
       "kind": "folder",
       "entry": "init.lua",
       "dependencies": [],
-      "total_bytes": 15877,
+      "total_bytes": 15878,
       "zip_path": "mod_packages/living_wasteland.zip",
-      "zip_size": 7002,
-      "zip_sha256": "9b7fcef92314dae3e814126890dd534afe979240f3c177699da50ecc57430d65",
+      "zip_size": 7003,
+      "zip_sha256": "b68671a5a2162eef555ed3e490bbd1fca3766b4234cf6c28ffc9ef61f762ac3c",
       "files": [
         {
           "path": "difficulty.lua",
@@ -15534,7 +15534,7 @@
         {
           "path": "mod.json",
           "repo_path": "mods/living_wasteland/mod.json",
-          "size": 421
+          "size": 422
         },
         {
           "path": "origin.lua",
@@ -15547,7 +15547,7 @@
           "size": 4336
         }
       ],
-      "game_version": "1.920.1.2"
+      "game_version": "1.920.1.2+"
     },
     {
       "id": "mercenary_companion",
@@ -15560,8 +15560,8 @@
       "dependencies": [],
       "total_bytes": 268256,
       "zip_path": "mod_packages/mercenary_companion.zip",
-      "zip_size": 95477,
-      "zip_sha256": "1d1759229dadf4e04a22852567fa1b54ed5688caf69132908e11124104bb4273",
+      "zip_size": 95596,
+      "zip_sha256": "2fdfaf57492fd055b0eabc5671523cfb3c27b32dd0a0263257c5f200516a26db",
       "files": [
         {
           "path": "README.md",
@@ -17096,8 +17096,8 @@
       "dependencies": [],
       "total_bytes": 65248,
       "zip_path": "mod_packages/smart_navigator.zip",
-      "zip_size": 17348,
-      "zip_sha256": "4de9a22b11fe323f034b13b49f7c720e0183aa0aaf82a7686bab83dcb30ad153",
+      "zip_size": 17392,
+      "zip_sha256": "5a36f074585cb6869e3515ccff9441acc3bcc758bd55728aeaedd5cf665f3457",
       "files": [
         {
           "path": "README.md",
@@ -17126,16 +17126,16 @@
     {
       "id": "vietnamese_translation",
       "name": "Vietnamese Translation (Tiếng Việt 100%)",
-      "version": "2.1.4",
+      "version": "2.1.5",
       "author": "VinhElysia",
-      "description": "Adds Tiếng Việt (Vietnamese) with a native Vietnam flag directly into Day R's Language Settings alongside genuine English and all base languages, with instant live language switching, full Vietnamese diacritic font support, 19,830+ base game strings, and 100% Vietnamese localization for Geiger LAN Co-op, Wasteland PMC Squadmate, and all companion mods.",
+      "description": "Adds Tiếng Việt (Vietnamese) with a native Vietnam flag directly into Day R's Language Settings alongside genuine English and all base languages, with instant live language switching, full Vietnamese diacritic font support, 19,918+ base game strings, and 100% Vietnamese localization for Geiger LAN Co-op, Wasteland PMC Squadmate, and all companion mods.",
       "kind": "folder",
       "entry": "init.lua",
       "dependencies": [],
-      "total_bytes": 3003530,
+      "total_bytes": 3006069,
       "zip_path": "mod_packages/vietnamese_translation.zip",
-      "zip_size": 863375,
-      "zip_sha256": "746d8ab4e7e20329585fe4ad40f7d14df1a3fa1de3436b899b010b57a69b4900",
+      "zip_size": 867012,
+      "zip_sha256": "775b8c148743c17e31ab7502849f0c14d4fa85d142c1fb1e347a991b486469c0",
       "files": [
         {
           "path": "README.md",
@@ -17185,17 +17185,17 @@
         {
           "path": "translations/05_survival_perks_extra.json",
           "repo_path": "mods/vietnamese_translation/translations/05_survival_perks_extra.json",
-          "size": 5156
+          "size": 5747
         },
         {
           "path": "translations/06_items_full.json",
           "repo_path": "mods/vietnamese_translation/translations/06_items_full.json",
-          "size": 221932
+          "size": 227072
         },
         {
           "path": "translations/07_misc_ui_full.json",
           "repo_path": "mods/vietnamese_translation/translations/07_misc_ui_full.json",
-          "size": 306092
+          "size": 302900
         },
         {
           "path": "translations/08_cities_locations.json",

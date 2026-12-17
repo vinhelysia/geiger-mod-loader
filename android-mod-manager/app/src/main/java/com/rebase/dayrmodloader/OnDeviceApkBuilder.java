@@ -302,13 +302,26 @@ public final class OnDeviceApkBuilder {
                     return buildFromApkList(sourceFile, Collections.emptyList(), modloaderLu, mainNoGpgsLu, infiniteCaps, unlockPremium, extraNativeLibs, workDir, outSignedApk, signingMaterial, cb);
                 }
 
-                // Extract base APK + matching splits from XAPK cleanly
+                // Extract base APK + matching ABI split + all density/locale splits + preloadedAssets.apk cleanly
                 List<String> want = new ArrayList<>();
                 want.add(baseEntryName);
                 String abiSplit = pickBestAbiSplit(zf, preferredAbis);
                 if (abiSplit != null) want.add(abiSplit);
-                if (zf.getEntry("config.en.apk") != null) want.add("config.en.apk");
-                if (zf.getEntry("config.mdpi.apk") != null) want.add("config.mdpi.apk");
+                List<String> otherSplits = new ArrayList<>();
+                Enumeration<? extends ZipEntry> entries = zf.entries();
+                while (entries.hasMoreElements()) {
+                    ZipEntry ze = entries.nextElement();
+                    if (ze.isDirectory()) continue;
+                    String ename = ze.getName();
+                    if (!ename.contains("/") && ename.endsWith(".apk")
+                            && !ename.equals(baseEntryName)
+                            && !isAbiSplitEntry(ename)
+                            && !"preloadedAssets.apk".equals(ename)) {
+                        otherSplits.add(ename);
+                    }
+                }
+                Collections.sort(otherSplits);
+                want.addAll(otherSplits);
                 if (zf.getEntry("preloadedAssets.apk") != null) want.add("preloadedAssets.apk");
 
                 File baseApk = null;
@@ -337,6 +350,17 @@ public final class OnDeviceApkBuilder {
         } finally {
             deleteRecursively(stage);
         }
+    }
+
+    private static boolean isAbiSplitEntry(String name) {
+        if (name == null) return false;
+        String lower = name.toLowerCase(Locale.US);
+        return "config.arm64_v8a.apk".equals(lower)
+                || "config.armeabi_v7a.apk".equals(lower)
+                || "config.x86_64.apk".equals(lower)
+                || "config.x86.apk".equals(lower)
+                || "config.arm64-v8a.apk".equals(lower)
+                || "config.armeabi-v7a.apk".equals(lower);
     }
 
     private static String pickBestAbiSplit(ZipFile zf, String[] abis) {

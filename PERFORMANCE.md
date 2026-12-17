@@ -1,5 +1,38 @@
 # Day R heavy-mod performance setup
 
+## Windows 1.922.3.5 full-pack audit and optimization · 17 December 2026
+
+Day R `1.922.3.5` (`version_code = 9220305`) was unpacked and patched into `pc-runtime/`, updated across `Geiger-Launcher.exe` / `GeigerModManager.apk` (`v1.8.1`), `geiger_performance_pack` (`v1.3.3`), `escape_from_dayr` (`v4.4.2`), `geiger_lan_coop` (`v2.3.4`), `vietnamese_translation` (`v2.1.5`), and verified with all `34` gameplay mods plus staged `asia_world_expansion` (`35` loaded including the test probe).
+
+### Isolated Lua 5.1 parity & benchmark deltas
+
+| Component | Before | Updated | Allocation delta | Parity verified |
+| --- | ---: | ---: | ---: | --- |
+| `MODLOADER_LUA` `resolveAsset` (`v1.8.1`, 200k hits / misses / mixed) | 78.0 / 76.0 / 83.0 ms | 47.5 / 60.5 / 58.5 ms (-39.1% / -20.4% / -29.5%) | Zero extra scans on canonical paths | 800/800 path & `display.newImageRect` checks match |
+| `escape_from_dayr` `12,127`-building viewport transform (`v4.4.2`, 15 wide frames) | 211.0 ms | 46.5 ms (-78.0%) | 111,377.2 -> 120.8 KiB (-99.9%) | 930/930 rows match across wide/medium/street zoom + `onTap` IDs |
+| Workbench `makeSyncVisibleSlots` (`1,200` slots, 900 scrolls) | 29.5 ms | 13.0 ms (-55.9%) | O(window) row delta reconciliation | 1,097/1,097 slot & visibility checks match |
+| Caps Shop v2 `syncVisibleShopCards` (`180` offers, 2,000 scrolls) | 69.5 ms | 53.0 ms (-23.7%) | 562.5 -> 0.0 KiB (-100.0%) | Exact `totalSlots`, `materializedSlots`, and `categoryWidths` match |
+| `geiger_lan_coop` idle `enterFrame` (`v2.3.4`) | 1 table alloc/frame | 0 table allocs/frame | Eliminates `(ctrl.loopbackPeers or {})` while idle | Guard preserves empty-list semantics |
+
+### Live Windows `DayR.exe` `1.922.3.5` full-pack stress results
+
+Report: `outputs/mcp_tests/20261217_170215_asia_world_expansion_57154a/stress_report.json` (`157.15 s` active loop, `179.31 s` total, `8,840` frames, `9` completed multi-round battles including `depot_skirmish` and `factory_tagilla_squad_saiga`, `2` live battle Vietnamese reloads, `2` game saves, **`0` unhandled errors**, **`0` diagnostic errors**, **`0` crashes**):
+
+| Destination / Scenario | Dec 10 (`1.920.1.2`) | Dec 17 (`1.922.3.5`, `v1.8.1`) | Breakdown (`biomeDecodeMs` / `battleMs` / `p95Ms` / `privateMiB`) |
+| --- | ---: | ---: | --- |
+| Hanoi (`night`) | 958 ms | **155.4 ms** (-83.8%) | `143.3 ms` decode / `295.8 ms` battle / `21 ms` p95 / `617.6 MiB` |
+| Beijing (`urban`) | 778 ms | **72.3 ms** (-90.7%) | `63.8 ms` decode / `446.4 ms` battle / `19 ms` p95 / `649.6 MiB` |
+| Da Nang (`convoy`) | 690 ms | **101.9 ms** (-85.2%) | `90.9 ms` decode / `458.9 ms` battle / `18 ms` p95 / `604.0 MiB` |
+| Saigon (`reinf`, battle lang reload `297.5 ms`) | 197 ms | **24.0 ms** (-87.8%) | `16.4 ms` decode / `383.6 ms` battle / `18 ms` p95 / `664.1 MiB` |
+| `depot_skirmish` | — | **46.1 ms** | `32.0 ms` decode / `296.8 ms` battle / `25 ms` p95 / `735.2 MiB` |
+| `factory_tagilla_squad_saiga` | `0xFFFFFFFF` exit | **36.9 ms (PASS)** | `28.2 ms` decode / `409.4 ms` battle / `25 ms` p95 / `741.1 MiB` |
+| `mutant` | — | **14.5 ms** | `5.6 ms` decode / `461.7 ms` battle / `25 ms` p95 / `690.9 MiB` |
+| Warm repeat (`night` / `urban`, 2nd lang reload `330.1 ms`) | — | **20.2 ms / 27.5 ms** | `9.9 ms` / `17.0 ms` decode / `24–25 ms` p95 / `731.4–738.5 MiB` |
+
+Live UI & biome telemetry on `1.922.3.5`: `perfBiomeStatus = "native_v2"`, `perfAesStatus = "active"`, `43/43` world decodes native with `0` fallbacks (`outputs/mcp_tests/20261217_160332` archived metrics + `20261217_160726`/`160955` unobstructed UI screenshots), and `63/63` checks passed in `tools/dayr-autotest/run_autotest.py --mod dev_mods/escape_from_dayr` (`45` live screenshots, `0` errors). All automated test runners (`run_autotest.py`, `dayr_mod_mcp`) now mute audio by default via `DAYR_TEST_MUTE=1` (`--unmute` / `DAYR_TEST_UNMUTE=1` to re-enable). Android physical device execution and macOS/Linux hosts remain unverified on hardware.
+
+---
+
 ## Windows audit and mod update · 10 December 2026
 
 Day R 1.920.1.2 loaded 32 installed mods plus the isolated test probe. With High RAM enabled, the loader reported 31 bytecode hits and 183.6 ms for mod discovery. The test opened inventory and the shop, decoded four map destinations and entered a night battle. The settled map and battle screenshots rendered correctly. The probe recorded zero unhandled or loader errors. It did not confirm a separate camp window.

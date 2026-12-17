@@ -510,18 +510,30 @@ local function installShopV2PerformanceHooks()
         if type(cardTable) ~= "table" then
             cardTable = {}
             catCard.cardTable = cardTable
+            catCard._matCount = 0
+        elseif type(catCard._matCount) ~= "number" then
+            local n = 0
+            for _, cObj in pairs(cardTable) do
+                if cObj and cObj.removeSelf then n = n + 1 end
+            end
+            catCard._matCount = n
         end
         local card = cardTable[slot.id]
         local wantedKey = slot.uiBuilder or slot.uiTemplateId
         if card and card.removeSelf and card._shopBuilderKey ~= nil and card._shopBuilderKey ~= wantedKey then
             pcall(card.removeSelf, card)
             cardTable[slot.id] = nil
+            catCard._matCount = math.max(0, (catCard._matCount or 1) - 1)
             if shopUi and type(shopUi.cardUpdateOnTick) == "table" and shopUi.cardUpdateOnTick[catId] == card then
                 shopUi.cardUpdateOnTick[catId] = nil
             end
             card = nil
         end
         if not card or not card.removeSelf then
+            if card ~= nil then
+                cardTable[slot.id] = nil
+                catCard._matCount = math.max(0, (catCard._matCount or 1) - 1)
+            end
             if slot.uiBuilder and type(slot.uiBuilder.createCard) == "function" then
                 card = slot.uiBuilder:createCard({ parent = catCard, shopData = slot.shopData })
             elseif slot.uiTemplateId then
@@ -532,6 +544,9 @@ local function installShopV2PerformanceHooks()
                 card.anchorY = 0
                 card._shopBuilderKey = wantedKey
                 cardTable[slot.id] = card
+                if card.removeSelf then
+                    catCard._matCount = (catCard._matCount or 0) + 1
+                end
                 if slot.shopData and slot.shopData.updateOnTick and shopUi and type(shopUi.cardUpdateOnTick) == "table" then
                     shopUi.cardUpdateOnTick[catId] = card
                 end
@@ -565,6 +580,9 @@ local function installShopV2PerformanceHooks()
         if existing and existing.removeSelf and existing._shopBuilderKey ~= nil and existing._shopBuilderKey ~= dimKey then
             pcall(existing.removeSelf, existing)
             cardTable[offerId] = nil
+            if type(catCard._matCount) == "number" and catCard._matCount > 0 then
+                catCard._matCount = catCard._matCount - 1
+            end
             existing = nil
         end
         if existing and existing.removeSelf and type(existing.getWidth) == "function" and type(existing.getHeight) == "function" then
@@ -619,7 +637,15 @@ local function installShopV2PerformanceHooks()
 
         local totalSlots = 0
         local matCount = 0
-        local catWidths = {}
+        local catWidths = perf.stats.categoryWidths
+        if type(catWidths) ~= "table" then
+            catWidths = {}
+            perf.stats.categoryWidths = catWidths
+        else
+            for k in pairs(catWidths) do
+                catWidths[k] = nil
+            end
+        end
         local viewList = shopUi.categoryCardViewDataList or {}
         local catTable = shopUi.categoryCardTable or {}
 
@@ -650,19 +676,24 @@ local function installShopV2PerformanceHooks()
                         end
                     end
                 end
-                if type(catCard.cardTable) == "table" then
-                    for _, cObj in pairs(catCard.cardTable) do
-                        if cObj and cObj.removeSelf then
-                            matCount = matCount + 1
+                local mc = catCard._matCount
+                if type(mc) ~= "number" then
+                    mc = 0
+                    if type(catCard.cardTable) == "table" then
+                        for _, cObj in pairs(catCard.cardTable) do
+                            if cObj and cObj.removeSelf then
+                                mc = mc + 1
+                            end
                         end
                     end
+                    catCard._matCount = mc
                 end
+                matCount = matCount + mc
             end
         end
 
         perf.stats.totalSlots = totalSlots
         perf.stats.materializedSlots = matCount
-        perf.stats.categoryWidths = catWidths
         perf.stats.syncCalls = perf.stats.syncCalls + 1
         perf.stats.lastSyncMs = nowTimerMs() - t0
         syncShopScrubberVisual(shopUi, scrollX)
@@ -1202,6 +1233,7 @@ local function installShopV2PerformanceHooks()
             end
 
             if type(catCard.cardTable) == "table" then
+                local keptMat = 0
                 for k, cObj in pairs(catCard.cardTable) do
                     if cObj and not seenIds[k] then
                         if type(cObj.removeSelf) == "function" then
@@ -1211,8 +1243,13 @@ local function installShopV2PerformanceHooks()
                         if shopUi and type(shopUi.cardUpdateOnTick) == "table" and shopUi.cardUpdateOnTick[catId] == cObj then
                             shopUi.cardUpdateOnTick[catId] = nil
                         end
+                    elseif cObj and cObj.removeSelf then
+                        keptMat = keptMat + 1
                     end
                 end
+                catCard._matCount = keptMat
+            else
+                catCard._matCount = 0
             end
 
             if type(display) == "table" and type(display.newRect) == "function" then

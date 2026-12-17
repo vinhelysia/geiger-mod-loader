@@ -238,6 +238,20 @@ local function installWorkbenchPerformanceHooks()
     end
 
     local function makeSyncVisibleSlots(headerH, cellW)
+        local function hideRows(itemTable, gm, first, last)
+            for r0 = first, last do
+                local rowSlots = gm.rows[r0]
+                if rowSlots then
+                    for s = 1, #rowSlots do
+                        local slot = itemTable[rowSlots[s].viewObjId]
+                        if slot and slot.isVisible ~= false then
+                            slot.isVisible = false
+                        end
+                    end
+                end
+            end
+        end
+
         return function(wbUi, forceUpdateVisible)
             if type(wbUi) ~= "table" or type(wbUi.itemCont) ~= "table"
                or type(wbUi.itemCont.body) ~= "table" or type(wbUi.itemCont.body.removeSelf) ~= "function"
@@ -269,24 +283,26 @@ local function installWorkbenchPerformanceHooks()
                 if type(gObj) == "table" and type(gObj.y) == "number" and gObj.insert then
                     local gTop = bodyY + gObj.y - gm.groupH * 0.5
                     local gBot = gTop + gm.groupH
-                    if gBot < minY or gTop > maxY then
-                        if forceUpdateVisible or gm.visibleCount > 0 then
-                            for r0 = 0, gm.maxRow0 do
-                                local rowSlots = gm.rows[r0]
-                                if rowSlots then
-                                    for s = 1, #rowSlots do
-                                        local slot = itemTable[rowSlots[s].viewObjId]
-                                        if slot and slot.isVisible ~= false then
-                                            slot.isVisible = false
-                                        end
-                                    end
-                                end
-                            end
-                            gm.visibleCount = 0
-                        end
+                    -- Only visit rows in the buffered viewport and rows leaving the previous window.
+                    local first, last = 0, -1
+                    if not (gBot < minY or gTop > maxY) then
+                        first = math.max(0, math.floor((minY - gTop - headerH) / cellW) - 2)
+                        last = math.min(gm.maxRow0, math.ceil((maxY - gTop - headerH) / cellW) + 1)
+                    end
+                    local oldFirst = forceUpdateVisible and 0 or gm._windowFirst or 0
+                    local oldLast = forceUpdateVisible and gm.maxRow0 or gm._windowLast or gm.maxRow0
+                    if oldFirst < first then
+                        hideRows(itemTable, gm, oldFirst, math.min(oldLast, first - 1))
+                    end
+                    if oldLast > last then
+                        hideRows(itemTable, gm, math.max(oldFirst, last + 1), oldLast)
+                    end
+                    gm._windowFirst, gm._windowLast = first, last
+                    if first > last then
+                        gm.visibleCount = 0
                     else
                         local visInGroup = 0
-                        for r0 = 0, gm.maxRow0 do
+                        for r0 = first, last do
                             local rowSlots = gm.rows[r0]
                             if rowSlots then
                                 local rTop = gTop + headerH + r0 * cellW

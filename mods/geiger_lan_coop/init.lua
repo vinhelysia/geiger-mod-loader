@@ -1,4 +1,4 @@
--- Geiger Online & LAN Co-op (geiger_lan_coop v2.3.3)
+-- Geiger Online & LAN Co-op (geiger_lan_coop v2.3.4)
 -- Authentic Day R Online mechanics over 4G/5G HTTPS Relay, Tailscale/ZeroTier/Radmin P2P, and Wi-Fi / LAN across Windows, Android, macOS, and Linux.
 -- Features:
 --   - Exact vanilla Day R Online map player icons (playerOnline + green party range + speech bubbles + Global Map pins)
@@ -170,7 +170,7 @@ if type(Runtime) == "table" and type(Runtime.addEventListener) == "function" the
             and (not view.isOpen)
             and (not ctrl.scanUdp)
             and (not ctrl.toastText)
-            and (#(ctrl.loopbackPeers or {}) == 0)
+            and (not ctrl.loopbackPeers or #ctrl.loopbackPeers == 0)
         if not isIdle then
             ctrl.tick()
             if frameCounter % 15 == 0 then

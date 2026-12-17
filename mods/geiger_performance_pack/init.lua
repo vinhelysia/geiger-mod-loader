@@ -6,8 +6,8 @@ if not ModAPI then
 end
 
 local MOD_ID = "geiger_performance_pack"
-local MOD_VERSION = "1.3.1"
-local MOD_BIOME_VER = 4
+local MOD_VERSION = "1.3.3"
+local MOD_BIOME_VER = 5
 local MOD_GC_VER = 1
 local MAX_ASSET_CACHE_ENTRIES = 8192
 
@@ -176,13 +176,34 @@ do
         return nativeDecodeFn
     end
 
+    local KNOWN_BIOME_BUILDS = {
+        ["1.920.1.2"] = true,
+        ["1.922.3.5"] = true,
+    }
+
+    local function isBiomeV5Compatible(origFn)
+        local gVer = _G.CURRENT_VERSION or (type(ModAPI) == "table" and ModAPI.gameVersion) or nil
+        if type(gVer) == "string" and KNOWN_BIOME_BUILDS[gVer] then
+            return true
+        end
+        if type(string.dump) == "function" and type(origFn) == "function" then
+            local okD, dumped = pcall(string.dump, origFn)
+            if okD and type(dumped) == "string" then
+                return string.find(dumped, "map_biome_v5_", 1, true) ~= nil
+                    and string.find(dumped, "partBiomeTable", 1, true) ~= nil
+                    and string.find(dumped, "isDecode", 1, true) ~= nil
+            end
+        end
+        return false
+    end
+
     local function installFastBiomeModule(biome)
         if type(biome) ~= "table" or type(biome.decode) ~= "function" then
             return biome
         end
         local curVer = rawget(biome, "_geigerFastDecodeVer")
-        if type(curVer) == "number" and (curVer >= MOD_BIOME_VER or (curVer == 2 and getNativeDecodePacked())) then
-            suite.status.biome = "active_v" .. tostring(curVer)
+        if type(curVer) == "number" and curVer >= MOD_BIOME_VER then
+            suite.status.biome = getNativeDecodePacked() and "native_v2" or ("lua_v" .. tostring(curVer))
             return biome
         end
         -- Preserve raw pre-patch decoder across future hot-upgrades
@@ -190,6 +211,7 @@ do
             biome._geigerOrigDecode = biome.decode
         end
         local baseDecode = biome._geigerOrigDecode
+        local cachedCompat = nil
         local jsonMod = nil
         local function getJson()
             if jsonMod ~= nil then return jsonMod end
@@ -200,9 +222,11 @@ do
             return jsonMod
         end
         biome.decode = function(self, tile, ...)
-            local gVer = _G.CURRENT_VERSION or (type(ModAPI) == "table" and ModAPI.gameVersion) or nil
+            if cachedCompat == nil then
+                cachedCompat = isBiomeV5Compatible(baseDecode)
+            end
             local gMain = _G.main
-            if (gVer ~= nil and gVer ~= "1.920.1.2")
+            if not cachedCompat
                 or type(tile) ~= "table"
                 or tile.id == nil
                 or not (gMain and gMain.file and gMain.file.load)

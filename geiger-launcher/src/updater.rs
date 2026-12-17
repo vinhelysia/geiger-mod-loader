@@ -1141,6 +1141,7 @@ where
     let res_dir = out_dir.join("Resources");
     bootstrap::write_bootstrap_files(&res_dir, &version_info)?;
     fs::write(res_dir.join("dayr_patched.car"), &patched_car)?;
+    let _ = bootstrap::refresh_runtime_scripts(&res_dir);
 
     let (files_written, bytes_written) = if skip_assets {
         (0usize, 0u64)

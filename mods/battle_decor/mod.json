@@ -2,7 +2,7 @@
   "id": "battle_decor",
   "name": "Battle Decor",
   "version": "1.0.1",
-  "game_version": "1.920.1.2",
+  "game_version": "1.920.1.2+",
   "description": "Painted forest, swamp, dune, wasteland, wood and paving decorations for wasteland tactical battle maps.",
   "entry": "init.lua"
 }

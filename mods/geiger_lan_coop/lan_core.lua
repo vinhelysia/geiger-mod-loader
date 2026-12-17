@@ -1,4 +1,4 @@
--- Geiger LAN Co-op Core Engine (geiger_lan_coop v2.3.3)
+-- Geiger LAN Co-op Core Engine (geiger_lan_coop v2.3.4)
 -- Cross-platform Lua 5.1 non-blocking TCP/UDP transport, zero-config auto-identity,
 -- mod parity check, dedicated Online/Co-op Save isolation & Host-approved Offline Save import,
 -- separate per-player loot & atomic Host Vault sync,
@@ -12,7 +12,7 @@ local sbyte, schar, sfind, sformat, sgmatch, sgsub, slower, ssub, supper =
     string.byte, string.char, string.find, string.format, string.gmatch, string.gsub, string.lower, string.sub, string.upper
 local tconcat, tremove, tsort = table.concat, table.remove, table.sort
 
-M.VERSION = "2.3.3"
+M.VERSION = "2.3.4"
 M.PROTOCOL_VERSION = 2
 M.DEFAULT_TCP_PORT = 47895
 M.DEFAULT_UDP_PORT = 47896
