@@ -1,5 +1,5 @@
 -- =============================================================================
--- Realistic Caliber Overhaul (realistic_calibers) v1.1.0
+-- Realistic Caliber Overhaul (realistic_calibers) v1.1.1
 -- Target: 1.920.1.2+ (Windows PC & Geiger Offline, ModLoader v4.0, Lua 5.1)
 -- Author: VinhElysia
 -- =============================================================================
@@ -31,7 +31,7 @@ end
 
 local unpack = table.unpack or unpack
 local MOD_ID = "realistic_calibers"
-local MOD_VERSION = "1.1.0"
+local MOD_VERSION = "1.1.1"
 
 -- =============================================================================
 -- 0. WORKBENCH & BLUEPRINT PERFORMANCE FALLBACK (Idempotent with ModLoader v4.0+)
@@ -1304,6 +1304,8 @@ local RECIPE_TO_AMMO = {}
 local BASE_VANILLA_ACTIVE = {
     crossbow_ammo = true,
     homemade_gun_ammo = true,
+    homemade_rifle_ammo = true,
+    rocket_launcher_ammo = true,
     rpg7_ammo = true,
 }
 
@@ -1484,6 +1486,13 @@ do
         icicle = true,
     }
 
+    local function isManagedOrModAmmoId(id)
+        if type(id) ~= "string" or IGNORED_PSEUDO_AMMO[id] then return false end
+        if CALIBER_BY_AMMO[id] then return true end
+        if id:find("^ammo_") or id:find("_ammo$") then return true end
+        return false
+    end
+
     local function hasTagInEntry(entry, tagName)
         if type(entry) ~= "table" then return false end
         if type(entry.tagTable) == "table" and entry.tagTable[tagName] then
@@ -1648,12 +1657,12 @@ do
     local function syncItemAndShellVisibility(active)
         local hidden = {}
 
-        -- 1. Retained ammo table (covers both our 31 calibers AND any custom ammo from other mods!)
+        -- 1. Retained ammo table (covers only managed firearm calibers / custom ammo, never pseudo/event ammo)
         local ammoList = STATE.retained.ammoList
         if type(ammoList) == "table" then
             for i = 1, #ammoList do
                 local entry = ammoList[i]
-                if type(entry) == "table" and type(entry.id) == "string" then
+                if type(entry) == "table" and type(entry.id) == "string" and isManagedOrModAmmoId(entry.id) then
                     local aid = entry.id
                     local isUsed = (active[aid] == true)
                     if isUsed then
@@ -1697,7 +1706,7 @@ do
                 for _, obj in pairs(all) do
                     if type(obj) == "table" and type(obj.id) == "string" then
                         local t = type(obj.tagTable) == "table" and obj.tagTable or nil
-                        if CALIBER_BY_AMMO[obj.id] or (t and t.ammo) or obj.template == "ammo" then
+                        if isManagedOrModAmmoId(obj.id) then
                             if active[obj.id] then
                                 obj.isHideUI = nil
                             else
@@ -1828,13 +1837,6 @@ do
                 patchWorkbenchList(liveWb.recipeList)
             end
         end
-    end
-
-    local function isManagedOrModAmmoId(id)
-        if type(id) ~= "string" then return false end
-        if CALIBER_BY_AMMO[id] then return true end
-        if id:find("^ammo_") or id:find("_ammo$") then return true end
-        return false
     end
 
     local function syncTradersAndShop(active)

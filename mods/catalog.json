@@ -351,7 +351,7 @@
     {
       "id": "asia_world_expansion",
       "name": "East & Southeast Asia World Expansion (16x18)",
-      "version": "1.7.5",
+      "version": "1.7.6",
       "author": "VinhElysia",
       "description": "CurseForge-style 16x18 East & Southeast Asia expansion modpack requiring Vietnam Z111 & Resistance Arsenal (vn_z111_arsenal >= 1.1.0), China PLA & Norinco 5.8x42mm Arsenal (cn_pla_arsenal >= 1.1.0), Asian Motorbikes, Trucks & Rivercraft (asia_regional_vehicles >= 1.0.0), and Cao Sao Vang & Vietnamese Field Medicine (vn_medical_and_rations >= 1.0.0). Extends vanilla Day R Russia/Siberia seamlessly across Mongolia, China, Vietnam, Laos, Cambodia, and Thailand with 3,890 balanced cities, 17 unique 1-of-1 Asian architectural landmarks, 100+ automated river-crossing bridges, 18 checkpoints, 24 marauder camps, 12 Bandit Fortresses, 24 Old Man & world encounters, 13 differentiated regional Survivor Bases with Z111/PLA traders, regional vehicles, and Vietnamese apothecary crates, live EN/VI switching, interactive Trans-Asian Railway, and O(1) runtime optimizations.",
       "kind": "folder",
@@ -374,10 +374,10 @@
           "min_version": "1.0.0"
         }
       ],
-      "total_bytes": 58216052,
+      "total_bytes": 58216367,
       "zip_path": "mod_packages/asia_world_expansion.zip",
-      "zip_size": 50712004,
-      "zip_sha256": "31bd0a6760b86fd314f33444d8982c81507483bb2e251305796f1c6077153fd2",
+      "zip_size": 50712084,
+      "zip_sha256": "4484843fbea61cf9262569fb37775dc6ea4cc814948f7b556cef13054ff8708f",
       "files": [
         {
           "path": "README.md",
@@ -13612,7 +13612,7 @@
         {
           "path": "init.lua",
           "repo_path": "mods/asia_world_expansion/init.lua",
-          "size": 155887
+          "size": 156202
         },
         {
           "path": "mod.json",
@@ -16106,16 +16106,16 @@
     {
       "id": "realistic_calibers",
       "name": "Realistic Caliber Overhaul",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "author": "VinhElysia",
       "description": "Re-chambers all vanilla and real-world event firearms to their authentic real-world calibers (9x18mm Makarov, 7.62x25mm Tokarev, 7.62x38mmR Nagant, 7.63x25mm Mauser, .32 ACP, 9x19mm, .50 AE, 12.7x55mm, 23x75mmR KS-23, 5.45x39mm, 7.62x39mm, 9x39mm, 5.8x42mm, 7.62x54mmR, 12.7x108mm, 10.75x58mmR Berdan, and more). Unifies 31 real-world calibers across all weapon mods (including VN Z111 & CN PLA Arsenals and Asia World Expansion) with automatic dynamic visibility and regional trader awareness.",
       "kind": "folder",
       "entry": "init.lua",
       "dependencies": [],
-      "total_bytes": 1236714,
+      "total_bytes": 1236813,
       "zip_path": "mod_packages/realistic_calibers.zip",
-      "zip_size": 1112910,
-      "zip_sha256": "75d1f1c3907efe4166baccd4b886a95757aa65a26560e4bf041b128a2e1aaa7a",
+      "zip_size": 1112932,
+      "zip_sha256": "bfbd50b3600a0005a5614b54b0d64379e5d534c639eea4db3280d9c582ce80ac",
       "files": [
         {
           "path": "README.md",
@@ -16390,7 +16390,7 @@
         {
           "path": "init.lua",
           "repo_path": "mods/realistic_calibers/init.lua",
-          "size": 163659
+          "size": 163758
         },
         {
           "path": "mod.json",

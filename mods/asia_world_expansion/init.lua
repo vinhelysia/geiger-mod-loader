@@ -1060,6 +1060,14 @@ ModAPI.onModule("lib.base_npc.obj_list.base_npc_list", function(nl)
                 questLevelLimit = { b.questMin, 100 },
                 tagList = { "base_tag" },
                 addQuestCategory = { { id = "emba_bar_quest" } },
+                npcEventList = {
+                    "halloween_frightening",
+                    "halloween_minion_2023_1",
+                    "post_halloween_frightening",
+                    "new_year_helper_2023_3_3",
+                    "ny_gifting",
+                    "post_ny_gifting",
+                },
                 npcRedirectTable = { base_guard = b.guard },
                 questEventRangeMult = {
                     ambush = 70, bandit_camp = 70, bury_rad = 70, camp_defence = 70,
@@ -4232,6 +4240,6 @@ ModAPI.onGameBoot(function()
     if ModAPI and ModAPI.log then
         local nBases = #(BASE_DATA.bases or {})
         local nLandmarks = #(LANDMARK_DATA.landmarks or {})
-        ModAPI.log("[" .. MOD_ID .. "] v" .. "1.7.5" .. " active: 16x18 world (288 tiles), " .. tostring(CITY_COUNT) .. " cities, " .. tostring(nBases) .. " bases, " .. tostring(nLandmarks) .. " landmarks (" .. detectLanguage() .. ", strings=" .. tostring(nStr) .. ")")
+        ModAPI.log("[" .. MOD_ID .. "] v" .. "1.7.6" .. " active: 16x18 world (288 tiles), " .. tostring(CITY_COUNT) .. " cities, " .. tostring(nBases) .. " bases, " .. tostring(nLandmarks) .. " landmarks (" .. detectLanguage() .. ", strings=" .. tostring(nStr) .. ")")
     end
 end)
