@@ -1,5 +1,31 @@
 # Day R heavy-mod performance setup
 
+## Perf pack 1.4.0 and World Terrain Blend 1.0.2 tuning · 18 December 2026
+
+`geiger_performance_pack` `v1.4.0` adds stepped GC for the battle `collectgarbage("collect")` (`gc_perf.lua`), memoized map tile updates (`map_perf.lua`, key includes tile id, part, qx, qy, atlas, filter and season), a native AES-256-CBC encrypt path (`plugin.geiger_native.aes256_cbc_encrypt`, self-tested byte-identical to the shim on lengths 0/1/15/16/17 and to the shim-verified T-table path on 4096/16384; the first version tested 65536 bytes against the slow shim and cost ~210 ms of boot, now 40.7 ms in run `..205518_00a96c`) and an opt-in timing probe (`DAYR_GEIGER_PERF_PROBE=1`, `_G.GEIGER_PERF_PROBE` or `Documents/geiger_perf_probe.flag`). Kill switches via `_G.GEIGER_PERF_DISABLE`: `gc_collect`, `map_memo`, `aes`, `aes_native`. `world_terrain_blend` can be forced with `DAYR_WTB_QUALITY=high|lite|vanilla|auto` (logs `source=env`).
+
+Measured with `tools/dayr-autotest/stress_full_pack.py --seconds 150` (35 mods, 0 unhandled, 0 diagnostic errors in every run):
+
+| Metric | Baseline (`..181342_f5130e` / `..181715_f003b8`) | Final (`..204031_51b94f` / `..204921_5d4f24`) |
+| --- | ---: | ---: |
+| Median `battleMs` | 337.5 / 275.5 (mean 306.5) | 147.5 / 152.5 (mean 150.0) |
+| `p95Ms` (max over battles) | 18 / 19 | 18 / 19 |
+| `worstMs` (max) | 528.8 / 619.4 | 311.3 / 278.1 |
+| `privateMiB` (max) | 753.1 / 736.5 | 723.0 / 723.6 |
+| Save (`game.save`) | about 24-26 ms | about 5 ms (probe run `..203655_2d012c`) |
+| Battle GC collect | 89-185 ms | 4 ms stepped (live) |
+| Quest arrow (`getArrowDataList`) | 131.6 ms total per run, max 0.3 ms per call, 0.4 ms per frame | unchanged, per-frame memo skipped by its gate |
+
+One extra final-configuration run (`..204338_d0b9a8`) showed `p95Ms` 24-29 from its first battle on and median `battleMs` 157.95; the next identical run returned to 17-19, so it is treated as host noise, not a regression.
+
+WTB tiers (`..202331_1cab30` lite, `..30a4b0` vanilla, default high in the rest): each logs the requested quality; lite renders blended terrain, vanilla loads with no errors but its `03_world_hanoi.png` was covered by the daily-reward popup. Two earlier vanilla runs aborted with a harness `[Errno 22]` after the first battle.
+
+On Android `gc_perf.lua` doubles its per-frame slice to 3 ms (`system.getInfo("platform") == "android"`), because automatic GC stays paused between slices until the deferred cycle ends; every cycle now logs `gc_collect: deferred cycle done in N frames, W ms wall, G ms GC work`. On the PC host a cycle took 57-139 frames, 0.97-2.66 s wall and 92-215 ms of GC work (run `..20261219_013840_96f4d4`). The Android path is untested on a device; the stock 1.922.3.5 XAPK `resource.car` is byte-identical to `dayr_patched.car` for `lib.battle.battle_master` and `lib.map.map`, so both hooks match there. Post-guard PC runs (`..013840_96f4d4`, `..014044_605a21`) were taken while another game used ~40% CPU; an A/B run of the pre-guard file under the same load (`..014303_6e8ed3`) landed in the same battleMs range, so those runs are not comparable to the table above.
+
+The native AES export exists only in a locally built `pc-runtime/plugin_geiger_native.dll`; installs that use the DLL embedded in `geiger-launcher/assets` stay on the Lua T-table path until the launcher is rebuilt with the new DLL.
+
+---
+
 ## Windows 1.922.3.5 full-pack audit and optimization · 17 December 2026
 
 Day R `1.922.3.5` (`version_code = 9220305`) was unpacked and patched into `pc-runtime/`, updated across `Geiger-Launcher.exe` / `GeigerModManager.apk` (`v1.8.1`), `geiger_performance_pack` (`v1.3.3`), `escape_from_dayr` (`v4.4.2`), `geiger_lan_coop` (`v2.3.4`), `vietnamese_translation` (`v2.1.5`), and verified with all `34` gameplay mods plus staged `asia_world_expansion` (`35` loaded including the test probe).

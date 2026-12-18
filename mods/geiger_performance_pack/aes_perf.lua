@@ -4,6 +4,9 @@
 -- This module computes the same bytes with 32-bit T-tables and native plugin.bit.
 -- It installs only over the PC shim, only after a self-test against the shim, and
 -- any runtime error falls back to the shim for the rest of the session.
+-- Encrypt additionally uses plugin.geiger_native.aes256_cbc_encrypt when present
+-- and byte-identical to the shim on lengths 0,1,15,16,17 and to the self-tested
+-- T-table path on 4096 and 16384.
 
 return function(ModAPI, logPerf)
     local okBit, bit = pcall(require, "plugin.bit")
@@ -295,7 +298,63 @@ return function(ModAPI, logPerf)
     if not okT then return nil, "selftest_error:" .. tostring(passed) end
     if not passed then return nil, "selftest_failed:" .. tostring(detail) end
 
-    local stats = { enc = 0, dec = 0, fallbacks = 0, encMs = 0, decMs = 0 }
+    -- Optional native AES-256-CBC encrypt (plugin.geiger_native). Used only after
+    -- a byte-identical self-test against the shim; kill switch aes_native.
+    local nativeEnc = nil
+    local nativeStatus = "off"
+    do
+        local gDisable = rawget(_G, "GEIGER_PERF_DISABLE")
+        if type(gDisable) == "table" and gDisable.aes_native then
+            nativeStatus = "disabled_by_flag"
+        else
+            local okN, plugin = pcall(require, "plugin.geiger_native")
+            if okN and type(plugin) == "table" and type(plugin.aes256_cbc_encrypt) == "function" then
+                local fn = plugin.aes256_cbc_encrypt
+                local nkey = randBytes(32, 29)
+                local niv = randBytes(16, 31)
+                local same = true
+                -- Short inputs are checked against the shim itself. Long inputs are
+                -- checked against fastEncrypt, which selfTest() already proved
+                -- byte-identical to the shim: running the shim on 64 KB cost ~210 ms
+                -- of boot time.
+                local lens = { 0, 1, 15, 16, 17, 4096, 16384 }
+                for li = 1, #lens do
+                    local pt = randBytes(lens[li], 500 + li)
+                    local okE, got = pcall(fn, pt, nkey, niv)
+                    local want
+                    if lens[li] <= 17 then
+                        want = origEncrypt(cipher, pt, nkey, niv)
+                    else
+                        want = fastEncrypt(pt, nkey, niv)
+                    end
+                    if not okE or got ~= want then
+                        same = false
+                        break
+                    end
+                end
+                if same then
+                    local pt = randBytes(33, 777)
+                    local okE, got = pcall(fn, pt, randBytes(20, 41), nil)
+                    if not okE or got ~= origEncrypt(cipher, pt, randBytes(20, 41), nil) then
+                        same = false
+                    end
+                end
+                if same then
+                    nativeEnc = fn
+                    nativeStatus = "active"
+                else
+                    nativeStatus = "selftest_failed"
+                end
+            else
+                nativeStatus = "no_native_aes"
+            end
+        end
+        if type(logPerf) == "function" then
+            pcall(logPerf, "aes: native encrypt " .. nativeStatus)
+        end
+    end
+
+    local stats = { enc = 0, dec = 0, fallbacks = 0, encMs = 0, decMs = 0, nativeEnc = 0, native = nativeStatus }
     local disabled = false
     local clock = os.clock
 
@@ -312,7 +371,19 @@ return function(ModAPI, logPerf)
             if data == nil then data = "" end
             if type(data) == "string" and (key == nil or type(key) == "string") and (iv == nil or type(iv) == "string") then
                 local t0 = clock()
-                local ok, res = pcall(fastEncrypt, data, key or "", iv)
+                local ok, res
+                if nativeEnc then
+                    ok, res = pcall(nativeEnc, data, key or "", iv)
+                    if ok and type(res) == "string" then
+                        stats.nativeEnc = stats.nativeEnc + 1
+                    else
+                        nativeEnc = nil
+                        stats.native = "runtime_failed"
+                        ok, res = pcall(fastEncrypt, data, key or "", iv)
+                    end
+                else
+                    ok, res = pcall(fastEncrypt, data, key or "", iv)
+                end
                 if ok and type(res) == "string" then
                     stats.enc = stats.enc + 1
                     stats.encMs = stats.encMs + (clock() - t0) * 1000

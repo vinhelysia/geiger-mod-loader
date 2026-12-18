@@ -712,6 +712,153 @@ pub fn astar_grid_detour(
     Some((path, reached_exact))
 }
 
+// ---------------------------------------------------------------------------
+// AES-256-CBC encrypt with PKCS#7 padding, matching pc-runtime/Resources/
+// plugin_openssl_compat.lua: key zero-padded or truncated to 32 bytes, IV
+// zero-padded or truncated to 16 bytes. No external crates; S-box is derived
+// at compile time (GF(2^8) inverse + affine map) rather than typed in.
+// ---------------------------------------------------------------------------
+
+const fn gf_mul(mut a: u8, mut b: u8) -> u8 {
+    let mut p = 0u8;
+    let mut i = 0;
+    while i < 8 {
+        if b & 1 != 0 {
+            p ^= a;
+        }
+        let hi = a & 0x80;
+        a <<= 1;
+        if hi != 0 {
+            a ^= 0x1b;
+        }
+        b >>= 1;
+        i += 1;
+    }
+    p
+}
+
+const fn build_sbox() -> [u8; 256] {
+    let mut out = [0u8; 256];
+    let mut x = 0usize;
+    while x < 256 {
+        // x^254 = x^2 * x^4 * ... * x^128 is the multiplicative inverse (0 maps to 0).
+        let mut sq = gf_mul(x as u8, x as u8);
+        let mut inv = 1u8;
+        let mut k = 0;
+        while k < 7 {
+            inv = gf_mul(inv, sq);
+            sq = gf_mul(sq, sq);
+            k += 1;
+        }
+        out[x] = inv
+            ^ inv.rotate_left(1)
+            ^ inv.rotate_left(2)
+            ^ inv.rotate_left(3)
+            ^ inv.rotate_left(4)
+            ^ 0x63;
+        x += 1;
+    }
+    out
+}
+
+static AES_SBOX: [u8; 256] = build_sbox();
+
+const AES256_ROUNDS: usize = 14;
+
+fn aes256_expand_key(key: &[u8; 32]) -> [u8; 16 * (AES256_ROUNDS + 1)] {
+    let mut w = [0u8; 16 * (AES256_ROUNDS + 1)];
+    w[..32].copy_from_slice(key);
+    let mut rcon = 1u8;
+    let mut i = 8usize;
+    while i < 4 * (AES256_ROUNDS + 1) {
+        let mut t = [w[4 * (i - 1)], w[4 * (i - 1) + 1], w[4 * (i - 1) + 2], w[4 * (i - 1) + 3]];
+        if i % 8 == 0 {
+            t = [
+                AES_SBOX[t[1] as usize] ^ rcon,
+                AES_SBOX[t[2] as usize],
+                AES_SBOX[t[3] as usize],
+                AES_SBOX[t[0] as usize],
+            ];
+            rcon = gf_mul(rcon, 2);
+        } else if i % 8 == 4 {
+            t = [
+                AES_SBOX[t[0] as usize],
+                AES_SBOX[t[1] as usize],
+                AES_SBOX[t[2] as usize],
+                AES_SBOX[t[3] as usize],
+            ];
+        }
+        for j in 0..4 {
+            w[4 * i + j] = w[4 * (i - 8) + j] ^ t[j];
+        }
+        i += 1;
+    }
+    w
+}
+
+fn aes256_encrypt_block(block: &mut [u8; 16], w: &[u8; 16 * (AES256_ROUNDS + 1)]) {
+    for i in 0..16 {
+        block[i] ^= w[i];
+    }
+    for round in 1..=AES256_ROUNDS {
+        let mut sub = [0u8; 16];
+        for i in 0..16 {
+            sub[i] = AES_SBOX[block[i] as usize];
+        }
+        // ShiftRows on column-major state: byte index = row + 4 * column.
+        let mut sh = [0u8; 16];
+        for c in 0..4 {
+            for r in 0..4 {
+                sh[r + 4 * c] = sub[r + 4 * ((c + r) % 4)];
+            }
+        }
+        if round != AES256_ROUNDS {
+            for c in 0..4 {
+                let a0 = sh[4 * c];
+                let a1 = sh[4 * c + 1];
+                let a2 = sh[4 * c + 2];
+                let a3 = sh[4 * c + 3];
+                sh[4 * c] = gf_mul(a0, 2) ^ gf_mul(a1, 3) ^ a2 ^ a3;
+                sh[4 * c + 1] = a0 ^ gf_mul(a1, 2) ^ gf_mul(a2, 3) ^ a3;
+                sh[4 * c + 2] = a0 ^ a1 ^ gf_mul(a2, 2) ^ gf_mul(a3, 3);
+                sh[4 * c + 3] = gf_mul(a0, 3) ^ a1 ^ a2 ^ gf_mul(a3, 2);
+            }
+        }
+        for i in 0..16 {
+            block[i] = sh[i] ^ w[16 * round + i];
+        }
+    }
+}
+
+fn zero_pad_fixed<const N: usize>(src: &[u8]) -> [u8; N] {
+    let mut out = [0u8; N];
+    let n = if src.len() > N { N } else { src.len() };
+    out[..n].copy_from_slice(&src[..n]);
+    out
+}
+
+pub fn aes256_cbc_encrypt_pkcs7(data: &[u8], key: &[u8], iv: &[u8]) -> Vec<u8> {
+    let w = aes256_expand_key(&zero_pad_fixed::<32>(key));
+    let mut chain: [u8; 16] = zero_pad_fixed::<16>(iv);
+    let pad_len = 16 - (data.len() % 16);
+    let total = data.len() + pad_len;
+    let mut out = Vec::with_capacity(total);
+    let mut off = 0usize;
+    while off < total {
+        let mut block = [0u8; 16];
+        for i in 0..16 {
+            let idx = off + i;
+            let pt = if idx < data.len() { data[idx] } else { pad_len as u8 };
+            block[i] = pt ^ chain[i];
+        }
+        aes256_encrypt_block(&mut block, &w);
+        chain = block;
+        out.extend_from_slice(&block);
+        off += 16;
+    }
+    out
+}
+
 unsafe fn get_lua_bytes<'a>(api: &LuaApi, l: *mut LuaState, idx: c_int) -> Option<&'a [u8]> {
     let mut len: usize = 0;
     let ptr = (api.lua_tolstring)(l, idx, &mut len);
@@ -726,6 +873,19 @@ unsafe extern "C" fn l_version(l: *mut LuaState) -> c_int {
     let Some(api) = load_lua_api() else { return 0 };
     let v = b"1.1.0";
     (api.lua_pushlstring)(l, v.as_ptr() as *const c_char, v.len());
+    1
+}
+
+unsafe extern "C" fn l_aes256_cbc_encrypt(l: *mut LuaState) -> c_int {
+    let Some(api) = load_lua_api() else { return 0 };
+    let Some(data) = get_lua_bytes(api, l, 1) else {
+        (api.lua_pushnil)(l);
+        return 1;
+    };
+    let key: &[u8] = get_lua_bytes(api, l, 2).unwrap_or(&[]);
+    let iv: &[u8] = get_lua_bytes(api, l, 3).unwrap_or(&[]);
+    let out = aes256_cbc_encrypt_pkcs7(data, key, iv);
+    (api.lua_pushlstring)(l, out.as_ptr() as *const c_char, out.len());
     1
 }
 
@@ -839,13 +999,14 @@ pub unsafe extern "C" fn luaopen_plugin_geiger_native(l: *mut LuaState) -> c_int
     let Some(api) = load_lua_api() else {
         return 0;
     };
-    (api.lua_createtable)(l, 0, 4);
+    (api.lua_createtable)(l, 0, 5);
 
     let reg: &[(&[u8], LuaCFunction)] = &[
         (b"version\0", l_version),
         (b"decode_biome_rows\0", l_decode_biome_rows),
         (b"decode_biome_packed\0", l_decode_biome_packed),
         (b"astar_subgrid\0", l_astar_subgrid),
+        (b"aes256_cbc_encrypt\0", l_aes256_cbc_encrypt),
     ];
     for &(name, func) in reg {
         (api.lua_pushcclosure)(l, func, 0);
@@ -900,6 +1061,65 @@ mod tests {
         assert!(decode_biome_packed(b"[1.5,4]").is_none());
         assert!(decode_biome_packed(b"[262153,4]").is_none());
         assert!(decode_biome_packed(b"[262154,11]").is_none());
+    }
+
+    fn hex(s: &str) -> Vec<u8> {
+        (0..s.len() / 2)
+            .map(|i| u8::from_str_radix(&s[2 * i..2 * i + 2], 16).unwrap())
+            .collect()
+    }
+
+    #[test]
+    fn aes256_block_matches_fips_197_appendix_c3() {
+        let key: Vec<u8> = (0u8..32).collect();
+        let w = aes256_expand_key(&zero_pad_fixed::<32>(&key));
+        let mut block: [u8; 16] = zero_pad_fixed::<16>(&hex("00112233445566778899aabbccddeeff"));
+        aes256_encrypt_block(&mut block, &w);
+        assert_eq!(block.to_vec(), hex("8ea2b7ca516745bfeafc49904b496089"));
+    }
+
+    #[test]
+    fn aes256_sbox_spot_values() {
+        assert_eq!(AES_SBOX[0x00], 0x63);
+        assert_eq!(AES_SBOX[0x01], 0x7c);
+        assert_eq!(AES_SBOX[0x53], 0xed);
+        assert_eq!(AES_SBOX[0xff], 0x16);
+    }
+
+    #[test]
+    fn aes256_cbc_matches_nist_sp800_38a_f2_5() {
+        let key = hex("603deb1015ca71be2b73aef0857d77811f352c073b6108d72d9810a30914dff4");
+        let iv = hex("000102030405060708090a0b0c0d0e0f");
+        let pt = hex(concat!(
+            "6bc1bee22e409f96e93d7e117393172a",
+            "ae2d8a571e03ac9c9eb76fac45af8e51",
+            "30c81c46a35ce411e5fbc1191a0a52ef",
+            "f69f2445df4f9b17ad2b417be66c3710"
+        ));
+        let want = hex(concat!(
+            "f58c4c04d6e5f1ba779eabfb5f7bfbd6",
+            "9cfc4e967edb808d679f777bc6702c7d",
+            "39f23369a9d9bacfa530e26304231461",
+            "b2eb05e2c39be9fcda6c19078c6a9d1b"
+        ));
+        let got = aes256_cbc_encrypt_pkcs7(&pt, &key, &iv);
+        assert_eq!(got.len(), 80);
+        assert_eq!(&got[..64], &want[..]);
+    }
+
+    #[test]
+    fn aes256_cbc_pkcs7_lengths_and_key_iv_normalisation() {
+        for &n in &[0usize, 1, 15, 16, 17, 4096] {
+            let data = vec![0xA5u8; n];
+            assert_eq!(aes256_cbc_encrypt_pkcs7(&data, b"k", b"i").len(), (n / 16 + 1) * 16);
+        }
+        let long_key = [7u8; 40];
+        let mut padded_iv = [0u8; 16];
+        padded_iv[..3].copy_from_slice(b"abc");
+        assert_eq!(
+            aes256_cbc_encrypt_pkcs7(b"hello", &long_key, b"abc"),
+            aes256_cbc_encrypt_pkcs7(b"hello", &long_key[..32], &padded_iv)
+        );
     }
 
     #[test]

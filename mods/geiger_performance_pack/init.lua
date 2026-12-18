@@ -6,7 +6,7 @@ if not ModAPI then
 end
 
 local MOD_ID = "geiger_performance_pack"
-local MOD_VERSION = "1.3.3"
+local MOD_VERSION = "1.4.0"
 local MOD_BIOME_VER = 5
 local MOD_GC_VER = 1
 local MAX_ASSET_CACHE_ENTRIES = 8192
@@ -331,6 +331,50 @@ end
 logPerf("aes: " .. tostring(suite.status.aes))
 
 -- ============================================================================
+-- 2c. Battle-start full collect deferral (main.battle.start -> gc_perf.lua)
+-- ============================================================================
+if perfDisabled("gc_collect") then
+    suite.status.gcCollect = "disabled_by_flag"
+else
+    local install, loadErr = loadModChunk("gc_perf.lua")
+    if type(install) ~= "function" then
+        suite.status.gcCollect = "load_error:" .. tostring(loadErr)
+    else
+        local ok, mode, detail = pcall(install, ModAPI, logPerf, suite)
+        if not ok then
+            suite.status.gcCollect = "error:" .. tostring(mode)
+        elseif mode == nil then
+            suite.status.gcCollect = "skipped:" .. tostring(detail)
+        else
+            suite.status.gcCollect = tostring(mode)
+        end
+    end
+end
+logPerf("gc_collect: " .. tostring(suite.status.gcCollect))
+
+-- ============================================================================
+-- 2d. Map tile update memoization (lib.map.map priv.updateQuadPart -> map_perf.lua)
+-- ============================================================================
+if perfDisabled("map_memo") then
+    suite.status.mapMemo = "disabled_by_flag"
+else
+    local install, loadErr = loadModChunk("map_perf.lua")
+    if type(install) ~= "function" then
+        suite.status.mapMemo = "load_error:" .. tostring(loadErr)
+    else
+        local ok, mode, detail = pcall(install, ModAPI, logPerf, suite)
+        if not ok then
+            suite.status.mapMemo = "error:" .. tostring(mode)
+        elseif mode == nil then
+            suite.status.mapMemo = "skipped:" .. tostring(detail)
+        else
+            suite.status.mapMemo = tostring(mode)
+        end
+    end
+end
+logPerf("map_memo: " .. tostring(suite.status.mapMemo))
+
+-- ============================================================================
 -- 3. Adaptive Heavy-Mod GC Tuning + Asset Cache Safety Cap (onGameBoot)
 -- ============================================================================
 local function applyGcAndCacheGuards()
@@ -384,6 +428,26 @@ if type(ModAPI) == "table" and type(ModAPI.onGameBoot) == "function" then
     end)
 else
     applyGcAndCacheGuards()
+end
+
+-- ============================================================================
+-- 4. Opt-in Performance Probe (off unless _G.GEIGER_PERF_PROBE or flag file)
+-- ============================================================================
+do
+    local probeChunk, probeErr = loadModChunk("perf_probe.lua")
+    if type(probeChunk) == "function" then
+        local ok, probeMode = pcall(probeChunk, ModAPI, logPerf, suite)
+        if ok then
+            suite.status.probe = tostring(probeMode)
+        else
+            suite.status.probe = "error:" .. tostring(probeMode)
+        end
+    else
+        suite.status.probe = "load_error:" .. tostring(probeErr)
+    end
+    if suite.status.probe == "on" then
+        logPerf("perf probe enabled")
+    end
 end
 
 logPerf("loaded v" .. MOD_VERSION .. " (wb=" .. tostring(suite.status.workbench) .. ", shop=" .. tostring(suite.status.shop) .. ")")
