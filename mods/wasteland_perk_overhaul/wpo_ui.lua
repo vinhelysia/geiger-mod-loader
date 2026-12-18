@@ -1,5 +1,6 @@
 -- wpo_ui.lua: Survivor Specializations / Radial Field Atlas (Solar2D Lua 5.1)
 -- v1.2.1: HiDPI text, bounded atlas zoom and progressive caption detail.
+-- v1.2.2: persistent atlas patched per tap, reused chrome, prerequisite route highlight.
 -- Intercepts vanilla "perk_selection" & "perk_list" windows cleanly.
 -- Responsive across 16:9 desktop, 20:9 notched mobile, and 4:3 tablets.
 -- Strictly <= 120 locals per function; single module-scope wheel/key/resize listeners.
@@ -667,8 +668,11 @@ local function layoutButton(root, x, y, w, h, label, selected, onPress, color, s
     return body, lab
 end
 
-local function getNodeSize(p)
-    return ({[0]=112, [1]=64*.94, [2]=64, [3]=64*1.12, [4]=64*1.28})[p.tier] or 60
+local getNodeSize
+do
+    -- Static: hover hit-testing calls this 126 times per mouse move.
+    local sizes = {[0]=112, [1]=64*.94, [2]=64, [3]=64*1.12, [4]=64*1.28}
+    getNodeSize = function(p) return sizes[p.tier] or 60 end
 end
 
 local function newWorldLayer(parent)
@@ -692,22 +696,15 @@ local function drawMapBackdrop(g, states, worldOversample)
     local halfH = max(abs(gr.minY), abs(gr.maxY)) + 140
     local atlas = perkEmblem(g, "image/interface/perk/wpo_map_backdrop.jpg", 0, 0, halfW * 2, halfH * 2)
     if atlas then atlas.alpha = 0.88 end
-    if type(states) == "table" then
-        local ownedByTree = { firearms = 0, tactics = 0, survival = 0, industry = 0 }
-        for i = 1, #Data.NODES do
-            local n = Data.NODES[i]
-            local st = states[n.id]
-            if st and (st.curRank or 0) > 0 and ownedByTree[n.tree] ~= nil then
-                ownedByTree[n.tree] = ownedByTree[n.tree] + 1
-            end
-        end
-        for i = 1, #gr.lanes do
-            local l = gr.lanes[i]
+    -- Lane washes are retinted in place by Atlas.patch as perks are learned.
+    local washes = {}
+    for i = 1, #gr.lanes do
+        local l = gr.lanes[i]
+        local wash = display.newRect(g, l.signX * halfW * 0.5, l.signY * halfH * 0.5, halfW, halfH)
+        if wash then
             local c = LANE_ACCENTS[l.index]
-            local ratio = min(1, (ownedByTree[l.id] or 0) / 10)
-            local washAlpha = (ratio > 0) and (0.03 + 0.08 * ratio) or 0.02
-            local wash = display.newRect(g, l.signX * halfW * 0.5, l.signY * halfH * 0.5, halfW, halfH)
-            if wash then wash:setFillColor(c[1], c[2], c[3], washAlpha) end
+            wash:setFillColor(c[1], c[2], c[3], 0.02)
+            washes[i] = wash
         end
     end
     for x=math.floor(gr.minX/100)*100,gr.maxX,100 do
@@ -749,6 +746,7 @@ local function drawMapBackdrop(g, states, worldOversample)
         local stripe=display.newRect(group,0,14,width-7,2)
         rgba(stripe,c)
     end
+    return washes
 end
 
 -- Choose a short chamfered orthogonal path. Use a second corridor when a
@@ -760,9 +758,29 @@ local function tubePath(x0,y0,x1,y1,bx)
     if abs(dy)<1 then return {x0,y0,x1,y1} end
     return {x0,y0,bx-k*d1,y0,bx,y0+sy*k,bx,y1-sy*k,bx+k*d2,y1,x1,y1}
 end
+-- 100-unit buckets of node indices with each node's clearance radius
+-- precomputed. Candidates are visited in their original index order, so
+-- scores (and the chosen routes) are bit-identical to the full scan.
+local routeGrid=nil
+local routeNear={}
+local function routeIndex()
+    local gr=Data.GRAPH
+    local cells,nodes={},{}
+    for i=1,#Data.NODES do
+        local p=gr.byId[Data.NODES[i].id]
+        nodes[i]={id=p.id,x=p.x,y=p.y,r=getNodeSize(p)*0.48+5}
+        local key=(floor(p.x/100)+1000)*4096+floor(p.y/100)+1000
+        local cell=cells[key]
+        if not cell then cell={};cells[key]=cell end
+        cell[#cell+1]=i
+    end
+    routeGrid={cells=cells,nodes=nodes}
+    return routeGrid
+end
 local function routeScore(path,edge)
     local score=0
-    local gr=Data.GRAPH
+    local grid=routeGrid or routeIndex()
+    local cells,nodes,near=grid.cells,grid.nodes,routeNear
     for j=1,#path-2,2 do
         local x,y=path[j],path[j+1]
         local dx,dy=path[j+2]-x,path[j+3]-y
@@ -771,14 +789,25 @@ local function routeScore(path,edge)
             score=score+math.sqrt(d2)*0.02
             local xlo,xhi=min(x,path[j+2])-48,max(x,path[j+2])+48
             local ylo,yhi=min(y,path[j+3])-48,max(y,path[j+3])+48
-            for i=1,#Data.NODES do
-                local n=Data.NODES[i]
-                local p=gr.byId[n.id]
-                if n.id~=edge.from and n.id~=edge.to and p.x>=xlo and p.x<=xhi and p.y>=ylo and p.y<=yhi then
+            local count=0
+            for cx=floor(xlo/100),floor(xhi/100) do
+                local base=(cx+1000)*4096+1000
+                for cy=floor(ylo/100),floor(yhi/100) do
+                    local cell=cells[base+cy]
+                    if cell then
+                        for k=1,#cell do count=count+1;near[count]=cell[k] end
+                    end
+                end
+            end
+            for k=#near,count+1,-1 do near[k]=nil end
+            if count>1 then table.sort(near) end
+            for c=1,count do
+                local p=nodes[near[c]]
+                if p.id~=edge.from and p.id~=edge.to and p.x>=xlo and p.x<=xhi and p.y>=ylo and p.y<=yhi then
                     local t=clampNum(((p.x-x)*dx+(p.y-y)*dy)/d2,0,1)
                     local ex,ey=x+t*dx-p.x,y+t*dy-p.y
                     local d=math.sqrt(ex*ex+ey*ey)
-                    local r=getNodeSize(p)*0.48+5
+                    local r=p.r
                     if d<r then score=score+(r-d)*5 end
                 end
             end
@@ -994,7 +1023,33 @@ local function drawGraphOrigin(g, worldOversample)
     if mark then rgba(mark,GOLD) end
     addTextC(g,tr("CORE","CỐT LÕI"),x,y+20,14.5,opts)
 end
-local function drawGraphNode(g,p,d,labels,worldOversample)
+-- Persistent atlas (v1.2.2). A full rebuild made ~2000 display objects and
+-- ~235 text textures on every tap, 0.2 s on desktop and far worse on phones.
+-- The world is now built once per open and patched: only dice whose state
+-- changed are redrawn, tubes only when their ink changes. Captions start
+-- hidden at FIT, so the first build defers them to a per-frame budget.
+local Atlas = { world = nil, sections = {} }
+
+function Atlas.alive(o)
+    -- A removed Solar2D object reverts to a plain table without numChildren.
+    return type(o) == "table" and o.numChildren ~= nil
+end
+
+function Atlas.clear(group)
+    for k = group.numChildren, 1, -1 do group[k]:removeSelf() end
+end
+
+function Atlas.buildCaption(job)
+    if not Atlas.alive(job.group) then return end
+    local o=addTextC(job.group,job.label,job.x,job.y,job.size,{color=INK,font=fontTitle(),world=true,oversample=job.oversample})
+    if o then
+        fitTextWidth(o,102)
+        local back=plate(job.group,job.x,job.y,textLocalW(o)+9,17,3,{.98,.88,.69,.96},{.31,.20,.10,.72})
+        back.strokeWidth=.95;back:toBack()
+    end
+end
+
+local function drawGraphNode(g,p,d,worldOversample,pending)
     local x,y,size=p.x,p.y,getNodeSize(p)
     local group=newWorldLayer(g)
     local lane=Data.GRAPH.laneById[p.tree]
@@ -1019,18 +1074,239 @@ local function drawGraphNode(g,p,d,labels,worldOversample)
         fitTextWidth(rank,bw-3)
     end
     local label=labelText(d.name)
-    local sz=fitSize(label,13,98,0.59)
     local caption=newWorldLayer(group)
-    local o=addTextC(caption,label,x,by+16,sz,{color=INK,font=fontTitle(),world=true,oversample=worldOversample})
-    if o then
-        fitTextWidth(o,102)
-        local back=plate(caption,x,by+16,textLocalW(o)+9,17,3,{.98,.88,.69,.96},{.31,.20,.10,.72})
-        back.strokeWidth=.95;back:toBack()
+    local entry={text=caption,badge=badge,selected=selected,priority=p.tier>=3 or state~="locked"}
+    local job={group=caption,label=label,x=x,y=by+16,size=fitSize(label,13,98,0.59),
+        oversample=worldOversample,priority=entry.priority}
+    if pending then pending[#pending+1]=job else Atlas.buildCaption(job) end
+    return group, entry
+end
+
+function Atlas.washAlphas(states)
+    local owned = { firearms = 0, tactics = 0, survival = 0, industry = 0 }
+    for i = 1, #Data.NODES do
+        local n = Data.NODES[i]
+        local st = states[n.id]
+        if st and (st.curRank or 0) > 0 and owned[n.tree] ~= nil then owned[n.tree] = owned[n.tree] + 1 end
     end
-    labels[#labels+1]={text=caption,badge=badge,selected=selected,priority=p.tier>=3 or state~="locked"}
-    if (S.filterMode=="owned" and d.curRank==0) or (S.filterMode=="ready" and not d.canLearn) then
-        if not selected then group.alpha=.36 end
+    local out, lanes = {}, Data.GRAPH.lanes
+    for i = 1, #lanes do
+        local ratio = min(1, (owned[lanes[i].id] or 0) / 10)
+        out[i] = (ratio > 0) and (0.03 + 0.08 * ratio) or 0.02
     end
+    return out
+end
+
+function Atlas.edgeSig(states)
+    local edges, parts = Data.GRAPH.edges, {}
+    for i = 1, #edges do
+        local _, w = edgeInk(edges[i], states)
+        parts[i] = (w > 5 and "a") or (w > 3 and "r") or "l"
+    end
+    return table.concat(parts)
+end
+
+function Atlas.destroy()
+    local w = Atlas.world
+    Atlas.world = nil
+    if transition and type(transition.cancel) == "function" then pcall(transition.cancel, "wpoBurst") end
+    if w and Atlas.alive(w.group) then w.group:removeSelf() end
+end
+
+-- Layers, bottom to top: backdrop, tubes, highlighted route, core, dice, fx.
+function Atlas.build(oversample)
+    Atlas.destroy()
+    local w = {
+        lang = (Logic.isVietnamese() and "vi") or "en", oversample = oversample,
+        nodeGroups = {}, nodeSigs = {}, nodeStates = {}, nodeRanks = {}, labels = {}, washAlpha = {},
+    }
+    local group = display.newGroup()
+    w.group = group
+    local backdrop = newWorldLayer(group)
+    w.washes = drawMapBackdrop(backdrop, nil, oversample)
+    w.edges = newWorldLayer(group)
+    w.path = newWorldLayer(group)
+    drawGraphOrigin(newWorldLayer(group), oversample)
+    w.nodes = newWorldLayer(group)
+    w.fx = newWorldLayer(group)
+    if type(display.newPolygon) == "function" then
+        local ring = hex(w.fx, 0, 0, 64, {0,0,0,0}, {0.784314, 0.980392, 0.392157, 0.95}, 3.4)
+        ring.isVisible = false
+        w.hoverRing = ring
+    end
+    Atlas.world = w
+    return w
+end
+
+function Atlas.usable(oversample)
+    local w = Atlas.world
+    if not (w and Atlas.alive(w.group) and Atlas.alive(w.nodes)) then return nil end
+    -- Text already rasterised sharper than needed is fine; blurrier is not.
+    if w.lang ~= ((Logic.isVietnamese() and "vi") or "en") or w.oversample + 0.25 < oversample then return nil end
+    return w
+end
+
+-- Gold route from the core to the selected perk through every prerequisite,
+-- plus cream stubs to the perks it unlocks.
+function Atlas.drawRoute(layer, id)
+    local gr = Data.GRAPH
+    if not id or not gr.byId[id] then return end
+    if not Atlas.children then
+        local kids = {}
+        for i = 1, #gr.edges do
+            local e = gr.edges[i]
+            kids[e.from] = kids[e.from] or {}
+            kids[e.from][#kids[e.from] + 1] = e
+        end
+        Atlas.children = kids
+    end
+    local chain, seen, stack, rooted = {}, {}, { id }, false
+    while #stack > 0 do
+        local cur = table.remove(stack)
+        local p = gr.byId[cur]
+        if p and not seen[cur] and p.parents then
+            seen[cur] = true
+            for k = 1, #p.parents do
+                local e = p.parents[k]
+                chain[#chain + 1] = e
+                if e.kind == "origin" then rooted = true else stack[#stack + 1] = e.from end
+            end
+        end
+    end
+    local out = Atlas.children[id] or {}
+    local lane = gr.laneById[gr.byId[id].tree]
+    for pass = 1, 2 do
+        local col = pass == 1 and {0.17, 0.10, 0.04, 0.82} or {1.0, 0.84, 0.38, 1}
+        local wid = pass == 1 and 9.5 or 3.6
+        for k = 1, #out do
+            strokeLine(layer, pass == 1 and {0.17, 0.10, 0.04, 0.55} or {0.98, 0.94, 0.80, 0.95},
+                pass == 1 and 6.5 or 2.2, edgeGeometry(out[k]))
+        end
+        if rooted and lane then strokeLine(layer, col, wid, {0, 0, lane.signX * 86, lane.signY * 86}) end
+        for k = 1, #chain do strokeLine(layer, col, wid, edgeGeometry(chain[k])) end
+    end
+end
+
+function Atlas.burst(w, p, color)
+    if not (transition and type(transition.to) == "function") then return end
+    local ring = hex(w.fx, p.x, p.y, getNodeSize(p) * 0.5 + 4, {0,0,0,0}, color, 4.2)
+    transition.to(ring, {
+        tag = "wpoBurst", time = 560, xScale = 1.65, yScale = 1.65, alpha = 0,
+        transition = easing and easing.outQuad or nil,
+        onComplete = function(o) if o and o.removeSelf then o:removeSelf() end end,
+    })
+end
+
+-- Bring the cached world in line with the current snapshot. Cheap when
+-- nothing changed: 126 string compares plus a few property writes.
+function Atlas.patch(w, states)
+    local gr = Data.GRAPH
+    local alphas = Atlas.washAlphas(states)
+    for i = 1, #gr.lanes do
+        local wash = w.washes[i]
+        if wash and alphas[i] ~= w.washAlpha[i] then
+            local c = LANE_ACCENTS[gr.lanes[i].index]
+            wash:setFillColor(c[1], c[2], c[3], alphas[i])
+            w.washAlpha[i] = alphas[i]
+        end
+    end
+    local es = Atlas.edgeSig(states)
+    if es ~= w.edgeSig then
+        Atlas.clear(w.edges)
+        drawRootBranches(w.edges, states)
+        w.edgeSig = es
+    end
+    local sel = S.inspectorOpen and S.selectedId or nil
+    if (sel or "") ~= w.routeSig then
+        Atlas.clear(w.path)
+        Atlas.drawRoute(w.path, sel)
+        w.routeSig = sel or ""
+    end
+    local first = #w.nodeGroups == 0
+    local pending = first and {} or nil
+    local bursts, mode = {}, S.filterMode
+    for i = 1, #Data.NODES do
+        local id = Data.NODES[i].id
+        local d = states[id]
+        local selected = sel == id
+        local state = dieState(d)
+        local sig = state .. (d.curRank or 0) .. "/" .. (d.maxRank or 0) .. (selected and "*" or "")
+        if sig ~= w.nodeSigs[i] then
+            local p = gr.byId[id]
+            local group, entry = drawGraphNode(w.nodes, p, d, w.oversample, pending)
+            local old = w.nodeGroups[i]
+            if old then
+                w.nodes:insert(i, group)
+                if Atlas.alive(old) then old:removeSelf() end
+                local was = w.nodeStates[i]
+                if (d.curRank or 0) > (w.nodeRanks[i] or 0) then
+                    bursts[#bursts + 1] = { p, {1.0, 0.85, 0.42, 1} }
+                elseif was == "locked" and state == "ready" then
+                    bursts[#bursts + 1] = { p, {0.70, 0.95, 0.42, 1} }
+                end
+            end
+            w.nodeGroups[i], w.labels[i], w.nodeSigs[i] = group, entry, sig
+            w.nodeStates[i] = state
+        end
+        w.nodeRanks[i] = d.curRank or 0
+        local dim = not selected and ((mode == "owned" and (d.curRank or 0) == 0) or (mode == "ready" and not d.canLearn))
+        local a = dim and .36 or 1
+        local g = w.nodeGroups[i]
+        if g.alpha ~= a then g.alpha = a end
+    end
+    if pending then
+        -- Names that fade in first at desktop 100% come first.
+        local queue = {}
+        for pass = 1, 2 do
+            for k = 1, #pending do
+                if (pending[k].priority == true) == (pass == 1) then queue[#queue + 1] = pending[k] end
+            end
+        end
+        w.pending, w.pendingAt = queue, 1
+    end
+    for k = 1, min(#bursts, 12) do Atlas.burst(w, bursts[k][1], bursts[k][2]) end
+    if w.hoverRing then w.hoverRing:toFront() end
+end
+
+-- Spend a small slice of each frame on deferred captions.
+function Atlas.pump(budgetMs)
+    local w = Atlas.world
+    local q = w and w.pending
+    if not q then return end
+    local t0 = system.getTimer()
+    local i, n = w.pendingAt, #q
+    while i <= n do
+        local job = q[i]
+        q[i] = false
+        i = i + 1
+        if job then Atlas.buildCaption(job) end
+        if system.getTimer() - t0 >= budgetMs then break end
+    end
+    w.pendingAt = i
+    if i > n then w.pending = nil end
+end
+
+-- Chrome sections reused across renders while their inputs are unchanged.
+function Atlas.section(name, root, sig, draw)
+    local k = Atlas.sections[name]
+    if k and k.sig == sig and Atlas.alive(k.group) then
+        root:insert(k.group)
+        k.used = true
+        return k, true
+    end
+    if k and Atlas.alive(k.group) then k.group:removeSelf() end
+    local g = display.newGroup()
+    root:insert(g)
+    k = { sig = sig, group = g, used = true }
+    Atlas.sections[name] = k
+    k.extra = draw(g)
+    return k, false
+end
+
+function Atlas.sig(...)
+    local t = { ... }
+    for i = 1, select("#", ...) do t[i] = tostring(t[i]) end
+    return table.concat(t, "|")
 end
 
 local Camera = { fitZoom = 0.50 }
@@ -1344,6 +1620,7 @@ local function attachMapInput(v, catcher, U)
     v.releaseInput=function()
         for i=1,#order do release(touches[order[i]]) end
         touches,order={},{}
+        v.touching=false
         drag,pinch,gestureWasPinch=nil,nil,false
     end
     onMap=function(e)
@@ -1357,6 +1634,7 @@ local function attachMapInput(v, catcher, U)
             S.pointerX,S.pointerY=e.x,e.y
             touches[id]=t
             order[#order+1]=id
+            v.touching=true
             grab(t)
             if #order==1 then startSingle(t,false) end
             if #order==2 then startPair() end
@@ -1386,6 +1664,7 @@ local function attachMapInput(v, catcher, U)
         for i=1,#order do
             if order[i]==id then table.remove(order,i);break end
         end
+        v.touching=#order>0
         if #order>=2 then
             if inPair then startPair() end
         else
@@ -1538,28 +1817,21 @@ local function drawMapCanvas(root, x, y, w, h, drawerW, U, snap, states)
         local fade=display.newRect(cont,q[1],q[2],q[3],q[4])
         fade.fill={type="gradient",color1={.22,.11,.03,.30},color2={.29,.15,.05,0},direction=q[5]}
     end
-    local world = newWorldLayer(cont)
     states = states or readGraphStates(snap)
     local v = {
-        world = world, container = cont, labels = {}, cx = cx, cy = cy, w = w, h = h,
+        container = cont, cx = cx, cy = cy, w = w, h = h,
         x = x, y = y, availableW = w - drawerW, bias = -drawerW * 0.5,
     }
     Camera.configure(v, g, S.m)
     S.graphView = v
-    drawMapBackdrop(world, states, v.worldOversample)
-    drawRootBranches(world, states)
-    drawGraphOrigin(world, v.worldOversample)
-    for i = 1, #Data.NODES do
-        local p = Data.GRAPH.byId[Data.NODES[i].id]
-        drawGraphNode(world, p, states[p.id], v.labels, v.worldOversample)
-    end
-    S.hoverRing = nil
-    if type(display.newPolygon) == "function" then
-        local hg = newWorldLayer(world)
-        local ring = hex(hg, 0, 0, 64, {0,0,0,0}, {0.784314, 0.980392, 0.392157, 0.95}, 3.4)
-        ring.isVisible = false
-        S.hoverRing = ring
-    end
+    local atlas = Atlas.usable(v.worldOversample) or Atlas.build(v.worldOversample)
+    v.worldOversample = atlas.oversample
+    Atlas.patch(atlas, states)
+    cont:insert(atlas.group)
+    atlas.group.isVisible = true
+    v.world, v.labels = atlas.group, atlas.labels
+    S.hoverRing = atlas.hoverRing
+    if S.hoverRing then S.hoverRing.isVisible = false end
     local catcher = display.newRect(cont, 0, 0, w, h)
     catcher:setFillColor(0, 0, 0, 0.004)
     catcher.isHitTestable = true
@@ -1641,8 +1913,14 @@ local function drawFocusBar(root, x, y, w, h, U, readyCount)
         local id = l.id
         local name = SHORT_TREE[id]
         local color = LANE_ACCENTS[i]
+        -- Branch progress (learned / total) when the tab has room for it.
+        local label = tr(name[1], name[2])
+        local total = S.laneTotal and S.laneTotal[id]
+        if total and fourW >= 150 then
+            label = sformat("%s  %d/%d", label, (S.laneOwned and S.laneOwned[id]) or 0, total)
+        end
         layoutButton(root, x + allW + (i - 0.5) * fourW + i * gap, cy, fourW, barH,
-            tr(name[1], name[2]), S.activeTree == id, function() UI.focusBranch(id) end,
+            label, S.activeTree == id, function() UI.focusBranch(id) end,
             { color[1], color[2], color[3], 0.67 }, "button_interface")
     end
     local modes = { "all", "ready", "owned" }
@@ -1986,9 +2264,13 @@ local function keepModalFront()
         local ox,oy=stage:contentToLocal(0,0)
         local xs,ys=stage.xScale or 1,stage.yScale or 1
         if xs~=0 and ys~=0 then
-            group.x,group.y=ox,oy
-            group.xScale,group.yScale=1/xs,1/ys
-            if S.rootGroup then S.rootGroup.rotation=-(stage.rotation or 0) end
+            -- Write only on change: each write invalidates the whole modal's
+            -- transforms, and this runs every frame while the tree is open.
+            if group.x~=ox or group.y~=oy then group.x,group.y=ox,oy end
+            local ix,iy=1/xs,1/ys
+            if group.xScale~=ix or group.yScale~=iy then group.xScale,group.yScale=ix,iy end
+            local rot=-(stage.rotation or 0)
+            if S.rootGroup and S.rootGroup.rotation~=rot then S.rootGroup.rotation=rot end
         end
     end
     local v = S.graphView
@@ -1997,6 +2279,10 @@ local function keepModalFront()
         updateZoomLOD(v, Camera.bound(v, sc / v.base), sc)
     end
     if S.inertia then Camera.stepInertia() end
+    -- Deferred captions are built only while the map is still, so a pan,
+    -- pinch or glide never pays for them.
+    if Atlas.world and Atlas.world.pending and not S.motion and not S.inertia
+        and not (v and v.touching) then Atlas.pump(2) end
 end
 local function unmount()
     local group=S.modalMount or S.rootGroup
@@ -2220,6 +2506,8 @@ local function drawMobileMenu(layer,w,h,page,stats)
             id=i==1 and "all" or Data.GRAPH.lanes[i-1].id
             local name=SHORT_TREE[id]
             label=name and tr(name[1],name[2]) or tr("All branches","Tất cả nhánh")
+            local total=name and S.laneTotal and S.laneTotal[id]
+            if total and cell>=150 then label=sformat("%s %d/%d",label,(S.laneOwned and S.laneOwned[id]) or 0,total) end
             sel=S.activeTree==id
         else
             id,label=filters[i],fNames[i]
@@ -2371,26 +2659,21 @@ local function mobileHud(root,m,snap,states,readyCount)
     S.mobileSheet=sheet
 end
 
-function UI.render()
-    if not S.isOpen or not Data or not Logic then return end
-    cancelMotion()
-    if S.graphView and S.graphView.releaseInput then S.graphView.releaseInput() end
-    releaseControls()
-    S.hoverId, S.hoverTip, S.hoverRing, S.zoomLabel = nil, nil, nil, nil
-    unmount()
-    S.rootGroup, S.graphView, S.inspScrollCtrl = nil, nil, nil
-    S.verticalScrollControls = {}
-    if type(display) ~= "table" or type(display.newGroup) ~= "function" then return end
+function Atlas.renderBody()
     local snap = fetchSnapshot()
     S.snapshot = snap
     local states = readGraphStates(snap)
     S.states = states
     local readyCount = 0
+    local laneOwned, laneTotal = {}, {}
     for i = 1, #Data.NODES do
-        local st = states[Data.NODES[i].id]
+        local n = Data.NODES[i]
+        local st = states[n.id]
         if st and st.canLearn then readyCount = readyCount + 1 end
+        laneTotal[n.tree] = (laneTotal[n.tree] or 0) + 1
+        if st and (st.curRank or 0) > 0 then laneOwned[n.tree] = (laneOwned[n.tree] or 0) + 1 end
     end
-    S.readyCount = readyCount
+    S.readyCount, S.laneOwned, S.laneTotal = readyCount, laneOwned, laneTotal
     -- Fullscreen system modal: do not inherit a sibling mod's overlay
     -- transform, clipping rectangle, or the host game's HUD stacking order.
     local stage=display.getCurrentStage()
@@ -2423,14 +2706,90 @@ function UI.render()
     local hasDrawer = S.inspectorOpen and S.selectedId and Data.NODE_BY_ID[S.selectedId]
     local drawerW = hasDrawer and max(144, iw * (m.isShort and 0.34 or 0.30)) or 0
     drawMapCanvas(root, x, bodyY, iw, bodyH, drawerW, u, snap, states)
-    drawMapHeader(root, x, y, iw, headH, stats, u)
-    drawFocusBar(root, x, y + headH + gap, iw, pillsH, u, readyCount)
-    drawFooter(root, x, bodyY + bodyH + gap, iw, footH, stats, u)
+    local lang = (Logic.isVietnamese() and "vi") or "en"
+    local hk, reused = Atlas.section("header", root, Atlas.sig("h", lang, S.activeTree, stats.availPoints, stats.level,
+        stats.spentPoints, stats.totalMaxPoints, stats.rubles, x, y, iw, headH, u), function(g)
+        drawMapHeader(g, x, y, iw, headH, stats, u)
+        return S.zoomLabel
+    end)
+    if reused and hk.extra then
+        S.zoomLabel = hk.extra
+        if S.graphView then S.graphView.zoomText = hk.extra end
+        local ztxt = sformat("%d%%", floor(0.5 + 100 * (S.camera and S.camera.zoom or 1)))
+        if hk.extra.text ~= ztxt then hk.extra.text = ztxt end
+    end
+    local counts = {}
+    for i = 1, #Data.GRAPH.lanes do
+        local id = Data.GRAPH.lanes[i].id
+        counts[i] = (laneOwned[id] or 0) .. "/" .. (laneTotal[id] or 0)
+    end
+    Atlas.section("focus", root, Atlas.sig("f", lang, S.activeTree, S.filterMode, readyCount, table.concat(counts, ","),
+        x, y + headH + gap, iw, pillsH, u), function(g)
+        drawFocusBar(g, x, y + headH + gap, iw, pillsH, u, readyCount)
+    end)
+    local lo = Logic.getLoadouts()
+    Atlas.section("footer", root, Atlas.sig("o", lang, S.activeTree, S.saveLoadoutMode, lo[1].points, lo[2].points,
+        lo[3].points, stats.isFreeRespecZone, stats.fullRespecRub, stats.singleRefundRub, x, bodyY + bodyH + gap, iw, footH, u), function(g)
+        drawFooter(g, x, bodyY + bodyH + gap, iw, footH, stats, u)
+    end)
     if not hasDrawer then showStatus(root, x + 6, bodyY + bodyH - 25, iw - 12, 21) end
     if hasDrawer then paintInspector(root, x + iw - drawerW + 1, bodyY + 3, drawerW - 4, bodyH - 6, u, snap) end
-    if type(display.newRoundedRect) == "function" then buildHoverTip(root, u) end
+    if type(display.newRoundedRect) == "function" then
+        local tk, again = Atlas.section("tip", root, Atlas.sig("t", lang, u), function(g)
+            buildHoverTip(g, u)
+            return S.hoverTip
+        end)
+        if again and tk.extra then
+            S.hoverTip = tk.extra
+            tk.extra.isVisible = false
+        end
+    end
     if S.pointerX and S.pointerY then updateHover(S.pointerX, S.pointerY) end
     if S.confirmDialog then drawConfirmDialog(root, m) end
+end
+
+function UI.render()
+    if not S.isOpen or not Data or not Logic then return end
+    cancelMotion()
+    if S.graphView and S.graphView.releaseInput then S.graphView.releaseInput() end
+    releaseControls()
+    S.hoverId, S.hoverTip, S.hoverRing, S.zoomLabel = nil, nil, nil, nil
+    if type(display) ~= "table" or type(display.newGroup) ~= "function" then
+        unmount()
+        S.rootGroup, S.graphView, S.inspScrollCtrl = nil, nil, nil
+        return
+    end
+    -- Park the cached atlas and chrome outside the modal while it is
+    -- replaced. Everything returns to the new tree within this same call.
+    local park = display.newGroup()
+    park.isVisible = false
+    local wc = Atlas.world
+    if wc then
+        if Atlas.alive(wc.group) then park:insert(wc.group) else Atlas.world = nil end
+    end
+    for name, k in pairs(Atlas.sections) do
+        k.used = false
+        if Atlas.alive(k.group) then park:insert(k.group) else Atlas.sections[name] = nil end
+    end
+    unmount()
+    S.rootGroup, S.graphView, S.inspScrollCtrl = nil, nil, nil
+    S.verticalScrollControls = {}
+    local ok, err = pcall(Atlas.renderBody)
+    -- Not shown this time (phone menu page): keep it, hidden, in the modal.
+    wc = Atlas.world
+    if wc and Atlas.alive(wc.group) and wc.group.parent == park then
+        if ok and Atlas.alive(S.modalMount) then
+            S.modalMount:insert(1, wc.group)
+            wc.group.isVisible = false
+        else
+            Atlas.destroy()
+        end
+    end
+    for name, k in pairs(Atlas.sections) do
+        if not k.used then Atlas.sections[name] = nil end
+    end
+    park:removeSelf()
+    if not ok then error(err, 0) end
 end
 
 function UI.focusBranch(branch)
@@ -2512,6 +2871,8 @@ function UI.close()
     S.lastNodeTap, S.lastMapTap = nil, nil
     if S.graphView and S.graphView.releaseInput then S.graphView.releaseInput() end
     releaseControls()
+    Atlas.destroy()
+    Atlas.sections = {}
     unmount()
     S.rootGroup, S.graphView, S.inspScrollCtrl = nil, nil, nil
     S.hoverId, S.hoverTip, S.hoverRing, S.zoomLabel, S.states, S.snapshot = nil, nil, nil, nil, nil, nil

@@ -1,4 +1,4 @@
--- Wasteland Specializations & Perk Overhaul (wasteland_perk_overhaul v1.2.1)
+-- Wasteland Specializations & Perk Overhaul (wasteland_perk_overhaul v1.2.2)
 -- Pure 4-Branch Specialization Skill Tree for Day R Survival 1.922.3.5 (ModLoader v4.0 / Lua 5.1)
 
 local ModAPI, modMeta = ...

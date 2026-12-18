@@ -1,6 +1,14 @@
-# Wasteland Specializations & Perk Overhaul (`wasteland_perk_overhaul` v1.2.1)
+# Wasteland Specializations & Perk Overhaul (`wasteland_perk_overhaul` v1.2.2)
 
 Replaces Day R Survival's RNG 5-card level-up lottery and 30-Cap paywalls with an authentic **360° Radial Hexagon Field-Atlas Specialization Matrix** covering **all 126 perks** (`90` vanilla character perks + `36` custom `wpo_*` specializations including **8 Rank-4 Keystones** and **18 linked battle perks**).
+
+## Smoother Skill Tree in v1.2.2
+
+- **No more freeze on every tap.** The atlas used to be torn down and redrawn, all 126 dice and about 235 labels, every time you tapped a perk, learned, refunded, filtered or switched branch. It is now built once per opening and only the perks that actually changed are redrawn. Measured in the stock PC runtime: a tap went from ~250 ms to ~30 ms on the desktop layout and from ~300 ms to ~23 ms on the phone layout. Learning went from 166–347 ms to 26–62 ms. Filters and branch tabs went from ~200–400 ms to under 45 ms.
+- **Faster opening.** First open in a session went from ~1.5 s to ~0.75 s. The tube router is ~8x faster and draws exactly the same routes. Map captions, which are hidden at the FIT view, are filled in during idle frames after opening and never while you pan, pinch or glide.
+- **Prerequisite route.** Selecting a perk draws a gold route from the Survivor Core through every prerequisite to that perk, with cream stubs to the perks it unlocks.
+- **Unlock feedback.** A learned perk flashes gold. Perks it makes READY flash green.
+- **Branch progress.** Branch tabs, and the phone Branches menu when there is room, show learned/total perks (for example `FIREARMS 8/33`).
 
 ## Field Atlas in v1.2.1
 

@@ -17523,21 +17523,21 @@
     {
       "id": "wasteland_perk_overhaul",
       "name": "Wasteland Specializations & Perk Overhaul",
-      "version": "1.2.1",
+      "version": "1.2.2",
       "author": "VinhElysia",
       "description": "A radial hex Specialization Field-Atlas for all 126 perks: 90 vanilla and 36 custom Pack A/B specializations. Hero cap raised to Lv.150 prestige, earning 316 perk points across Lv.2-150 to unlock all 126 perks. Includes 18 linked battle perks, EN/VI dossiers, three build loadouts, rebuildable 100% safe uninstall and touch controls. Standalone; no UI framework required.",
       "kind": "folder",
       "entry": "init.lua",
       "dependencies": [],
-      "total_bytes": 1973156,
+      "total_bytes": 1988618,
       "zip_path": "mod_packages/wasteland_perk_overhaul.zip",
-      "zip_size": 1777220,
-      "zip_sha256": "5ddeed384549319e314da35778f7c2faf5251bf7f17cf0ad4e6fa952064b4967",
+      "zip_size": 1782156,
+      "zip_sha256": "1a0004120973e95d708fbb5172200f21ae0cdd3547960c8e4326fab0ed781819",
       "files": [
         {
           "path": "README.md",
           "repo_path": "mods/wasteland_perk_overhaul/README.md",
-          "size": 4009
+          "size": 5242
         },
         {
           "path": "assets/perks/default_image.png",
@@ -17777,7 +17777,7 @@
         {
           "path": "wpo_ui.lua",
           "repo_path": "mods/wasteland_perk_overhaul/wpo_ui.lua",
-          "size": 116125
+          "size": 130354
         }
       ],
       "game_version": "1.920.1.2+",
