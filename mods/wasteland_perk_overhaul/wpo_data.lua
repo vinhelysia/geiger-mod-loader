@@ -1,11 +1,12 @@
--- wpo_data.lua: 4 Specialization Trees, Rank-4 Keystone template, vanilla rebalance,
--- 24 new perks + 11 linked battle perks, weapon tag pass, and EN/VI localization.
--- Strict Lua 5.1 (<= 120 locals per function).
+-- wpo_data.lua: 4 Specialization Trees, Rank-4 Keystone template, Level 150 prestige
+-- cap, 36 custom Pack A/B perks + 18 linked battle perks, weapon tag pass, and
+-- EN/VI localization. Strict Lua 5.1 (<= 120 locals per function).
 
 local Data = {}
 
 Data.MOD_ID = "wasteland_perk_overhaul"
-Data.VERSION = "1.0.1"
+Data.VERSION = "1.2.0"
+Data.MAX_LEVEL = 150
 
 Data.RETIRED_IDS = {}
 
@@ -59,9 +60,22 @@ Data.ASSET_MAP = {
     ["image/perks/wpo_salvage_engineer.png"] = "mods/wasteland_perk_overhaul/assets/perks/wpo_salvage_engineer.png",
     ["image/perks/wpo_keystone_convoy_master.png"] = "mods/wasteland_perk_overhaul/assets/perks/wpo_keystone_convoy_master.png",
     ["image/perks/wpo_keystone_master_armorer.png"] = "mods/wasteland_perk_overhaul/assets/perks/wpo_keystone_master_armorer.png",
+    ["image/perks/wpo_demolitions_sapper.png"] = "mods/wasteland_perk_overhaul/assets/perks/wpo_demolitions_sapper.png",
+    ["image/perks/wpo_suppressive_volley.png"] = "mods/wasteland_perk_overhaul/assets/perks/wpo_suppressive_volley.png",
+    ["image/perks/wpo_silent_stalker.png"] = "mods/wasteland_perk_overhaul/assets/perks/wpo_silent_stalker.png",
+    ["image/perks/wpo_shock_trooper.png"] = "mods/wasteland_perk_overhaul/assets/perks/wpo_shock_trooper.png",
+    ["image/perks/wpo_juggernaut_plating.png"] = "mods/wasteland_perk_overhaul/assets/perks/wpo_juggernaut_plating.png",
+    ["image/perks/wpo_pack_leader.png"] = "mods/wasteland_perk_overhaul/assets/perks/wpo_pack_leader.png",
+    ["image/perks/wpo_apex_hunter.png"] = "mods/wasteland_perk_overhaul/assets/perks/wpo_apex_hunter.png",
+    ["image/perks/wpo_second_wind.png"] = "mods/wasteland_perk_overhaul/assets/perks/wpo_second_wind.png",
+    ["image/perks/wpo_night_polar_ranger.png"] = "mods/wasteland_perk_overhaul/assets/perks/wpo_night_polar_ranger.png",
+    ["image/perks/wpo_assembly_line.png"] = "mods/wasteland_perk_overhaul/assets/perks/wpo_assembly_line.png",
+    ["image/perks/wpo_fuel_alchemist.png"] = "mods/wasteland_perk_overhaul/assets/perks/wpo_fuel_alchemist.png",
+    ["image/perks/wpo_master_botanist.png"] = "mods/wasteland_perk_overhaul/assets/perks/wpo_master_botanist.png",
     ["image/perks/default_image.png"] = "mods/wasteland_perk_overhaul/assets/perks/default_image.png",
     ["image/perks/ny_speed_winter.png"] = "mods/wasteland_perk_overhaul/assets/perks/ny_speed_winter.png",
     ["image/interface/perk/default_image.png"] = "mods/wasteland_perk_overhaul/assets/ui/default_image.png",
+    ["image/interface/perk/wpo_map_backdrop.jpg"] = "mods/wasteland_perk_overhaul/assets/ui/wpo_map_backdrop.jpg",
     ["image/interface/perk/wpo_medal_keystone.png"] = "mods/wasteland_perk_overhaul/assets/ui/wpo_medal_keystone.png",
     ["image/interface/perk/wpo_medal_keystone1.png"] = "mods/wasteland_perk_overhaul/assets/ui/wpo_medal_keystone1.png",
     ["image/interface/perk/wpo_border_keystone1.png"] = "mods/wasteland_perk_overhaul/assets/ui/wpo_border_keystone1.png",
@@ -856,12 +870,221 @@ local function addRestoredNodes(nodes)
         name={en="Santa's Secret", vi="Bí mật của Noel"}, summary={en={"A charge of Joy transports you to the nearest settlement."}, vi={"Dùng Niềm Vui để đến khu định cư gần nhất."}} })
 end
 
+local function addPackBNodes(nodes)
+    -- Firearms & Ballistics (+3)
+    appendNode(nodes, {
+        id = "wpo_demolitions_sapper", isCustom = true, tree = "firearms", tier = 2, cost = 1, levelList = { 34, 62, 92 },
+        prereqMode = "all", prereqs = { { id = "expert_explosive", rank = 1 } },
+        name = { en = "Demolitions Sapper", vi = "Công Binh Phá Hủy" },
+        summary = {
+            en = {
+                "+15% Explosive Damage, +15% Explosive Protection, +10% Fire Protection",
+                "+30% Explosive Damage, +1 Pushback, +30% Explosive Protection, +20% Fire Protection",
+                "+45% Explosive Damage, +1 Pushback, +45% Explosive Protection, +30% Fire Protection",
+            },
+            vi = {
+                "+15% Sát thương Nổ, +15% Giáp chống Nổ, +10% Giáp chống Lửa",
+                "+30% Sát thương Nổ, +1 Đẩy lùi, +30% Giáp chống Nổ, +20% Giáp chống Lửa",
+                "+45% Sát thương Nổ, +1 Đẩy lùi, +45% Giáp chống Nổ, +30% Giáp chống Lửa",
+            },
+        },
+    })
+    appendNode(nodes, {
+        id = "wpo_suppressive_volley", isCustom = true, tree = "firearms", tier = 3, cost = 1, levelList = { 78, 114 },
+        prereqMode = "all", prereqs = { { id = "expert_machine_gun", rank = 1 } },
+        name = { en = "Suppressive Volley", vi = "Hỏa Lực Áp Chế" },
+        summary = {
+            en = {
+                "+20% Non-Crit Damage, -15% Ammo Use (MG/SMG)",
+                "+40% Non-Crit Damage, -25% Ammo Use (MG/SMG)",
+            },
+            vi = {
+                "+20% Sát thương Không chí mạng, -15% Tiêu hao Đạn (Súng máy/SMG)",
+                "+40% Sát thương Không chí mạng, -25% Tiêu hao Đạn (Súng máy/SMG)",
+            },
+        },
+    })
+    appendNode(nodes, {
+        id = "wpo_silent_stalker", isCustom = true, tree = "firearms", tier = 2, cost = 1, levelList = { 28, 56, 86 },
+        prereqMode = "all", prereqs = { { id = "expert_crossbow", rank = 1 } },
+        name = { en = "Silent Stalker", vi = "Thợ Săn Thầm Lặng" },
+        summary = {
+            en = {
+                "+8% Crit Chance & +25% Crit Damage with Crossbows, -8% Movement Noise",
+                "+16% Crit Chance & +50% Crit Damage with Crossbows, -16% Movement Noise",
+                "+24% Crit Chance & +75% Crit Damage with Crossbows, -25% Movement Noise",
+            },
+            vi = {
+                "+8% Tỷ lệ Chí mạng & +25% Sát thương Chí mạng với Nỏ, -8% Tiếng động di chuyển",
+                "+16% Tỷ lệ Chí mạng & +50% Sát thương Chí mạng với Nỏ, -16% Tiếng động di chuyển",
+                "+24% Tỷ lệ Chí mạng & +75% Sát thương Chí mạng với Nỏ, -25% Tiếng động di chuyển",
+            },
+        },
+    })
+
+    -- Tactical Command (+3)
+    appendNode(nodes, {
+        id = "wpo_shock_trooper", isCustom = true, tree = "tactics", tier = 2, cost = 1, levelList = { 24, 52, 82 },
+        prereqMode = "all", prereqs = { { id = "expert_melee", rank = 1 } },
+        name = { en = "Shock Trooper", vi = "Xung Kích Cận Chiến" },
+        summary = {
+            en = {
+                "+10% Melee Damage, +20% Armor-Piercing Melee, +1 Pushback, +10% Melee Resist",
+                "+20% Melee Damage, +35% Armor-Piercing Melee, +1 Pushback, +20% Melee Resist",
+                "+30% Melee Damage, +50% Armor-Piercing Melee, +2 Pushback, +30% Melee Resist",
+            },
+            vi = {
+                "+10% Sát thương Cận chiến, +20% Xuyên giáp Cận chiến, +1 Đẩy lùi, +10% Kháng Cận chiến",
+                "+20% Sát thương Cận chiến, +35% Xuyên giáp Cận chiến, +1 Đẩy lùi, +20% Kháng Cận chiến",
+                "+30% Sát thương Cận chiến, +50% Xuyên giáp Cận chiến, +2 Đẩy lùi, +30% Kháng Cận chiến",
+            },
+        },
+    })
+    appendNode(nodes, {
+        id = "wpo_juggernaut_plating", isCustom = true, tree = "tactics", tier = 3, cost = 1, levelList = { 66, 98, 128 },
+        prereqMode = "all", prereqs = { { id = "wpo_fortified_stance", rank = 1 } },
+        name = { en = "Juggernaut Plating", vi = "Giáp Hạng Nặng" },
+        summary = {
+            en = {
+                "+10% Armor Effectiveness, -10% Armor Damage Taken",
+                "+20% Armor Effectiveness, -20% Armor Damage Taken",
+                "+30% Armor Effectiveness, -30% Armor Damage Taken",
+            },
+            vi = {
+                "+10% Hiệu quả Giáp, -10% Sát thương lên Giáp",
+                "+20% Hiệu quả Giáp, -20% Sát thương lên Giáp",
+                "+30% Hiệu quả Giáp, -30% Sát thương lên Giáp",
+            },
+        },
+    })
+    appendNode(nodes, {
+        id = "wpo_pack_leader", isCustom = true, tree = "tactics", tier = 3, cost = 1, levelList = { 74, 118 },
+        prereqMode = "all", prereqs = { { id = "strategy", rank = 1 } },
+        name = { en = "Pack Leader", vi = "Thủ Lĩnh Bầy Đàn" },
+        summary = {
+            en = {
+                "With an Ally or Pet: +12% Damage, +8% Dodge",
+                "With an Ally or Pet: +24% Damage, +16% Dodge",
+            },
+            vi = {
+                "Khi có Đồng minh hoặc Thú nuôi: +12% Sát thương, +8% Né tránh",
+                "Khi có Đồng minh hoặc Thú nuôi: +24% Sát thương, +16% Né tránh",
+            },
+        },
+        synergyNote = { en = "Stacks with Wolf/Raven pets and mercenary_companion.", vi = "Cộng hưởng với Thú đồng hành Sói/Quạ và mercenary_companion." },
+    })
+
+    -- Survival & Medicine (+3)
+    appendNode(nodes, {
+        id = "wpo_apex_hunter", isCustom = true, tree = "survival", tier = 3, cost = 1, levelList = { 70, 106, 134 },
+        prereqMode = "all", prereqs = { { id = "hunter_animal", rank = 1 } },
+        name = { en = "Apex Hunter", vi = "Thợ Săn Thượng Thừa" },
+        summary = {
+            en = {
+                "+15% Damage & +10% Protection vs Big Creatures and Biomutants",
+                "+30% Damage & +20% Protection vs Big Creatures and Biomutants",
+                "+45% Damage & +30% Protection vs Big Creatures and Biomutants",
+            },
+            vi = {
+                "+15% Sát thương & +10% Phòng thủ trước Sinh vật lớn và Dị biến",
+                "+30% Sát thương & +20% Phòng thủ trước Sinh vật lớn và Dị biến",
+                "+45% Sát thương & +30% Phòng thủ trước Sinh vật lớn và Dị biến",
+            },
+        },
+    })
+    appendNode(nodes, {
+        id = "wpo_second_wind", isCustom = true, tree = "survival", tier = 3, cost = 1, levelList = { 84, 124 },
+        prereqMode = "all", prereqs = { { id = "healthy", rank = 1 } },
+        name = { en = "Second Wind", vi = "Hồi Sinh Chiến Trận" },
+        summary = {
+            en = {
+                "Below 35% HP: Restore 25 HP and +10% Dodge per Round",
+                "Below 35% HP: Restore 40 HP and +18% Dodge per Round",
+            },
+            vi = {
+                "Dưới 35% Máu: Hồi 25 Máu và +10% Né tránh mỗi Vòng",
+                "Dưới 35% Máu: Hồi 40 Máu và +18% Né tránh mỗi Vòng",
+            },
+        },
+    })
+    appendNode(nodes, {
+        id = "wpo_night_polar_ranger", isCustom = true, tree = "survival", tier = 2, cost = 1, levelList = { 30, 60, 94 },
+        prereqMode = "all", prereqs = { { id = "night_vision", rank = 1 } },
+        name = { en = "Night & Polar Ranger", vi = "Tuần Tra Đêm & Băng" },
+        summary = {
+            en = {
+                "+25% Hero Light, +15% Winter Transport Speed, +8% Protection vs Iceheads",
+                "+45% Hero Light, +30% Winter Transport Speed, +16% Protection vs Iceheads",
+                "+70% Hero Light, +50% Winter Transport Speed, +25% Protection vs Iceheads",
+            },
+            vi = {
+                "+25% Ánh sáng Nhân vật, +15% Tốc độ Vận tải Mùa đông, +8% Kháng Quái Băng",
+                "+45% Ánh sáng Nhân vật, +30% Tốc độ Vận tải Mùa đông, +16% Kháng Quái Băng",
+                "+70% Ánh sáng Nhân vật, +50% Tốc độ Vận tải Mùa đông, +25% Kháng Quái Băng",
+            },
+        },
+    })
+
+    -- Industry & Logistics (+3)
+    appendNode(nodes, {
+        id = "wpo_assembly_line", isCustom = true, tree = "industry", tier = 2, cost = 1, levelList = { 36, 72, 108 },
+        prereqMode = "all", prereqs = { { id = "wpo_industrial_metallurgist", rank = 1 } },
+        name = { en = "Assembly Line", vi = "Dây Chuyền Lắp Ráp" },
+        summary = {
+            en = {
+                "+25% Hand-Craft Speed, -8% All Camp Time (-10% Furnace/Still/Lab/Tannery)",
+                "+50% Hand-Craft Speed, -16% All Camp Time (-20% Furnace/Still/Lab/Tannery)",
+                "+75% Hand-Craft Speed, -24% All Camp Time (-30% Furnace/Still/Lab/Tannery)",
+            },
+            vi = {
+                "+25% Tốc độ Chế tạo tay, -8% Thời gian Trạm trại (-10% Lò/Chưng cất/Phòng thí nghiệm/Thuộc da)",
+                "+50% Tốc độ Chế tạo tay, -16% Thời gian Trạm trại (-20% Lò/Chưng cất/Phòng thí nghiệm/Thuộc da)",
+                "+75% Tốc độ Chế tạo tay, -24% Thời gian Trạm trại (-30% Lò/Chưng cất/Phòng thí nghiệm/Thuộc da)",
+            },
+        },
+    })
+    appendNode(nodes, {
+        id = "wpo_fuel_alchemist", isCustom = true, tree = "industry", tier = 3, cost = 1, levelList = { 88, 126 },
+        prereqMode = "all", prereqs = { { id = "need_fuel", rank = 1 } },
+        name = { en = "Fuel Alchemist", vi = "Kỹ Sư Nhiên Liệu" },
+        summary = {
+            en = {
+                "+20% Fuel Loot & Craft Yield, +20% Motor Durability",
+                "+40% Fuel Loot & Craft Yield, +40% Motor Durability",
+            },
+            vi = {
+                "+20% Xăng dầu Nhặt & Chế tạo, +20% Độ bền Động cơ",
+                "+40% Xăng dầu Nhặt & Chế tạo, +40% Độ bền Động cơ",
+            },
+        },
+    })
+    appendNode(nodes, {
+        id = "wpo_master_botanist", isCustom = true, tree = "industry", tier = 2, cost = 1, levelList = { 32, 68, 110 },
+        prereqMode = "all", prereqs = { { id = "farmer", rank = 1 } },
+        name = { en = "Master Botanist & Distiller", vi = "Bậc Thầy Thảo Dược" },
+        summary = {
+            en = {
+                "+25% Vegetable & +15% Alcohol Craft Yield, +30% Herb Loot",
+                "+50% Vegetable & +30% Alcohol Craft Yield, +60% Herb Loot",
+                "+75% Vegetable & +45% Alcohol Craft Yield, +100% Herb Loot",
+            },
+            vi = {
+                "+25% Nông sản & +15% Rượu Chế tạo, +30% Thảo dược Nhặt được",
+                "+50% Nông sản & +30% Rượu Chế tạo, +60% Thảo dược Nhặt được",
+                "+75% Nông sản & +45% Rượu Chế tạo, +100% Thảo dược Nhặt được",
+            },
+        },
+        synergyNote = { en = "Pairs with expanded_crops for even more produce.", vi = "Kết hợp với expanded_crops để tăng thêm nông sản." },
+    })
+end
+
 Data.NODES = {}
 addFirearmsNodes(Data.NODES)
 addTacticsNodes(Data.NODES)
 addSurvivalNodes(Data.NODES)
 addIndustryNodes(Data.NODES)
 addRestoredNodes(Data.NODES)
+addPackBNodes(Data.NODES)
 
 Data.NODE_BY_ID = {}
 for i = 1, #Data.NODES do
@@ -986,6 +1209,18 @@ local RADIAL = {
     ["wpo_keystone_master_armorer"] = {936, 407, 7},
     ["thrift_motor"] = {936, 508, 7},
     ["ny_perk10"] = {1072, 164, 8},
+    ["wpo_demolitions_sapper"] = {-1072, -520, 8},
+    ["wpo_silent_stalker"] = {-1208, -217, 9},
+    ["wpo_suppressive_volley"] = {-1208, -419, 9},
+    ["wpo_shock_trooper"] = {1072, -419, 8},
+    ["wpo_pack_leader"] = {1072, -520, 8},
+    ["wpo_juggernaut_plating"] = {1208, -318, 9},
+    ["wpo_apex_hunter"] = {-1072, 407, 8},
+    ["wpo_night_polar_ranger"] = {-1072, 508, 8},
+    ["wpo_second_wind"] = {-1208, 306, 9},
+    ["wpo_fuel_alchemist"] = {1072, 306, 8},
+    ["wpo_master_botanist"] = {1072, 508, 8},
+    ["wpo_assembly_line"] = {1208, 508, 9},
 }
 -- These are real rank-1 fork gates. Existing multi-parent/rank/any rules remain intact.
 local FORKS = {
@@ -1085,16 +1320,21 @@ function Data.getTotalMaxPoints()
 end
 
 function Data.getPointsForLevel(lv)
-    if type(lv)~="number" or lv<2 or lv>100 or lv~=math.floor(lv) then return 0 end
-    local target=Data.getTotalMaxPoints()
-    local extra=lv>100-(target%99) and 1 or 0
-    return math.floor(target/99)+extra
+    if type(lv) ~= "number" or lv < 2 or lv > Data.MAX_LEVEL or lv ~= math.floor(lv) then return 0 end
+    local target = Data.getTotalMaxPoints()
+    local span = Data.MAX_LEVEL - 1
+    local base = math.floor(target / span)
+    local rem = target % span
+    local extra = (lv > Data.MAX_LEVEL - rem) and 1 or 0
+    return base + extra
 end
 
 function Data.getCumulativePointsForLevel(lv)
-    lv=math.max(1,math.min(100,math.floor(tonumber(lv) or 0)))
-    local total=0
-    for i=2,lv do total=total+Data.getPointsForLevel(i) end
+    local n = tonumber(lv)
+    if not n or n ~= n then n = 1 end
+    n = math.max(1, math.min(Data.MAX_LEVEL, math.floor(n)))
+    local total = 0
+    for i = 2, n do total = total + Data.getPointsForLevel(i) end
     return total
 end
 
@@ -1238,6 +1478,40 @@ local function buildCustomPerkEntries()
         { id = "wpo_keystone_master_armorer", type = "peace", rank = 4, template = "rank4", cost = 2, levelList = { 55 },
           craftItemDurability = { weapon = 0.40, armor = 0.40, motor_transport = 0.40, gasmask_tag = 0.40 },
           findItemQuantity = { ammo_loot_tag = 0.35, fuel_tag = 0.25 }, isOnlyText = true },
+        { id = "wpo_demolitions_sapper", type = "battle", rank = 2, template = "rank2", cost = 1, levelList = { 34, 62, 92 },
+          need = { { "weapon", "tagList", "explosive_tag" } },
+          effectWeapon = { damageMult = { 0.15, 0.30, 0.45 }, pushbackForce = { 0, 1, 1 } },
+          effect = { protectionExplosive = { 0.15, 0.30, 0.45 }, protectionFire = { 0.10, 0.20, 0.30 } }, isOnlyText = true },
+        { id = "wpo_suppressive_volley", type = "battle", rank = 3, template = "rank3", cost = 1, levelList = { 78, 114 },
+          need = { { "weapon", "tagList", "wpo_volley_tag" } },
+          effectWeapon = { damageNotCritMult = { 0.20, 0.40 }, ammoMult = { -0.15, -0.25 } }, isOnlyText = true },
+        { id = "wpo_silent_stalker", type = "battle", rank = 2, template = "rank2", cost = 1, levelList = { 28, 56, 86 },
+          need = { { "weapon", "tagList", "crossbow_tag" } },
+          effectWeapon = { chanceCrit = { 0.08, 0.16, 0.24 }, damageCritMult = { 0.25, 0.50, 0.75 } },
+          effect = { moveAlarmLevelMult = { -0.08, -0.16, -0.25 } }, isOnlyText = true },
+        { id = "wpo_shock_trooper", type = "battle", rank = 2, template = "rank2", cost = 1, levelList = { 24, 52, 82 },
+          need = { { "weapon", "tagList", "melee_tag" } },
+          effectWeapon = { damageMult = { 0.10, 0.20, 0.30 }, damageArmorMult = { 0.20, 0.35, 0.50 }, pushbackForce = { 1, 1, 2 } },
+          battlePerkId = { "wpo_bp_shock_trooper1", "wpo_bp_shock_trooper2", "wpo_bp_shock_trooper3" }, isOnlyText = true },
+        { id = "wpo_juggernaut_plating", type = "peace", rank = 3, template = "rank3", cost = 1, levelList = { 66, 98, 128 },
+          effect = { armorMult = { 0.10, 0.20, 0.30 }, selfDamageArmorMult = { -0.10, -0.20, -0.30 } }, isOnlyText = true },
+        { id = "wpo_pack_leader", type = "battle", rank = 3, template = "rank3", cost = 1, levelList = { 74, 118 },
+          battlePerkId = { "wpo_bp_pack_leader1", "wpo_bp_pack_leader2" }, isOnlyText = true },
+        { id = "wpo_apex_hunter", type = "peace", rank = 3, template = "rank3", cost = 1, levelList = { 70, 106, 134 },
+          effect = { damageBigCreature = { 0.15, 0.30, 0.45 }, protectionBigCreature = { 0.10, 0.20, 0.30 }, damageBiomutant = { 0.15, 0.30, 0.45 }, protectionBiomutant = { 0.10, 0.20, 0.30 } }, isOnlyText = true },
+        { id = "wpo_second_wind", type = "peace", rank = 3, template = "rank3", cost = 1, levelList = { 84, 124 },
+          battlePerkId = { "wpo_bp_second_wind1", "wpo_bp_second_wind2" }, isOnlyText = true },
+        { id = "wpo_night_polar_ranger", type = "peace", rank = 2, template = "rank2", cost = 1, levelList = { 30, 60, 94 },
+          effect = { heroLight = { 0.25, 0.45, 0.70 }, speedTransportWinterMult = { 0.15, 0.30, 0.50 }, protectionIcehead = { 0.08, 0.16, 0.25 } }, isOnlyText = true },
+        { id = "wpo_assembly_line", type = "peace", rank = 2, template = "rank2", cost = 1, levelList = { 36, 72, 108 },
+          effect = { craftDuration = { 0.25, 0.50, 0.75 } },
+          campRecipeDuration = { all = { -0.08, -0.16, -0.24 }, furnace_tag = { -0.10, -0.20, -0.30 }, distillery_tag = { -0.10, -0.20, -0.30 }, laboratory_tag = { -0.10, -0.20, -0.30 }, tannery_tag = { -0.10, -0.20, -0.30 } }, isOnlyText = true },
+        { id = "wpo_fuel_alchemist", type = "peace", rank = 3, template = "rank3", cost = 1, levelList = { 88, 126 },
+          findItemQuantity = { fuel_tag = { 0.20, 0.40 } }, craftItemQuantity = { fuel_tag = { 0.20, 0.40 } },
+          craftItemDurability = { motor_transport = { 0.20, 0.40 } }, isOnlyText = true },
+        { id = "wpo_master_botanist", type = "peace", rank = 2, template = "rank2", cost = 1, levelList = { 32, 68, 110 },
+          craftItemQuantity = { vegetable_tag = { 0.25, 0.50, 0.75 }, perk_alcohol_tag = { 0.15, 0.30, 0.45 } },
+          findItemQuantity = { herb_tag = { 0.30, 0.60, 1.00 } }, isOnlyText = true },
     }
 end
 
@@ -1265,6 +1539,20 @@ local function buildBattlePerkEntries()
           healing = 30 },
         { id = "wpo_bp_hazmat", name = "<strings.perkTable.wpo_keystone_field_surgeon.name>", text = "<strings.perkTable.wpo_keystone_field_surgeon.text>",
           resistTable = { bleeding_damage_tag = 0.50, poison_damage_tag = 0.50, acid_damage_tag = 0.50, fire_tag = 0.35 } },
+        { id = "wpo_bp_shock_trooper1", name = "<strings.perkTable.wpo_shock_trooper.name>", text = "<strings.perkTable.wpo_shock_trooper.text>",
+          resistTable = { melee_tag = 0.10 } },
+        { id = "wpo_bp_shock_trooper2", name = "<strings.perkTable.wpo_shock_trooper.name>", text = "<strings.perkTable.wpo_shock_trooper.text>",
+          resistTable = { melee_tag = 0.20 } },
+        { id = "wpo_bp_shock_trooper3", name = "<strings.perkTable.wpo_shock_trooper.name>", text = "<strings.perkTable.wpo_shock_trooper.text>",
+          resistTable = { melee_tag = 0.30 } },
+        { id = "wpo_bp_pack_leader1", name = "<strings.perkTable.wpo_pack_leader.name>", text = "<strings.perkTable.wpo_pack_leader.text>",
+          need = { { "needAllies", "all", 0, ">" } }, effect = { damageMult = 0.12, dodgeChance = 0.08 } },
+        { id = "wpo_bp_pack_leader2", name = "<strings.perkTable.wpo_pack_leader.name>", text = "<strings.perkTable.wpo_pack_leader.text>",
+          need = { { "needAllies", "all", 0, ">" } }, effect = { damageMult = 0.24, dodgeChance = 0.16 } },
+        { id = "wpo_bp_second_wind1", name = "<strings.perkTable.wpo_second_wind.name>", text = "<strings.perkTable.wpo_second_wind.text>",
+          needStatePercent = { { "hp", 0.35, "<=" } }, healing = 25, effect = { dodgeChance = 0.10 } },
+        { id = "wpo_bp_second_wind2", name = "<strings.perkTable.wpo_second_wind.name>", text = "<strings.perkTable.wpo_second_wind.text>",
+          needStatePercent = { { "hp", 0.35, "<=" } }, healing = 40, effect = { dodgeChance = 0.18 } },
     }
 end
 
@@ -1339,6 +1627,31 @@ local function appendUniqueEntries(listTbl, entries)
     end
 end
 
+local function extendLevelList(tbl)
+    if #tbl >= Data.MAX_LEVEL then return tbl end
+    local start = #tbl + 1
+    if start < 101 then start = 101 end
+    local prevRow = tbl[start - 1]
+    local prevExp = (type(prevRow) == "table" and type(prevRow.exp) == "number") and prevRow.exp or 7829044
+    for lv = start, Data.MAX_LEVEL do
+        local step = 620000 + (lv - 101) * 10000
+        prevExp = prevExp + step
+        tbl[lv] = { exp = prevExp }
+    end
+    return tbl
+end
+
+local function extendPrestigeColors(cfg)
+    local list = cfg.levelColor
+    if type(list) ~= "table" then return cfg end
+    for i = 1, #list do
+        local item = list[i]
+        if type(item) == "table" and item.level == 101 then return cfg end
+    end
+    list[#list + 1] = { level = 101, color = { 0.85, 0.72, 1.0 } }
+    return cfg
+end
+
 function Data.registerAll(ModAPI)
     if type(ModAPI) ~= "table" then return end
 
@@ -1352,6 +1665,18 @@ function Data.registerAll(ModAPI)
     if type(ModAPI.hasMod) == "function" and ModAPI.hasMod("vietnamese_translation") and type(ModAPI.addStrings) == "function" then
         ModAPI.addStrings("vi_v2", viMap)
     end
+
+    ModAPI.onModule("lib.level.obj_list.level_list", function(tbl)
+        if type(tbl) ~= "table" then return tbl end
+        extendLevelList(tbl)
+        return tbl
+    end)
+
+    ModAPI.onModule("lib.config.game_config", function(cfg)
+        if type(cfg) ~= "table" then return cfg end
+        extendPrestigeColors(cfg)
+        return cfg
+    end)
 
     ModAPI.onModule("lib.perk.obj_list.perk_template_list", function(tbl)
         if type(tbl) ~= "table" then return tbl end
@@ -1378,6 +1703,9 @@ function Data.registerAll(ModAPI)
                 if type(w.tagList) ~= "table" then w.tagList = {} end
                 if isSmgWeaponId(w.id) then
                     addTagUnique(w.tagList, "submachine_gun_tag")
+                end
+                if hasTag(w.tagList, "machine_gun_tag") or hasTag(w.tagList, "submachine_gun_tag") then
+                    addTagUnique(w.tagList, "wpo_volley_tag")
                 end
                 if hasTag(w.tagList, "submachine_gun_tag") or hasTag(w.tagList, "shotgun_tag") or hasTag(w.tagList, "pistol_tag") then
                     addTagUnique(w.tagList, "wpo_cqb_tag")

@@ -17508,21 +17508,21 @@
     {
       "id": "wasteland_perk_overhaul",
       "name": "Wasteland Specializations & Perk Overhaul",
-      "version": "1.0.1",
+      "version": "1.2.0",
       "author": "VinhElysia",
-      "description": "A radial hex skill matrix for all 114 perks: 90 vanilla and 24 custom specializations. Earn all 284 points at levels 2–100. Includes EN/VI perk dossiers, three build loadouts and touch controls. Standalone; no UI framework required.",
+      "description": "A radial hex Specialization Field-Atlas for all 126 perks: 90 vanilla and 36 custom Pack A/B specializations. Hero cap raised to Lv.150 prestige, earning 316 perk points across Lv.2-150 to unlock all 126 perks. Includes 18 linked battle perks, EN/VI dossiers, three build loadouts, rebuildable 100% safe uninstall and touch controls. Standalone; no UI framework required.",
       "kind": "folder",
       "entry": "init.lua",
       "dependencies": [],
-      "total_bytes": 1208033,
+      "total_bytes": 1598820,
       "zip_path": "mod_packages/wasteland_perk_overhaul.zip",
-      "zip_size": 1056481,
-      "zip_sha256": "83c9eacdef04d17ad515f5206b892b7a39910bf2a990a2e92ba9c02fd364f5cc",
+      "zip_size": 1407263,
+      "zip_sha256": "a2a6e82fd35789d2faa7e720bb5a516137aaef51ac33df493ac972e15724b162",
       "files": [
         {
           "path": "README.md",
           "repo_path": "mods/wasteland_perk_overhaul/README.md",
-          "size": 2744
+          "size": 3301
         },
         {
           "path": "assets/perks/default_image.png",
@@ -17532,92 +17532,152 @@
         {
           "path": "assets/perks/ny_speed_winter.png",
           "repo_path": "mods/wasteland_perk_overhaul/assets/perks/ny_speed_winter.png",
-          "size": 26092
+          "size": 26972
         },
         {
           "path": "assets/perks/wpo_ambush_marksman.png",
           "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_ambush_marksman.png",
-          "size": 19074
+          "size": 14070
         },
         {
           "path": "assets/perks/wpo_ammo_scavenger.png",
           "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_ammo_scavenger.png",
-          "size": 19522
+          "size": 17233
+        },
+        {
+          "path": "assets/perks/wpo_apex_hunter.png",
+          "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_apex_hunter.png",
+          "size": 18837
         },
         {
           "path": "assets/perks/wpo_armor_piercer.png",
           "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_armor_piercer.png",
-          "size": 25419
+          "size": 15369
+        },
+        {
+          "path": "assets/perks/wpo_assembly_line.png",
+          "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_assembly_line.png",
+          "size": 15541
         },
         {
           "path": "assets/perks/wpo_combat_chemist.png",
           "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_combat_chemist.png",
-          "size": 14903
+          "size": 10796
         },
         {
           "path": "assets/perks/wpo_cqb_pointman.png",
           "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_cqb_pointman.png",
-          "size": 22992
+          "size": 13347
+        },
+        {
+          "path": "assets/perks/wpo_demolitions_sapper.png",
+          "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_demolitions_sapper.png",
+          "size": 13623
         },
         {
           "path": "assets/perks/wpo_fortified_stance.png",
           "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_fortified_stance.png",
-          "size": 21301
+          "size": 16261
+        },
+        {
+          "path": "assets/perks/wpo_fuel_alchemist.png",
+          "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_fuel_alchemist.png",
+          "size": 12701
         },
         {
           "path": "assets/perks/wpo_ghost_recon.png",
           "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_ghost_recon.png",
-          "size": 24110
+          "size": 23597
+        },
+        {
+          "path": "assets/perks/wpo_juggernaut_plating.png",
+          "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_juggernaut_plating.png",
+          "size": 13372
         },
         {
           "path": "assets/perks/wpo_keystone_bio_shield.png",
           "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_keystone_bio_shield.png",
-          "size": 19913
+          "size": 15725
         },
         {
           "path": "assets/perks/wpo_keystone_blitz.png",
           "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_keystone_blitz.png",
-          "size": 16326
+          "size": 11761
         },
         {
           "path": "assets/perks/wpo_keystone_convoy_master.png",
           "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_keystone_convoy_master.png",
-          "size": 25776
+          "size": 18014
         },
         {
           "path": "assets/perks/wpo_keystone_field_surgeon.png",
           "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_keystone_field_surgeon.png",
-          "size": 17981
+          "size": 13399
         },
         {
           "path": "assets/perks/wpo_keystone_gunfighter.png",
           "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_keystone_gunfighter.png",
-          "size": 20596
+          "size": 14491
         },
         {
           "path": "assets/perks/wpo_keystone_master_armorer.png",
           "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_keystone_master_armorer.png",
-          "size": 20653
+          "size": 17301
         },
         {
           "path": "assets/perks/wpo_keystone_tactical_rig.png",
           "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_keystone_tactical_rig.png",
-          "size": 18485
+          "size": 15748
+        },
+        {
+          "path": "assets/perks/wpo_master_botanist.png",
+          "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_master_botanist.png",
+          "size": 14106
+        },
+        {
+          "path": "assets/perks/wpo_night_polar_ranger.png",
+          "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_night_polar_ranger.png",
+          "size": 19103
         },
         {
           "path": "assets/perks/wpo_overwatch_reflex.png",
           "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_overwatch_reflex.png",
-          "size": 26833
+          "size": 18764
+        },
+        {
+          "path": "assets/perks/wpo_pack_leader.png",
+          "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_pack_leader.png",
+          "size": 12814
         },
         {
           "path": "assets/perks/wpo_salvage_engineer.png",
           "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_salvage_engineer.png",
-          "size": 23242
+          "size": 19218
+        },
+        {
+          "path": "assets/perks/wpo_second_wind.png",
+          "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_second_wind.png",
+          "size": 17061
+        },
+        {
+          "path": "assets/perks/wpo_shock_trooper.png",
+          "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_shock_trooper.png",
+          "size": 14164
+        },
+        {
+          "path": "assets/perks/wpo_silent_stalker.png",
+          "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_silent_stalker.png",
+          "size": 17221
         },
         {
           "path": "assets/perks/wpo_smg_expert.png",
           "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_smg_expert.png",
-          "size": 16365
+          "size": 15746
+        },
+        {
+          "path": "assets/perks/wpo_suppressive_volley.png",
+          "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_suppressive_volley.png",
+          "size": 19378
         },
         {
           "path": "assets/ui/default_image.png",
@@ -17660,6 +17720,11 @@
           "size": 55986
         },
         {
+          "path": "assets/ui/wpo_map_backdrop.jpg",
+          "repo_path": "mods/wasteland_perk_overhaul/assets/ui/wpo_map_backdrop.jpg",
+          "size": 230732
+        },
+        {
           "path": "assets/ui/wpo_medal_keystone.png",
           "repo_path": "mods/wasteland_perk_overhaul/assets/ui/wpo_medal_keystone.png",
           "size": 203707
@@ -17682,22 +17747,22 @@
         {
           "path": "mod.json",
           "repo_path": "mods/wasteland_perk_overhaul/mod.json",
-          "size": 514
+          "size": 651
         },
         {
           "path": "wpo_data.lua",
           "repo_path": "mods/wasteland_perk_overhaul/wpo_data.lua",
-          "size": 90044
+          "size": 110529
         },
         {
           "path": "wpo_logic.lua",
           "repo_path": "mods/wasteland_perk_overhaul/wpo_logic.lua",
-          "size": 29161
+          "size": 36588
         },
         {
           "path": "wpo_ui.lua",
           "repo_path": "mods/wasteland_perk_overhaul/wpo_ui.lua",
-          "size": 85232
+          "size": 110531
         }
       ],
       "game_version": "1.920.1.2+",

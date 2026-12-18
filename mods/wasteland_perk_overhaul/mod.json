@@ -1,11 +1,11 @@
 {
   "id": "wasteland_perk_overhaul",
   "name": "Wasteland Specializations & Perk Overhaul",
-  "version": "1.0.1",
+  "version": "1.2.0",
   "author": "VinhElysia",
   "game_version": "1.920.1.2+",
   "icon": "icon.png",
-  "description": "A radial hex skill matrix for all 114 perks: 90 vanilla and 24 custom specializations. Earn all 284 points at levels 2–100. Includes EN/VI perk dossiers, three build loadouts and touch controls. Standalone; no UI framework required.",
+  "description": "A radial hex Specialization Field-Atlas for all 126 perks: 90 vanilla and 36 custom Pack A/B specializations. Hero cap raised to Lv.150 prestige, earning 316 perk points across Lv.2-150 to unlock all 126 perks. Includes 18 linked battle perks, EN/VI dossiers, three build loadouts, rebuildable 100% safe uninstall and touch controls. Standalone; no UI framework required.",
   "entry": "init.lua",
   "enabled": true,
   "dependencies": []

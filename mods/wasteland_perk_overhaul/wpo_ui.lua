@@ -1,4 +1,6 @@
 -- wpo_ui.lua: Survivor Specializations / Radial Field Atlas (Solar2D Lua 5.1)
+-- v1.2.0 Field-Atlas pass: prestige Lv.101-150, 126-node FIT overview,
+-- snapshot rebuilds, PC hover/tooltip/keyboard, mobile chip bar and Dossier.
 -- Intercepts vanilla "perk_selection" & "perk_list" windows cleanly.
 -- Responsive across 16:9 desktop, 20:9 notched mobile, and 4:3 tablets.
 -- Strictly <= 120 locals per function; single module-scope wheel/key/resize listeners.
@@ -10,6 +12,7 @@ local max = math.max
 local min = math.min
 local abs = math.abs
 local sformat = string.format
+local perkEmblem
 
 local MOD_REF = nil
 local Data = nil
@@ -35,12 +38,25 @@ local S = {
     statusBad = false,
     confirmUninstall = false,
     confirmFullRespec = false,
+    confirmDialog = nil,
     saveLoadoutMode = false,
     viewportOverride = nil,
     scrollOffsets = {},
     verticalScrollControls = {},
     inspScrollCtrl = nil,
     treeScrollCtrl = nil,
+    zoomLabel = nil,
+    snapshot = nil,
+    states = nil,
+    readyCount = 0,
+    hoverId = nil,
+    hoverRing = nil,
+    hoverTip = nil,
+    pointerX = nil,
+    pointerY = nil,
+    lastNodeTap = nil,
+    lastMapTap = nil,
+    inertia = nil,
     m = nil,
 }
 
@@ -71,6 +87,41 @@ end
 
 local function tr(enStr, viStr)
     return Logic and Logic.tr(enStr, viStr) or enStr
+end
+
+-- Native sound feedback: main.sound:run({ id = soundId }). Fixtures and
+-- headless runtimes without main.sound are a silent no-op.
+local function playSound(soundId)
+    if not soundId then return end
+    local m = type(_G.main) == "table" and _G.main or nil
+    local snd = m and m.sound
+    if snd and type(snd.run) == "function" then
+        pcall(snd.run, snd, { id = soundId })
+    end
+end
+
+local function nowSeconds()
+    if type(system) == "table" and type(system.getTimer) == "function" then
+        local ok, t = pcall(system.getTimer)
+        if ok and tonumber(t) then return tonumber(t) / 1000 end
+    end
+    return os.clock()
+end
+
+local function fetchSnapshot()
+    if Logic and type(Logic.getSnapshot) == "function" then
+        local snap = Logic.getSnapshot()
+        if type(snap) == "table" and type(snap.stats) == "table" then return snap end
+    end
+    return { stats = Logic.getHeroStats(), ranks = nil, ctx = nil }
+end
+
+local function nodeDisplayFor(id, snap)
+    if snap and snap.ctx and Logic and type(Logic.getNodeDisplayFromSnapshot) == "function" then
+        local disp = Logic.getNodeDisplayFromSnapshot(id, snap)
+        if disp then return disp end
+    end
+    return Logic.getNodeDisplay(id)
 end
 
 -- Android reports display pixels portrait-relative. Map the two short axes
@@ -129,12 +180,13 @@ end
 local function newVanillaImage(parent, relPath, cx, cy, iw, ih)
     if type(display) ~= "table" or type(display.newImageRect) ~= "function" then return nil end
     local im = nil
+    local h = ih or iw
     if system and system.ResourceDirectory then
-        local ok, obj = pcall(display.newImageRect, parent, relPath, system.ResourceDirectory, iw, ih)
+        local ok, obj = pcall(display.newImageRect, parent, relPath, system.ResourceDirectory, iw, h)
         if ok and obj then im = obj end
     end
     if not im then
-        local ok2, obj2 = pcall(display.newImageRect, parent, relPath, iw, ih)
+        local ok2, obj2 = pcall(display.newImageRect, parent, relPath, iw, h)
         if ok2 and obj2 then im = obj2 end
     end
     if im then im.x, im.y = cx, cy end
@@ -181,6 +233,7 @@ end
 local function getBtnTint(style)
     if style == "red" then return {0.74,0.38,0.29,1} end
     if style == "off" then return {.86,.83,.77,1} end
+    if style == "confirm" then return {0.745098,0.749020,0.341176,1} end
     return {1,1,1,1}
 end
 
@@ -218,24 +271,26 @@ local function insideFace(face,x,y,w,h,slop)
     return math.abs(lx)<=w*.5+(slop or 0) and math.abs(ly)<=h*.5+(slop or 0)
 end
 
-local function addVanillaButton(parent, bx, by, bw, bh, lbl, style, fn, fsize, scrollCtrl, uScale)
+local function addVanillaButton(parent, bx, by, bw, bh, lbl, style, fn, fsize, scrollCtrl, uScale, snd)
     local U = uScale or 1.0
     local baseTint = getBtnTint(style)
     local sprPath = "image/interface/buttons/button1.png"
     if style == "green" then sprPath = "image/interface/buttons/button1_green.png" end
     if style == "off" then sprPath = "image/interface/buttons/button1_grey.png" end
+    if style == "confirm" then sprPath = "image/interface/buttons/button_gray2.png" end
     local btnImg = newVanillaImage(parent, sprPath, bx, by, bw, bh)
     if not btnImg then
         btnImg = display.newRect(parent, bx, by, bw, bh)
         if style=="green" then baseTint={.67,.70,.41,1} end
         if style=="off" then baseTint={.61,.60,.56,1} end
-        if style~="off" and style~="green" and style~="red" then baseTint={.86,.75,.57,1} end
+        if style=="confirm" then baseTint={.745,.749,.341,1} end
+        if style~="off" and style~="green" and style~="red" and style~="confirm" then baseTint={.86,.75,.57,1} end
     end
     if btnImg then
         btnImg:setFillColor(baseTint[1], baseTint[2], baseTint[3], baseTint[4])
     end
 
-    local inkCol = (style == "red") and CREAM or INK
+    local inkCol = (style == "red") and CREAM or ((style == "confirm") and { 0, 0, 0 } or INK)
     local adjSize = fitSize(lbl, fsize or clampNum(12 * U, 9, 15), bw - 12 * U, 0.57)
     local lab=addTextC(parent, lbl, bx, by, adjSize, { font = fontTitle(), color = inkCol })
     if lab and lab.width>bw-10*U then lab.xScale=(bw-10*U)/lab.width end
@@ -243,13 +298,39 @@ local function addVanillaButton(parent, bx, by, bw, bh, lbl, style, fn, fsize, s
     local hitObj = btnImg
     if hitObj and type(hitObj.addEventListener) == "function" and type(fn) == "function" then
         local dragThresh = 9 * U * ((S.m and S.m.mobile and S.m.dp) or 1)
-        local pressing = false
+        local pressing, hovered = false, false
+        local pressR, pressG, pressB = 0.78, 0.76, 0.70
+        local overR, overG, overB = 0.90, 0.90, 0.90
+        if style == "confirm" then
+            pressR, pressG, pressB = 0.75, 0.75, 0.75
+            overR, overG, overB = 0.75, 0.75, 0.75
+        end
+        local function tintNow(r, g, b)
+            btnImg:setFillColor(baseTint[1] * r, baseTint[2] * g, baseTint[3] * b, 1)
+        end
+        local function restoreTint()
+            if hovered then
+                tintNow(overR, overG, overB)
+            else
+                btnImg:setFillColor(baseTint[1], baseTint[2], baseTint[3], baseTint[4])
+            end
+        end
+        hitObj:addEventListener("mouseover", function()
+            hovered = true
+            if not pressing then tintNow(overR, overG, overB) end
+            return false
+        end)
+        hitObj:addEventListener("mouseout", function()
+            hovered = false
+            if not pressing then restoreTint() end
+            return false
+        end)
         hitObj:addEventListener("touch", function(ev)
             local phase = ev.phase
             if phase == "began" then
                 if not own(hitObj,ev.id) then return true end
                 pressing = true
-                btnImg:setFillColor(baseTint[1] * 0.78, baseTint[2] * 0.76, baseTint[3] * 0.70, 1)
+                tintNow(pressR, pressG, pressB)
                 return true
             end
             if pressing and isOwner(hitObj,ev.id) then
@@ -259,7 +340,7 @@ local function addVanillaButton(parent, bx, by, bw, bh, lbl, style, fn, fsize, s
                         or abs((ev.y or 0) - (ev.yStart or ev.y or 0))
                     if scrollCtrl and moveDelta > dragThresh then
                         pressing = false
-                        btnImg:setFillColor(baseTint[1], baseTint[2], baseTint[3], baseTint[4])
+                        restoreTint()
                         drop(hitObj)
                         if type(scrollCtrl.handOffTouch) == "function" then
                             scrollCtrl.handOffTouch(ev)
@@ -269,11 +350,12 @@ local function addVanillaButton(parent, bx, by, bw, bh, lbl, style, fn, fsize, s
                 end
                 if phase == "ended" or phase == "cancelled" then
                     pressing = false
-                    btnImg:setFillColor(baseTint[1], baseTint[2], baseTint[3], baseTint[4])
+                    restoreTint()
                     drop(hitObj)
                     if phase == "ended" then
                         if insideFace(hitObj,ev.x,ev.y,bw,bh,0) then
                             fn()
+                            if snd ~= false then playSound(snd or "button_click") end
                             if S.isOpen and not hitObj._wpoOwnRender then UI.render() end
                         end
                     end
@@ -466,7 +548,7 @@ local function plate(root, x, y, w, h, radius, fill, outline)
     return r
 end
 
-local function layoutButton(root, x, y, w, h, label, selected, onPress, color)
+local function layoutButton(root, x, y, w, h, label, selected, onPress, color, snd)
     -- Tabs are native paper faces, not purchase buttons. Keep each original
     -- display object as the focus owner and retain its complete touch bounds.
     local path = "image/interface/buttons/button5wide_over.png"
@@ -480,6 +562,7 @@ local function layoutButton(root, x, y, w, h, label, selected, onPress, color)
     if not body then body=plate(root,x,y,w,h,2,selected and {.85,.75,.54} or {.55,.46,.33},RIM) end
     -- The game's transparent X has a small glyph on a full-size button:
     -- never replace the focus element with a smaller image or hit rectangle.
+    local lab = nil
     if close and actual then
         body.isHitTestable=true
     else
@@ -487,11 +570,21 @@ local function layoutButton(root, x, y, w, h, label, selected, onPress, color)
         local pad=math.min(14,math.max(6,w*.18))
         local available=math.max(7,w-2*pad)
         local size=fitSize(label,clampNum(h*.41,9,19),available,.63)
-        local lab=addTextC(root,label,x,y,size,{color=ink,font=fontTitle()})
+        lab=addTextC(root,label,x,y,size,{color=ink,font=fontTitle()})
         if lab and lab.width>available then lab.xScale=available/lab.width end
     end
 
-    local pressing = false
+    local pressing, hovered = false, false
+    body:addEventListener("mouseover", function()
+        hovered = true
+        if not pressing then body.alpha = 0.90 end
+        return false
+    end)
+    body:addEventListener("mouseout", function()
+        hovered = false
+        if not pressing then body.alpha = 1 end
+        return false
+    end)
     body:addEventListener("touch", function(ev)
         if ev.phase == "began" then
             if not own(body,ev.id) then return true end
@@ -503,16 +596,17 @@ local function layoutButton(root, x, y, w, h, label, selected, onPress, color)
         if ev.phase == "ended" or ev.phase == "cancelled" then
             pressing = false
             drop(body)
-            body.alpha = 1
+            body.alpha = hovered and 0.90 or 1
             if ev.phase=="ended" and insideFace(body,ev.x,ev.y,w,h,0) then
                 S.buttonEnd={x=ev.x,y=ev.y}
                 onPress()
+                if snd ~= false then playSound(snd or "button_click") end
                 S.buttonEnd=nil
             end
         end
         return true
     end)
-    return body
+    return body, lab
 end
 
 local function getNodeSize(p)
@@ -533,19 +627,42 @@ local function strokeLine(group, color, width, points)
     rgba(ln, color, true)
 end
 
--- Fine cartographer's grid and fold lines stay in map coordinates while panning.
-local function drawMapBackdrop(g)
+-- Fine cartographer's atlas backdrop, sector washes, and fold lines stay in map coordinates.
+local function drawMapBackdrop(g, states)
     local gr = Data.GRAPH
+    local halfW = max(abs(gr.minX), abs(gr.maxX)) + 160
+    local halfH = max(abs(gr.minY), abs(gr.maxY)) + 140
+    local atlas = perkEmblem(g, "image/interface/perk/wpo_map_backdrop.jpg", 0, 0, halfW * 2, halfH * 2)
+    if atlas then atlas.alpha = 0.78 end
+    if type(states) == "table" then
+        local ownedByTree = { firearms = 0, tactics = 0, survival = 0, industry = 0 }
+        for i = 1, #Data.NODES do
+            local n = Data.NODES[i]
+            local st = states[n.id]
+            if st and (st.curRank or 0) > 0 and ownedByTree[n.tree] ~= nil then
+                ownedByTree[n.tree] = ownedByTree[n.tree] + 1
+            end
+        end
+        for i = 1, #gr.lanes do
+            local l = gr.lanes[i]
+            local c = LANE_ACCENTS[l.index]
+            local ratio = min(1, (ownedByTree[l.id] or 0) / 10)
+            local washAlpha = (ratio > 0) and (0.03 + 0.08 * ratio) or 0.02
+            local wash = display.newRect(g, l.signX * halfW * 0.5, l.signY * halfH * 0.5, halfW, halfH)
+            if wash then wash:setFillColor(c[1], c[2], c[3], washAlpha) end
+        end
+    end
     for x=math.floor(gr.minX/100)*100,gr.maxX,100 do
-        strokeLine(g,{0.24,0.16,0.08,x==0 and 0.39 or 0.14},x==0 and 2 or 1,{x,gr.minY,x,gr.maxY})
+        strokeLine(g,{0.24,0.16,0.08,x==0 and 0.36 or 0.11},x==0 and 1.8 or 0.9,{x,gr.minY,x,gr.maxY})
     end
     for y=math.floor(gr.minY/100)*100,gr.maxY,100 do
-        strokeLine(g,{0.24,0.16,0.08,y==0 and 0.39 or 0.14},y==0 and 2 or 1,{gr.minX,y,gr.maxX,y})
+        strokeLine(g,{0.24,0.16,0.08,y==0 and 0.36 or 0.11},y==0 and 1.8 or 0.9,{gr.minX,y,gr.maxX,y})
     end
-    -- Hand inked compass rose: fine engravings, not an interactive node.
-    for _,rr in ipairs({83,98}) do
+    -- Hand inked compass rose + concentric tier distance rings around SURVIVOR CORE.
+    for _,rr in ipairs({83,98,250,430,610,790}) do
         local ring=display.newCircle(g,0,0,rr)
-        ring:setFillColor(0,0,0,0);ring.strokeWidth=1.5;ring:setStrokeColor(.35,.23,.12,.23)
+        ring:setFillColor(0,0,0,0);ring.strokeWidth=(rr<120) and 1.5 or 1.0
+        ring:setStrokeColor(.35,.23,.12,(rr<120) and .23 or .12)
     end
     for k=0,15 do
         local a=k*math.pi/8
@@ -698,22 +815,23 @@ local function drawRootBranches(g,st)
     end
 end
 
-local function perkEmblem(parent, path, x, y, sz)
+perkEmblem = function(parent, path, x, y, sz, sh)
+    local hh = sh or sz
     local mapped = Data.ASSET_MAP[path]
     if mapped then
         local image = nil
         if system and system.DocumentsDirectory then
-            local ok, im = pcall(display.newImageRect, parent, mapped, system.DocumentsDirectory, sz, sz)
+            local ok, im = pcall(display.newImageRect, parent, mapped, system.DocumentsDirectory, sz, hh)
             if ok then image = im end
         end
         if image then
             image.x, image.y = x, y
             return image
         end
-        image = newVanillaImage(parent, mapped, x, y, sz, sz)
-        return image or newVanillaImage(parent, path, x, y, sz, sz)
+        image = newVanillaImage(parent, mapped, x, y, sz, hh)
+        return image or newVanillaImage(parent, path, x, y, sz, hh)
     end
-    return newVanillaImage(parent, path, x, y, sz, sz)
+    return newVanillaImage(parent, path, x, y, sz, hh)
 end
 
 -- Point-up hex plates: two machined bands and a coloured inset distinguish
@@ -861,6 +979,7 @@ end
 local function cancelMotion()
     if S.motion and transition and transition.cancel then transition.cancel(S.motion) end
     S.motion = nil
+    S.inertia = nil
 end
 
 local function mapScale(view, zoom)
@@ -875,13 +994,13 @@ local function getCameraTarget(view, wx, wy, zoom)
     return x, y, scale
 end
 
-local function applyCamera(wx, wy, zoom, smooth)
+local function applyCameraCore(wx, wy, zoom, smooth, keepInertia)
     local v = S.graphView
     if not v then return end
     local z = clampNum(zoom, 0.50, v.zoomMax or 2.00)
     local x, y, sc = getCameraTarget(v, wx, wy, z)
     S.camera = { x = x, y = y, zoom = z }
-    cancelMotion()
+    if not keepInertia then cancelMotion() end
     local targetX, targetY = v.bias - x * sc, -y * sc
     if smooth and transition and type(transition.to) == "function" then
         S.motion = transition.to(v.world, {
@@ -895,7 +1014,29 @@ local function applyCamera(wx, wy, zoom, smooth)
         local label = v.labels[i]
         if label.text then label.text.isVisible = label.selected or (z >= 1.15 and label.tier >= 3) or (S.m.mobile and sc >= .78*S.m.dp) end
     end
-    if v.zoomText then v.zoomText.text = sformat("%d%%", floor(0.5 + 100 * z)) end
+    local ztxt = sformat("%d%%", floor(0.5 + 100 * z))
+    if v.zoomText then v.zoomText.text = ztxt end
+    if S.zoomLabel and S.zoomLabel ~= v.zoomText then S.zoomLabel.text = ztxt end
+end
+
+local function applyCamera(wx, wy, zoom, smooth)
+    applyCameraCore(wx, wy, zoom, smooth, false)
+end
+
+local function stepInertia()
+    local p = S.inertia
+    if not p then return end
+    if not S.isOpen or S.graphView ~= p.view or not S.camera then S.inertia = nil; return end
+    local now = nowSeconds()
+    local dt = clampNum(now - p.lastT, 0, 0.05)
+    p.lastT = now
+    if dt <= 0 then return end
+    local decay = math.exp(-dt / 0.22)
+    local nx, ny = p.cx + p.vx * dt, p.cy + p.vy * dt
+    p.vx, p.vy = p.vx * decay, p.vy * decay
+    applyCameraCore(nx, ny, p.zoom, false, true)
+    if S.camera then p.cx, p.cy = S.camera.x, S.camera.y end
+    if abs(p.vx) + abs(p.vy) < 16 then S.inertia = nil end
 end
 
 local function syncCameraFromWorld()
@@ -955,6 +1096,29 @@ local function zoomMapBy(delta)
     syncCameraFromWorld()
     local c = S.camera
     applyCamera(c.x, c.y, c.zoom + delta, true)
+end
+
+local function performLearn(id)
+    if not id or not Logic or type(Logic.learnPerk) ~= "function" then return false end
+    local st = S.states and S.states[id]
+    local before = (st and st.curRank) or 0
+    local ok, msg = Logic.learnPerk(id)
+    S.statusMsg = msg or ""
+    S.statusBad = not ok
+    S.lastNodeTap = nil
+    playSound(ok and (before == 0 and "new_skill" or "skill_approve") or "button_click")
+    if S.isOpen then UI.render() end
+    return ok == true
+end
+
+local function performRefund(id)
+    if not id or not Logic or type(Logic.refundPerkRank) ~= "function" then return false end
+    local ok, msg = Logic.refundPerkRank(id)
+    S.statusMsg = msg or ""
+    S.statusBad = not ok
+    playSound(ok and "skill_change" or "button_click")
+    if S.isOpen then UI.render() end
+    return ok == true
 end
 
 local function graphPointAt(v, screenX, screenY)
@@ -1017,7 +1181,8 @@ local function attachMapInput(v, catcher, U)
         syncCameraFromWorld()
         local lx,ly=v.container:contentToLocal(t.x,t.y)
         drag = {x=t.x,y=t.y,lx=lx,ly=ly,cx=S.camera.x,cy=S.camera.y,scale=v.world.xScale,
-            moved=resumed, node=not resumed and graphPointAt(v,t.x,t.y) or nil}
+            moved=resumed, node=not resumed and graphPointAt(v,t.x,t.y) or nil,
+            lastT=nowSeconds(), lastCx=S.camera.x, lastCy=S.camera.y, vx=0, vy=0}
         pinch=nil
     end
     local function startPair()
@@ -1037,7 +1202,16 @@ local function attachMapInput(v, catcher, U)
         if dx*dx+dy*dy>(9*U)*(9*U) then drag.moved=true end
         if pan and drag.moved then
             local lx,ly=v.container:contentToLocal(t.x,t.y)
-            applyCamera(drag.cx-(lx-drag.lx)/drag.scale,drag.cy-(ly-drag.ly)/drag.scale,S.camera.zoom,false)
+            local ncx=drag.cx-(lx-drag.lx)/drag.scale
+            local ncy=drag.cy-(ly-drag.ly)/drag.scale
+            local now=nowSeconds()
+            local dt=now-drag.lastT
+            if dt>0.008 then
+                local ivx,ivy=(ncx-drag.lastCx)/dt,(ncy-drag.lastCy)/dt
+                drag.vx,drag.vy=drag.vx*.35+ivx*.65,drag.vy*.35+ivy*.65
+                drag.lastCx,drag.lastCy,drag.lastT=ncx,ncy,now
+            end
+            applyCamera(ncx,ncy,S.camera.zoom,false)
         end
     end
     local function updatePair()
@@ -1058,6 +1232,7 @@ local function attachMapInput(v, catcher, U)
         if phase=="began" then
             if t or not e.x or not e.y then return true end
             t={id=e.id,x=e.x,y=e.y}
+            S.pointerX,S.pointerY=e.x,e.y
             touches[id]=t
             order[#order+1]=id
             grab(t)
@@ -1068,6 +1243,7 @@ local function attachMapInput(v, catcher, U)
         if not t then return true end
         t.x,t.y=e.x or t.x,e.y or t.y
         if phase=="moved" then
+            S.pointerX,S.pointerY=t.x,t.y
             if pinch then
                 if id==order[1] or id==order[2] then updatePair() end
             else
@@ -1077,7 +1253,11 @@ local function attachMapInput(v, catcher, U)
         end
         if phase~="ended" and phase~="cancelled" then return true end
         if drag then updateSingle(t,false) end
+        local wasMoved=drag and drag.moved
+        local velX,velY=drag and drag.vx or 0,drag and drag.vy or 0
+        local tapX,tapY=drag and drag.x,drag and drag.y
         local hit=phase=="ended" and not gestureWasPinch and drag and not drag.moved and drag.node
+        local tappedEmpty=phase=="ended" and not gestureWasPinch and drag and not drag.moved and not drag.node
         local inPair=id==order[1] or id==order[2]
         release(t)
         touches[id]=nil
@@ -1094,29 +1274,131 @@ local function attachMapInput(v, catcher, U)
             end
         end
         if hit then
-            S.activeTree,S.selectedId,S.inspectorOpen=hit.tree,hit.id,true
-            S.confirmBranch=nil
-            S.scrollOffsets.insp=0
-            UI.render()
-            if S.m.mobile then focusPerk(hit,false) end
+            local now=nowSeconds()
+            local last=S.lastNodeTap
+            if last and last.id==hit.id and (now-last.t)<0.30 and type(Logic.learnPerk)=="function" then
+                S.lastNodeTap=nil
+                performLearn(hit.id)
+            else
+                S.lastNodeTap={id=hit.id,t=now}
+                S.lastMapTap=nil
+                S.activeTree,S.selectedId,S.inspectorOpen=hit.tree,hit.id,true
+                S.confirmBranch=nil
+                S.scrollOffsets.insp=0
+                UI.render()
+                if S.m.mobile then focusPerk(hit,false) end
+            end
+        end
+        if tappedEmpty and S.m and S.m.mobile and S.camera and S.graphView==v then
+            local now=nowSeconds()
+            local last=S.lastMapTap
+            local tol=36*U
+            if last and (now-last.t)<0.30 and abs(tapX-last.x)<=tol and abs(tapY-last.y)<=tol then
+                S.lastMapTap=nil
+                local cur=v.world.xScale/v.base
+                local target=cur>=1.32 and 1.0 or clampNum(cur*1.85,0.5,v.zoomMax or 2)
+                zoomMapAt(target,tapX,tapY,true)
+            else
+                S.lastMapTap={x=tapX,y=tapY,t=now}
+            end
+        end
+        if #order==0 and phase=="ended" and wasMoved and not gestureWasPinch and S.m and S.m.mobile
+            and type(Runtime)=="table" and type(Runtime.addEventListener)=="function"
+            and (abs(velX)+abs(velY))>50 and S.camera and S.graphView==v then
+            S.inertia={view=v,cx=S.camera.x,cy=S.camera.y,vx=velX,vy=velY,zoom=S.camera.zoom,lastT=nowSeconds()}
         end
         return true
     end
     catcher:addEventListener("touch",onMap)
 end
 
--- Snapshot live rank/readiness once per node per UI rebuild. The Logic module
+-- Snapshot live rank/readiness once per UI rebuild. The Logic module
 -- remains the sole owner of unlock/refund eligibility and actions.
-local function readGraphStates()
+local function readGraphStates(snap)
     local states = {}
     for i = 1, #Data.NODES do
         local p = Data.NODES[i]
-        states[p.id] = assert(Logic.getNodeDisplay(p.id), "WPO logic did not resolve " .. p.id)
+        states[p.id] = assert(nodeDisplayFor(p.id, snap), "WPO logic did not resolve " .. p.id)
     end
     return states
 end
 
-local function drawMapCanvas(root, x, y, w, h, drawerW, U)
+local function clearHover()
+    S.hoverId = nil
+    if S.hoverRing then S.hoverRing.isVisible = false end
+    if S.hoverTip then S.hoverTip.isVisible = false end
+end
+
+local function updateHover(sx, sy)
+    local v = S.graphView
+    if not S.isOpen or not v or S.confirmDialog or not sx or not sy or (S.m and S.m.mobile) then
+        clearHover(); return
+    end
+    if sx < v.x or sx > v.x + v.availableW or sy < v.y or sy > v.y + v.h then
+        clearHover(); return
+    end
+    local p = graphPointAt(v, sx, sy)
+    if not p then clearHover(); return end
+    if S.hoverId == p.id and S.hoverTip and S.hoverTip.isVisible then return end
+    S.hoverId = p.id
+    local st = S.states and S.states[p.id]
+    local size = getNodeSize(p)
+    if S.hoverRing then
+        local sc = (size * 0.5 + 10) / 64
+        S.hoverRing.x, S.hoverRing.y = p.x, p.y
+        S.hoverRing.xScale, S.hoverRing.yScale = sc, sc
+        S.hoverRing.isVisible = true
+    end
+    local tip = S.hoverTip
+    if tip and st then
+        local title, sub, status = tip._title, tip._sub, tip._status
+        title.text = labelText(st.name or "")
+        local stateTxt, stateCol
+        if (st.curRank or 0) >= (st.maxRank or 0) and (st.maxRank or 0) > 0 then
+            stateTxt = tr("MAX", "TỐI ĐA")
+            stateCol = { 1.0, 0.83, 0.48, 1 }
+        else
+            if st.canLearn then
+                stateTxt = tr("READY", "SẴN SÀNG")
+                stateCol = { 0.784314, 0.980392, 0.392157, 1 }
+            else
+                stateTxt = tostring(st.lockReason or tr("LOCKED", "KHÓA"))
+                stateCol = { 1.0, 0.69, 0.56, 1 }
+            end
+        end
+        sub.text = sformat(tr("Tier %d · Rank %d/%d · Cost %d PT", "Bậc %d · Cấp %d/%d · Tốn %d Đ"),
+            st.tier or 1, st.curRank or 0, st.maxRank or 0, st.cost or 1)
+        status.text = stateTxt
+        status:setFillColor(stateCol[1], stateCol[2], stateCol[3], stateCol[4])
+        local m = S.m
+        local tw, th = tip._w or 270, tip._h or 78
+        tip.x = clampNum(sx + 16 + tw * 0.5, m.safeLeft + tw * 0.5 + 6, m.safeRight - tw * 0.5 - 6)
+        tip.y = clampNum(sy - 12 - th * 0.5, m.safeTop + th * 0.5 + 6, m.safeBottom - th * 0.5 - 6)
+        tip.isVisible = true
+    end
+end
+
+local function buildHoverTip(root, U)
+    local w, h = 272 * U, 78 * U
+    local g = display.newGroup()
+    root:insert(g)
+    g.isVisible = false
+    g._w, g._h = w, h
+    local bg = display.newRoundedRect(g, 0, 0, w, h, 5 * U)
+    bg:setFillColor(0.10, 0.075, 0.045, 0.95)
+    bg.strokeWidth = max(1, 1.4 * U)
+    bg:setStrokeColor(0.78, 0.60, 0.30, 0.95)
+    local title = addText(g, "", -w * 0.5 + 10 * U, -h * 0.5 + 8 * U, 15 * U,
+        { font = fontTitle(), color = CREAM, width = w - 20 * U })
+    local sub = addText(g, "", -w * 0.5 + 10 * U, -h * 0.5 + 33 * U, 11 * U,
+        { font = FONT_MONO, color = PALE, width = w - 20 * U })
+    local status = addText(g, "", -w * 0.5 + 10 * U, h * 0.5 - 8 * U, 11 * U,
+        { font = FONT_MONO, color = PALE, width = w - 20 * U, ay = 1 })
+    g._title, g._sub, g._status = title, sub, status
+    S.hoverTip = g
+end
+
+local function drawMapCanvas(root, x, y, w, h, drawerW, U, snap, states)
     local g = Data.GRAPH
     local cx, cy = x + w * 0.5, y + h * 0.5
     local cont = display.newContainer(root, w, h)
@@ -1135,7 +1417,7 @@ local function drawMapCanvas(root, x, y, w, h, drawerW, U)
         fade.fill={type="gradient",color1={.22,.11,.03,.30},color2={.29,.15,.05,0},direction=q[5]}
     end
     local world = newWorldLayer(cont)
-    local states = readGraphStates()
+    states = states or readGraphStates(snap)
     local v = {
         world = world, container = cont, labels = {}, cx = cx, cy = cy, w = w, h = h,
         x = x, y = y, availableW = w - drawerW, bias = -drawerW * 0.5,
@@ -1144,18 +1426,26 @@ local function drawMapCanvas(root, x, y, w, h, drawerW, U)
     v.zoomMax=2.00
     if S.m.mobile then v.zoomMax=max(2.00,1.35*S.m.dp/v.base) end
     S.graphView = v
-    drawMapBackdrop(world)
+    drawMapBackdrop(world, states)
     drawRootBranches(world, states)
     drawGraphOrigin(world)
     for i = 1, #Data.NODES do
         local p = Data.GRAPH.byId[Data.NODES[i].id]
         drawGraphNode(world, p, states[p.id], v.labels)
     end
+    S.hoverRing = nil
+    if type(display.newPolygon) == "function" then
+        local hg = newWorldLayer(world)
+        local ring = hex(hg, 0, 0, 64, {0,0,0,0}, {0.784314, 0.980392, 0.392157, 0.95}, 3.4)
+        ring.isVisible = false
+        S.hoverRing = ring
+    end
     local catcher = display.newRect(cont, 0, 0, w, h)
     catcher:setFillColor(0, 0, 0, 0.004)
     catcher.isHitTestable = true
     catcher._wpoGraphHit=true
     attachMapInput(v, catcher, U)
+    catcher:addEventListener("mouseout", function() clearHover() end)
     local frame = display.newRect(root, cx, cy, w, h)
     frame:setFillColor(0, 0, 0, 0)
     frame.strokeWidth = max(1, 2 * U)
@@ -1201,13 +1491,21 @@ local function drawMapHeader(root,x,y,w,h,stats,U)
     }
     for i=1,4 do
         local bw=weights[i]*zoomW
-        layoutButton(root,zx+bw*.5,cy,bw-2*U,h*.70,zs[i],false,fns[i])
+        local _, lab = layoutButton(root,zx+bw*.5,cy,bw-2*U,h*.70,zs[i],false,fns[i],nil,"button_click")
+        if i==2 then
+            S.zoomLabel=lab
+            if S.graphView then S.graphView.zoomText=lab end
+        end
         zx=zx+bw
     end
-    layoutButton(root,x+w-closeW*.5-p,cy,closeW,h*.82,"X",false,function() UI.close() end)
+    if S.zoomLabel then
+        local z=S.camera and S.camera.zoom or 1
+        S.zoomLabel.text=sformat("%d%%",floor(0.5+100*z))
+    end
+    layoutButton(root,x+w-closeW*.5-p,cy,closeW,h*.82,"X",false,function() UI.close() end,nil,"button_menu")
 end
 
-local function drawFocusBar(root, x, y, w, h, U)
+local function drawFocusBar(root, x, y, w, h, U, readyCount)
     local barH, gap = h - 1, max(4, 6 * U)
     local cy = y + h * 0.5
     local filterW = w * 0.23
@@ -1215,7 +1513,7 @@ local function drawFocusBar(root, x, y, w, h, U)
     local allW = leftW * 0.12
     local fourW = (leftW - allW - gap * 4) / 4
     layoutButton(root, x + allW * 0.5, cy, allW, barH, tr("ALL", "TẤT CẢ"), S.activeTree == "all",
-        function() UI.focusBranch("all") end, nil)
+        function() UI.focusBranch("all") end, nil, "button_interface")
     for i = 1, #Data.GRAPH.lanes do
         local l = Data.GRAPH.lanes[i]
         local id = l.id
@@ -1223,28 +1521,30 @@ local function drawFocusBar(root, x, y, w, h, U)
         local color = LANE_ACCENTS[i]
         layoutButton(root, x + allW + (i - 0.5) * fourW + i * gap, cy, fourW, barH,
             tr(name[1], name[2]), S.activeTree == id, function() UI.focusBranch(id) end,
-            { color[1], color[2], color[3], 0.67 })
+            { color[1], color[2], color[3], 0.67 }, "button_interface")
     end
     local modes = { "all", "ready", "owned" }
-    local texts = { { "ALL", "TẤT CẢ" }, { "READY", "SẴN SÀNG" }, { "OWNED", "ĐÃ HỌC" } }
+    local rdEn = sformat("READY (%d)", readyCount or 0)
+    local rdVi = sformat("SẴN SÀNG (%d)", readyCount or 0)
+    local texts = { { "ALL", "TẤT CẢ" }, { rdEn, rdVi }, { "OWNED", "ĐÃ HỌC" } }
     local fw = (filterW - gap * 2) / 3
     for i = 1, #modes do
         local mode, labels = modes[i], texts[i]
         local fx = x + leftW + gap * 2 + (i - 1) * (fw + gap) + fw * 0.5
         layoutButton(root, fx, cy, fw, barH, tr(labels[1], labels[2]), S.filterMode == mode,
-            function() UI.setFilter(mode) end, nil)
+            function() UI.setFilter(mode) end, nil, "button_click")
     end
 end
 
-local function drawInspector(root, x0, y0, w, h, U)
+local function drawInspector(root, x0, y0, w, h, U, snap, compactHeader)
     local bg = display.newRect(root, x0 + w * 0.5, y0 + h * 0.5, w, h)
     bg:setFillColor(1, 1, 1, 0)
     bg.strokeWidth = 0
     bg:setStrokeColor(0.36, 0.24, 0.10, 0.55)
 
-    local disp = Logic.getNodeDisplay(S.selectedId)
+    local disp = nodeDisplayFor(S.selectedId, snap) or Logic.getNodeDisplay(S.selectedId)
     if not disp then return end
-    local stats = Logic.getHeroStats()
+    local stats = (snap and snap.stats) or Logic.getHeroStats()
 
     -- Fixed action buttons at bottom of inspector
     local btnH = S.m.mobile and 48 or clampNum(48 * U, 33, 58)
@@ -1254,22 +1554,21 @@ local function drawInspector(root, x0, y0, w, h, U)
     local learnLbl = (disp.curRank >= disp.maxRank) and tr("MAXED", "TỐI ĐA")
         or ((disp.curRank == 0) and sformat(tr("UNLOCK (%d PT)", "HỌC (%d Đ)"), disp.cost) or sformat(tr("UPGRADE (%d PT)", "NÂNG (%d Đ)"), disp.cost))
     local learnBtn=addVanillaButton(root, x0 + 8 * U + btnW * 0.5, btnY, btnW, btnH, learnLbl, disp.canLearn and "green" or "off", function()
-        local ok, msg = Logic.learnPerk(disp.id)
-        S.statusMsg = msg
-        S.statusBad = not ok
-    end, clampNum(18.5 * U, 11, 22), nil, U)
+        performLearn(disp.id)
+    end, clampNum(18.5 * U, 11, 22), nil, U, false)
 
     learnBtn._wpoAction='learn'
+    learnBtn._wpoOwnRender=true
     local refCostLbl = stats.isFreeRespecZone and tr("REFUND (FREE)", "HOÀN (0 RUB)") or sformat(tr("REFUND (%d)", "HOÀN (%d)"), stats.singleRefundRub)
     local refundBtn=addVanillaButton(root, x0 + w - 8 * U - btnW * 0.5, btnY, btnW, btnH, refCostLbl, disp.canRefund and "beige" or "off", function()
-        local ok, msg = Logic.refundPerkRank(disp.id)
-        S.statusMsg = msg
-        S.statusBad = not ok
-    end, clampNum(18.5 * U, 11, 22), nil, U)
+        performRefund(disp.id)
+    end, clampNum(18.5 * U, 11, 22), nil, U, false)
 
     refundBtn._wpoAction='refund'
+    refundBtn._wpoOwnRender=true
     -- Scrollable inspector body above action buttons
-    local bodyH = max(1, h - btnH - (S.m.mobile and 26 or 22)*U)
+    local bodyH = max(1, h - btnH - (compactHeader and 15 or (S.m.mobile and 26 or 22)) * U)
+    local bodyTop = compactHeader and (2 * U) or (4 * U)
     local pad = 10 * U
     local textW = w - pad * 2 - 26 * U
     local lines = {}
@@ -1313,8 +1612,8 @@ local function drawInspector(root, x0, y0, w, h, U)
     end
 
     -- Estimate content height cleanly
-    local showcaseH = clampNum(92 * U, 58, 109)
-    local estH = showcaseH + 14 * U
+    local showcaseH = compactHeader and 0 or clampNum(92 * U, 58, 109)
+    local estH = showcaseH + (compactHeader and 8 or 14) * U
     for i = 1, #lines do
         local ln = lines[i]
         local charsPerLine = max(16, floor(textW / max(5, ln.size * 0.56)))
@@ -1322,50 +1621,102 @@ local function drawInspector(root, x0, y0, w, h, U)
         estH = estH + wrappedLines * (ln.size * 1.32) + 5 * U
     end
 
-    local scroller = createVerticalScroller(root, x0 + w * 0.5, y0 + bodyH * 0.5 + 4 * U, w, bodyH, estH + 16 * U, "insp", U)
+    local scroller = createVerticalScroller(root, x0 + w * 0.5, y0 + bodyTop + bodyH * 0.5, w, bodyH, estH + 16 * U, "insp", U)
     S.inspScrollCtrl = scroller
     local inner = scroller.inner
 
-    local topY = 12 * U
-    local medSz = clampNum(84 * U, 52, 102)
-    local medX = -w * 0.5 + pad + medSz * 0.5
-    local medY = topY + medSz * 0.5
-    local lane = Data.GRAPH.laneById[disp.tree]
-    drawDie(inner, medX, medY, medSz, disp, false, LANE_ACCENTS[lane.index])
+    local cursorY = 6 * U
+    if not compactHeader then
+        local topY = 12 * U
+        local medSz = clampNum(84 * U, 52, 102)
+        local medX = -w * 0.5 + pad + medSz * 0.5
+        local medY = topY + medSz * 0.5
+        local lane = Data.GRAPH.laneById[disp.tree]
+        drawDie(inner, medX, medY, medSz, disp, false, LANE_ACCENTS[lane.index])
 
-    local titleX = -w * 0.5 + pad + medSz + 14 * U
-    local titleW = w - pad * 2 - medSz - 16 * U
-    local title = addText(inner, disp.name, titleX, topY + 6 * U, clampNum(28 * U, 16, 32),
-        { font = fontTitle(), color = INK, width = titleW })
-    local tierY = topY + max(34 * U, (title and title.height or 20) + 9 * U)
-    local tierBadge = sformat(tr("Tier %d · %s", "Bậc %d · %s"), disp.tier, disp.tier == 4 and tr("Keystone", "Tuyệt kỹ") or tr("Perk", "Kỹ năng"))
-    addText(inner, tierBadge, titleX, tierY, clampNum(22 * U, 13, 25), { font = FONT_MONO, color = MUTE })
+        local titleX = -w * 0.5 + pad + medSz + 14 * U
+        local titleW = w - pad * 2 - medSz - 16 * U
+        local title = addText(inner, disp.name, titleX, topY + 6 * U, clampNum(28 * U, 16, 32),
+            { font = fontTitle(), color = INK, width = titleW })
+        local tierY = topY + max(34 * U, (title and title.height or 20) + 9 * U)
+        local tierBadge = sformat(tr("Tier %d · %s", "Bậc %d · %s"), disp.tier, disp.tier == 4 and tr("Keystone", "Tuyệt kỹ") or tr("Perk", "Kỹ năng"))
+        addText(inner, tierBadge, titleX, tierY, clampNum(22 * U, 13, 25), { font = FONT_MONO, color = MUTE })
 
-    local cursorY = max(showcaseH + 6 * U, tierY + 29 * U)
-    local divider=newVanillaImage(inner,"image/texture/dotted_line.png",0,cursorY-1,textW,2*U)
-    if divider then divider:setFillColor(.22,.15,.09,.60) end
+        cursorY = max(showcaseH + 6 * U, tierY + 29 * U)
+        local divider=newVanillaImage(inner,"image/texture/dotted_line.png",0,cursorY-1,textW,2*U)
+        if divider then divider:setFillColor(.22,.15,.09,.60) end
+    end
     local idx=1
+    local xLeft=-w*.5+pad+9*U
     while idx<=#lines do
         local key=lines[idx].section
         local cardY=cursorY
         local card=newWorldLayer(inner)
-        local xLeft=-w*.5+pad+9*U
-        local head=addText(card,key,xLeft,cardY+6*U,clampNum(18*U,12,20),{color=INK,font=fontTitle()})
-        cursorY=cursorY+(head and head.height or 14*U)+11*U
+        local headSize = compactHeader and 9.5 or clampNum(18*U,12,20)
+        local head=addText(card,key,xLeft,cardY+(compactHeader and 0.5*U or 6*U),headSize,{color=INK,font=fontTitle()})
+        if compactHeader then
+            cursorY=cardY+(head and head.height or 11*U)+1.2*U
+        else
+            cursorY=cursorY+(head and head.height or 14*U)+11*U
+        end
         while idx<=#lines and lines[idx].section==key do
             local ln=lines[idx]
-            local tObj=addText(card,ln.txt,xLeft,cursorY,ln.size,{font=ln.font,color=ln.color,width=textW})
-            cursorY=cursorY+(tObj and tObj.height or ln.size*1.4)+5*U
+            if compactHeader then
+                local sz=clampNum(ln.size*.55,9,10.5)
+                local tObj=addText(card,ln.txt,xLeft,cursorY,sz,{font=ln.font,color=ln.color})
+                if tObj and tObj.width>textW and tObj.width>0 then tObj.xScale=textW/tObj.width end
+                cursorY=cursorY+(tObj and tObj.height or sz*1.4)+1.2*U
+            else
+                local tObj=addText(card,ln.txt,xLeft,cursorY,ln.size,{font=ln.font,color=ln.color,width=textW})
+                cursorY=cursorY+(tObj and tObj.height or ln.size*1.4)+5*U
+            end
             idx=idx+1
         end
-        local ch=cursorY-cardY+3*U
-        local div=newVanillaImage(card,"image/texture/dotted_line.png",-5*U,cardY+ch,textW,2.3*U)
-        if div then div:setFillColor(.22,.15,.08,.55) end
-        cursorY=cardY+ch+7*U
+        if compactHeader then
+            local ch=cursorY-cardY
+            local div=newVanillaImage(card,"image/texture/dotted_line.png",-5*U,cardY+ch,textW,1.6*U)
+            if div then div:setFillColor(.22,.15,.08,.38) end
+            cursorY=cardY+ch+2.5*U
+        else
+            local ch=cursorY-cardY+3*U
+            local div=newVanillaImage(card,"image/texture/dotted_line.png",-5*U,cardY+ch,textW,2.3*U)
+            if div then div:setFillColor(.22,.15,.08,.55) end
+            cursorY=cardY+ch+7*U
+        end
     end
     -- Last text clears the mask and pinned actions even on the short phone sheet.
-    scroller.setContentHeight(cursorY+(S.m.mobile and 30 or 16)*U)
+    local tailPad = compactHeader and 6 or (S.m.mobile and 30 or 16)
+    scroller.setContentHeight(cursorY+tailPad*U)
     scroller.bringBarsToFront()
+end
+
+local function openConfirm(kind, title, text, confirmLabel, onConfirm, confirmSound)
+    S.scrollOffsets.confirm = 0
+    S.confirmDialog = {
+        kind = kind, title = title, text = text,
+        confirmLabel = confirmLabel or tr("OK", "ĐỒNG Ý"),
+        cancelLabel = tr("CANCEL", "HỦY"),
+        onConfirm = onConfirm, confirmSound = confirmSound or "button_coin",
+    }
+    S.confirmUninstall, S.confirmFullRespec, S.confirmBranch = false, false, nil
+end
+
+local function cancelConfirm()
+    if not S.confirmDialog then return false end
+    S.confirmDialog = nil
+    playSound("button_menu")
+    if S.isOpen then UI.render() end
+    return true
+end
+
+local function acceptConfirm()
+    local d = S.confirmDialog
+    if not d then return false end
+    S.confirmDialog = nil
+    if type(d.onConfirm) == "function" then d.onConfirm() end
+    playSound(d.confirmSound or "button_coin")
+    if S.isOpen then UI.render() end
+    return true
 end
 
 local function drawFooter(root, x0, y0, w, h, stats, U, grid)
@@ -1381,51 +1732,50 @@ local function drawFooter(root, x0, y0, w, h, stats, U, grid)
     local usable = w - gap * (#weights - 1)
 
     local cx = x0
-    local function nextSlot(idx, lbl, style, fn)
+    local function nextSlot(idx, lbl, style, fn, snd)
         local bw = usable * (weights[idx] / totalWt)
         if grid then
             local col=(idx-1)%grid.cols
             local row=floor((idx-1)/grid.cols)
             bw=(w-(grid.cols-1)*4)/grid.cols
-            local b=addVanillaButton(root,x0+col*(bw+4)+bw*.5,y0+row*52+24,bw,48,lbl,style,fn,15,grid.ctrl,1)
+            local b=addVanillaButton(root,x0+col*(bw+4)+bw*.5,y0+row*52+24,bw,48,lbl,style,fn,15,grid.ctrl,1,snd)
             b._wpoAction=({'respecTree','respecAll','loadoutA','loadoutB','loadoutC','save','uninstall'})[idx]
             return
         end
-        addVanillaButton(root, cx + bw * 0.5, by, bw, bh, lbl, style, fn, clampNum(21 * U, 11, 25), nil, U)
+        local b = addVanillaButton(root, cx + bw * 0.5, by, bw, bh, lbl, style, fn, clampNum(21 * U, 11, 25), nil, U, snd)
+        b._wpoAction=({'respecTree','respecAll','loadoutA','loadoutB','loadoutC','save','uninstall'})[idx]
         cx = cx + bw + gap
     end
 
     local branchId=S.activeTree~="all" and S.activeTree or nil
-    local useBranch=S.confirmBranch and S.confirmBranch==branchId
-    local branchLabel=useBranch and tr("CONFIRM TREE?","XÁC NHẬN?") or tr("RESPEC TREE","TẨY NHÁNH")
-    nextSlot(1,branchLabel,not branchId and "off" or (useBranch and "red" or "beige"),function()
+    local branchLabel=tr("RESPEC TREE","TẨY NHÁNH")
+    nextSlot(1,branchLabel,not branchId and "off" or "beige",function()
         if not branchId then
             S.statusMsg=tr("Choose a branch first","Chọn một nhánh trước")
             S.statusBad=true
             return
         end
-        if not useBranch then
-            S.confirmBranch=branchId
-            S.statusMsg=stats.isFreeRespecZone and tr("Confirm free branch respec","Xác nhận tẩy nhánh miễn phí") or sformat(tr("Confirm branch respec: %d RUB","Xác nhận tẩy nhánh: %d RÚP"),stats.fullRespecRub)
-            S.statusBad=false
-            return
-        end
-        local ok,msg=Logic.respecTree(branchId)
-        S.confirmBranch=nil;S.statusMsg=msg;S.statusBad=not ok
-    end)
+        local lane=Data.GRAPH.laneById[branchId]
+        local branchName=tr(lane.name.en,lane.name.vi)
+        local costStr=stats.isFreeRespecZone and tr("FREE","MIỄN PHÍ") or sformat(tr("%d RUB","%d RÚP"),stats.fullRespecRub)
+        openConfirm("branchRespec", tr("Respec Branch","Tẩy nhánh"),
+            sformat(tr("Refund all learned perks in %s? Cost: %s.","Hoàn lại mọi kỹ năng đã học trong %s? Chi phí: %s."),branchName,costStr),
+            tr("RESPEC","TẨY"), function()
+                local ok,msg=Logic.respecTree(branchId)
+                S.statusMsg=msg;S.statusBad=not ok
+            end, "button_coin")
+    end, "button_click")
 
-    local fullLbl = S.confirmFullRespec and tr("CONFIRM ALL?", "XÁC NHẬN?") or (stats.isFreeRespecZone and tr("FULL RESPEC", "TẨY TOÀN BỘ") or sformat(tr("RESPEC (%d)", "TẨY (%d)"), stats.fullRespecRub))
-    nextSlot(2, fullLbl, S.confirmFullRespec and "red" or "beige", function()
-        if not S.confirmFullRespec then
-            S.confirmFullRespec = true
-            S.statusMsg = tr("Tap FULL RESPEC again to confirm", "Nhấn lại để xác nhận tẩy toàn bộ")
-            S.statusBad = false
-        else
-            S.confirmFullRespec = false
-            local ok, msg = Logic.respecTree(nil)
-            S.statusMsg = msg; S.statusBad = not ok
-        end
-    end)
+    local fullLbl = stats.isFreeRespecZone and tr("FULL RESPEC", "TẨY TOÀN BỘ") or sformat(tr("RESPEC (%d)", "TẨY (%d)"), stats.fullRespecRub)
+    nextSlot(2, fullLbl, "beige", function()
+        local costStr=stats.isFreeRespecZone and tr("FREE","MIỄN PHÍ") or sformat(tr("%d RUB","%d RÚP"),stats.fullRespecRub)
+        openConfirm("fullRespec", tr("Full Respec","Tẩy toàn bộ"),
+            sformat(tr("Refund all learned perks across every branch? Cost: %s.","Hoàn lại toàn bộ kỹ năng đã học ở mọi nhánh? Chi phí: %s."),costStr),
+            tr("RESPEC","TẨY"), function()
+                local ok, msg = Logic.respecTree(nil)
+                S.statusMsg = msg; S.statusBad = not ok
+            end, "button_coin")
+    end, "button_click")
 
     for slot = 1, 3 do
         local ld = loadouts[slot]
@@ -1433,6 +1783,7 @@ local function drawFooter(root, x0, y0, w, h, stats, U, grid)
         local lbl = S.saveLoadoutMode
             and sformat(tr("SAVE %s", "LƯU %s"), tag)
             or sformat(tr("LOADOUT %s (%d)", "BỘ %s (%d)"), tag, ld.points)
+        local slotSnd = S.saveLoadoutMode and "button_backpack" or "put_on"
         nextSlot(2 + slot, lbl, S.saveLoadoutMode and "green" or "beige", function()
             if S.saveLoadoutMode then
                 S.saveLoadoutMode = false
@@ -1442,27 +1793,24 @@ local function drawFooter(root, x0, y0, w, h, stats, U, grid)
                 local ok, msg = Logic.applyLoadout(slot)
                 S.statusMsg = msg; S.statusBad = not ok
             end
-        end)
+        end, slotSnd)
     end
 
     nextSlot(6, S.saveLoadoutMode and tr("CANCEL", "HỦY") or tr("SAVE", "LƯU BỘ"), S.saveLoadoutMode and "red" or "beige", function()
         S.saveLoadoutMode = not S.saveLoadoutMode
         S.statusMsg = S.saveLoadoutMode and tr("Pick Loadout A / B / C to overwrite", "Chọn Bộ A / B / C để lưu") or ""
         S.statusBad = false
-    end)
+    end, "button_click")
 
-    local uninstLbl = S.confirmUninstall and tr("CONFIRM WIPE?", "XÓA SẠCH?") or tr("SAFE UNINSTALL", "GỠ MOD AN TOÀN")
-    nextSlot(7, uninstLbl, S.confirmUninstall and "red" or "beige", function()
-        if not S.confirmUninstall then
-            S.confirmUninstall = true
-            S.statusMsg = tr("Tap again to refund & strip wpo_ perks for clean uninstall", "Nhấn lại để hoàn điểm và xóa kỹ năng mod khỏi file lưu")
-            S.statusBad = true
-        else
-            S.confirmUninstall = false
-            local ok, msg = Logic.prepareSafeUninstall()
-            S.statusMsg = msg; S.statusBad = not ok
-        end
-    end)
+    local uninstLbl = tr("SAFE UNINSTALL", "GỠ MOD AN TOÀN")
+    nextSlot(7, uninstLbl, "beige", function()
+        openConfirm("uninstall", tr("Safe Uninstall","Gỡ mod an toàn"),
+            tr("Refund all wpo_ specialization perks and strip them from your save? This does not disable the mod.","Hoàn lại toàn bộ kỹ năng chuyên môn wpo_ và xóa khỏi file lưu? Thao tác này không tắt mod."),
+            tr("UNINSTALL","GỠ"), function()
+                local ok, msg = Logic.prepareSafeUninstall()
+                S.statusMsg = msg; S.statusBad = not ok
+            end, "button_coin")
+    end, "button_click")
 end
 
 
@@ -1521,6 +1869,7 @@ local function keepModalFront()
             if S.rootGroup then S.rootGroup.rotation=-(stage.rotation or 0) end
         end
     end
+    if S.inertia then stepInertia() end
 end
 local function unmount()
     local group=S.modalMount or S.rootGroup
@@ -1558,8 +1907,9 @@ local function paintMapFrame(root, cx, cy, w, h, U)
     end
 end
 
-local function paintInspector(root, x, y, w, h, U)
+local function paintInspector(root, x, y, w, h, U, snap)
     local titleH = S.m.mobile and 48 or clampNum(33 * U, 24, 38)
+    local compactHeader = (S.m.mobile and h < 340)
     local fill = plate(root, x + w * 0.5, y + h * 0.5, w, h, 8,
         { 0.79, 0.71, 0.54, 1 }, { 0.96, 0.85, 0.60, 1 })
     fill:addEventListener("touch", function() return true end)
@@ -1568,17 +1918,123 @@ local function paintInspector(root, x, y, w, h, U)
     local edge=newVanillaImage(root,"image/texture/edge_paper_wide.png",x+w*.5,y+max(4,8*U),w-2,max(8,16*U))
     if edge then edge.alpha=.55 end
     local band=newVanillaImage(root,"image/interface/bg/name_bg.png",x+w*.5,y+titleH*.5,w,titleH)
-    if band then band:setFillColor(.25,.18,.10,.96) end
-    -- The native ribbon is transparent at its ends. Keep ink legible on paper.
-    addText(root,tr("Skill","Kỹ năng"),x+12*U,y+titleH*.5,clampNum(titleH*.47,13,22),
-        {ay=.5,color=INK,font=fontTitle()})
+    if band then band:setFillColor(.25,.18,.10,compactHeader and .18 or .96) end
     local closeW=S.m.mobile and 48 or 26
+    local disp = compactHeader and (nodeDisplayFor(S.selectedId, snap) or Logic.getNodeDisplay(S.selectedId)) or nil
+    if disp then
+        local lane = Data.GRAPH.laneById[disp.tree]
+        drawDie(root, x + 23, y + titleH * 0.5, 36, disp, false, LANE_ACCENTS[lane.index])
+        local tx = x + 46
+        local tw = max(40, w - 52 - closeW)
+        local tHead = addText(root, disp.name, tx, y + titleH * 0.31, 14, { ay = 0.5, color = INK, font = fontTitle() })
+        if tHead and tHead.width > tw then tHead.xScale = tw / tHead.width end
+        local tSub = addText(root, sformat(tr("Tier %d · Rank %d/%d", "Bậc %d · Cấp %d/%d"), disp.tier, disp.curRank, disp.maxRank),
+            tx, y + titleH * 0.72, 11, { ay = 0.5, color = MUTE, font = FONT_MONO })
+        if tSub and tSub.width > tw then tSub.xScale = tw / tSub.width end
+    else
+        -- The native ribbon is transparent at its ends. Keep ink legible on paper.
+        addText(root,tr("Skill","Kỹ năng"),x+12*U,y+titleH*.5,clampNum(titleH*.47,13,22),
+            {ay=.5,color=INK,font=fontTitle()})
+    end
     local closeBtn=layoutButton(root, x+w-closeW*.5-2, y+titleH*.5, closeW, S.m.mobile and titleH or titleH-5, "›", false, function()
         S.inspectorOpen = false
         UI.render()
-    end, nil)
+    end, nil, "button_menu")
     closeBtn._wpoAction='drawerBack'
-    drawInspector(root, x + 3, y + titleH + 2, w - 6, h - titleH - 5, U)
+    drawInspector(root, x + 3, y + titleH + 2, w - 6, h - titleH - 5, U, snap, compactHeader)
+end
+
+local function drawConfirmDialog(root, m)
+    local d = S.confirmDialog
+    if not d then return end
+    local dp = (m.mobile and m.dp) or 1
+    local SWK = m.safeW or m.SW
+    local SHK = m.safeH or m.SH
+    -- Native dialog layer: blocking black default rect (SW*1.4 x SH), alpha .75.
+    local scrim = display.newRect(root, m.viewLeft + m.SW * 0.5, m.viewTop + m.SH * 0.5, m.SW * 1.4, m.SH)
+    scrim:setFillColor(0, 0, 0, 0.75)
+    scrim.isHitTestable = true
+    scrim._wpoConfirmScrim = true
+    local function swallow() return true end
+    scrim:addEventListener("touch", swallow)
+    scrim:addEventListener("tap", swallow)
+    scrim:addEventListener("mouse", swallow)
+
+    local cardW = SWK * 0.65
+    local titleW = SWK * 0.55
+    local titleFont = SHK * 0.055
+    local textFont = SHK * 0.038
+    local btnFont = max(10, SHK * 0.042)
+    local lineW = cardW * 0.95
+    local lineH = max(1, SHK * 0.0035)
+    local contH = SHK * 0.55
+    local pad = SHK * 0.025
+
+    local dlg = display.newGroup()
+    root:insert(dlg)
+    dlg.x, dlg.y = m.safeCx, m.safeCy
+
+    local titleProbe = addTextC(dlg, d.title or "", 0, 0, titleFont,
+        { font = fontTitle(), color = { 0, 0, 0 }, width = titleW })
+    local textProbe = addTextC(dlg, d.text or "", 0, 0, textFont,
+        { font = FONT_BODY, color = { 0, 0, 0 }, width = cardW * 0.9 })
+    local titleH = max(titleFont, (titleProbe and titleProbe.height) or titleFont * 1.2)
+    local textH = max(textFont, (textProbe and textProbe.height) or textFont * 1.2)
+    if titleProbe then titleProbe:removeSelf() end
+    if textProbe then textProbe:removeSelf() end
+
+    local midH = min(contH, max(textH, SHK * 0.07))
+    local h = titleH + midH + pad + SHK * 0.18
+    local btnW = max(SWK * 0.2, 96 * dp)
+    local btnH = max(SHK * 0.08, 48 * dp)
+    local btnY = h * 0.5 - max(SHK * 0.065, btnH * 0.5 + pad)
+
+    local card = display.newRoundedRect(dlg, 0, 0, cardW, h, max(3, 6 * dp))
+    card:setFillColor(1.0, 0.9, 0.8, 1)
+    card.strokeWidth = max(1.5, 2 * dp)
+    card:setStrokeColor(0.36, 0.24, 0.10, 0.9)
+    local paper = newVanillaImage(dlg, "image/texture/bg_paper.jpg", 0, 0, cardW - 4, h - 4)
+    if paper then paper:setFillColor(1.0, 0.9, 0.8, 1); paper.alpha = 0.34 end
+    local paperEdge = newVanillaImage(dlg, "image/texture/edge_paper_wide.png", 0, -h * 0.5 + max(3, 5 * dp), cardW - 6, max(7, 13 * dp))
+    if paperEdge then paperEdge.alpha = 0.55 end
+
+    local topY = -h * 0.5
+    local titleY = topY + titleH * 0.5 + pad
+    local title = addTextC(dlg, d.title or "", 0, titleY, titleFont,
+        { font = fontTitle(), color = { 0, 0, 0 }, width = titleW })
+    if title and title.width and title.width > titleW then title.xScale = titleW / title.width end
+
+    local titleBottom = topY + titleH + pad
+    local lineTopY = titleBottom + lineH * 0.5 + SHK * 0.02
+    local lineTop = display.newRect(dlg, 0, lineTopY, lineW, lineH)
+    lineTop:setFillColor(0, 0, 0, 0.9)
+    local lineTopBottom = lineTopY + lineH * 0.5
+    local scrollText = textH > contH
+    local contY = lineTopBottom + contH * 0.5
+    if scrollText then
+        local ctrl = createVerticalScroller(dlg, 0, contY, cardW * 0.9, contH, textH + 2, "confirm", dp)
+        addText(ctrl.inner, d.text or "", -(cardW * 0.9) * 0.5, 0, textFont,
+            { font = FONT_BODY, color = { 0, 0, 0 }, width = cardW * 0.9 })
+        ctrl.bringBarsToFront()
+    else
+        local bodyText = addTextC(dlg, d.text or "", 0, lineTopBottom + textH * 0.5 + SHK * 0.03, textFont,
+            { font = FONT_BODY, color = { 0, 0, 0 }, width = cardW * 0.9 })
+        if bodyText and bodyText.width and bodyText.width > cardW * 0.9 then bodyText.xScale = (cardW * 0.9) / bodyText.width end
+    end
+    local lineBottom = display.newRect(dlg, 0, contY + contH * 0.5 + lineH * 0.5, lineW, lineH)
+    lineBottom:setFillColor(0, 0, 0, 0.9)
+    lineBottom.isVisible = scrollText
+
+    local cancelBtn = addVanillaButton(dlg, -cardW * 0.45 + btnW * 0.5, btnY, btnW, btnH,
+        d.cancelLabel or tr("CANCEL", "HỦY"), "confirm", function() cancelConfirm() end,
+        btnFont, nil, dp, false)
+    cancelBtn._wpoAction = "confirmCancel"
+    cancelBtn._wpoOwnRender = true
+    local okBtn = addVanillaButton(dlg, cardW * 0.45 - btnW * 0.5, btnY, btnW, btnH,
+        d.confirmLabel or tr("OK", "ĐỒNG Ý"), "confirm", function() acceptConfirm() end,
+        btnFont, nil, dp, false)
+    okBtn._wpoAction = "confirmOk"
+    okBtn._wpoOwnRender = true
 end
 
 local function showStatus(root, x, y, w, h)
@@ -1590,19 +2046,20 @@ local function showStatus(root, x, y, w, h)
 end
 
 -- Mobile chrome lives in dp-space; graph input and camera stay in Solar2D
--- content coordinates. A 114-node FIT overview is for navigation. Zooming
+-- content coordinates. A 126-node FIT overview is for navigation. Zooming
 -- must be able to make even the smallest individual node a finger target.
 local function mobileBack()
-    if S.menuPage then S.menuPage=nil;UI.render();return true end
-    if S.inspectorOpen then S.inspectorOpen=false;UI.render();return true end
-    if S.isOpen then UI.close();return true end
+    if S.confirmDialog then return cancelConfirm() end
+    if S.menuPage then S.menuPage=nil;playSound("button_menu");UI.render();return true end
+    if S.inspectorOpen then S.inspectorOpen=false;playSound("button_menu");UI.render();return true end
+    if S.isOpen then playSound("button_menu");UI.close();return true end
     return false
 end
 
-local function phoneButton(layer,x,y,w,h,text,active,fn,key)
-    local b=layoutButton(layer,x,y,w,h,text,active,fn)
+local function phoneButton(layer,x,y,w,h,text,active,fn,key,snd)
+    local b,lab=layoutButton(layer,x,y,w,h,text,active,fn,nil,snd)
     b._wpoAction=key
-    return b
+    return b,lab
 end
 
 local function drawMobileMenu(layer,w,h,page,stats)
@@ -1613,7 +2070,7 @@ local function drawMobileMenu(layer,w,h,page,stats)
         local tab,label=tabs[i][1],tabs[i][2]
         local bw=(w-gap*2)/3
         phoneButton(layer,(i-.5)*bw+(i-1)*gap,nav*.5,bw,nav,label,tab==page,
-            function() S.menuPage=tab;UI.render() end,"page:"..tab)
+            function() S.menuPage=tab;UI.render() end,"page:"..tab,"button_interface")
     end
     local choices=page=="branch" and 5 or (page=="filter" and 3 or 7)
     local cols=max(1,min(4,floor((w-12)/101)))
@@ -1653,25 +2110,26 @@ local function drawMobileMenu(layer,w,h,page,stats)
     ctrl.bringBarsToFront()
 end
 
-local function mobileHud(root,m)
+local function mobileHud(root,m,snap,states,readyCount)
     local d=m.dp
     local w,h=m.safeW/d,m.safeH/d
     local ox,oy=m.safeLeft,m.safeTop
     local pad=min(6,w*.018,h*.018)
     local iw=w-2*pad
-    local head,foot=48,48
+    local head,chipsH,foot=48,48,48
     local hud=display.newGroup();root:insert(hud)
     hud.x,hud.y,hud.xScale,hud.yScale=ox,oy,d,d
     -- Extremely small transient multi-window bounds (including rotation)
     -- cannot host usable controls. Keep the overlay safely closable instead.
     if iw<192 or h<158 then
         local bw=min(w,144)
-        phoneButton(hud,w*.5,h*.5,bw,min(h,48),tr("Close tree","Đóng cây"),false,function() UI.close() end,"close")
+        phoneButton(hud,w*.5,h*.5,bw,min(h,48),tr("Close tree","Đóng cây"),false,function() UI.close() end,"close","button_menu")
         return
     end
-    local stats=Logic.getHeroStats()
-    local by=pad+head+3
-    local bh=h-2*pad-head-foot-6
+    local stats=(snap and snap.stats) or Logic.getHeroStats()
+    local chipTop=pad+head+3
+    local by=chipTop+chipsH+3
+    local bh=h-2*pad-head-chipsH-foot-9
     local boxW,boxH=iw,bh
     local drawer=S.inspectorOpen and S.selectedId and Data.NODE_BY_ID[S.selectedId]
     local dx,dy,dw,dh=nil,0,0,0
@@ -1692,7 +2150,7 @@ local function mobileHud(root,m)
     -- Make touch menu modal: the map catcher must never handle touches
     -- through the paper background. Menu has its own independent scroll.
     if not S.menuPage then
-        drawMapCanvas(root,ox+pad*d,oy+by*d,boxW*d,boxH*d,0,d)
+        drawMapCanvas(root,ox+pad*d,oy+by*d,boxW*d,boxH*d,0,d,snap,states)
         hud:toFront()
     end
     local menu=S.menuPage
@@ -1725,7 +2183,26 @@ local function mobileHud(root,m)
     local t2=addTextC(inner,info,cx,10,13,{color=PALE,font=FONT_MONO})
     if t1.width>cw-16 then t1.xScale=(cw-16)/t1.width end
     if t2.width>cw-14 then t2.xScale=(cw-14)/t2.width end
-    phoneButton(inner,iw*.5-24,0,48,48,"X",false,function() UI.close() end,"close")
+    phoneButton(inner,iw*.5-24,0,48,48,"X",false,function() UI.close() end,"close","button_menu")
+    -- Single-tap filter chips: native-height targets with live READY count.
+    if not menu then
+        local chipGap=4
+        local chipCell=(iw-chipGap*2)/3
+        local chipGroup=display.newGroup();hud:insert(chipGroup)
+        chipGroup.x,chipGroup.y=pad,chipTop+chipsH*.5
+        local chipData={
+            {"all",tr("ALL","TẤT CẢ")},
+            {"ready",sformat(tr("READY (%d)","SẴN SÀNG (%d)"),readyCount or 0)},
+            {"owned",tr("OWNED","ĐÃ HỌC")},
+        }
+        for i=1,#chipData do
+            local mode,label=chipData[i][1],chipData[i][2]
+            local cb=layoutButton(chipGroup,
+                (i-.5)*chipCell+(i-1)*chipGap,0,chipCell,chipsH,label,
+                S.filterMode==mode,function() UI.setFilter(mode) end,nil,"button_click")
+            cb._wpoAction="filter:"..mode
+        end
+    end
     local yb=h-pad-foot*.5
     if menu then
         local group=display.newGroup();hud:insert(group);group.x,group.y=pad,by
@@ -1734,7 +2211,7 @@ local function mobileHud(root,m)
         local menuPaper=newVanillaImage(group,"image/texture/bg_paper_light.jpg",iw*.5,bh*.5,iw-2,bh-2)
         if menuPaper then menuPaper.alpha=.90 end
         drawMobileMenu(group,iw,bh,menu,stats)
-        phoneButton(hud,pad+iw*.5,yb,iw,foot,tr("Back to map","Về bản đồ"),false,mobileBack,"back")
+        phoneButton(hud,pad+iw*.5,yb,iw,foot,tr("Back to map","Về bản đồ"),false,mobileBack,"back","button_menu")
     else
         local actions={{"menu",tr("Menu","Menu"),function() S.menuPage="branch";UI.render() end},
             {"minus","-",function() if S.camera then applyCamera(S.camera.x,S.camera.y,S.camera.zoom/1.65,true) end end},
@@ -1745,7 +2222,13 @@ local function mobileHud(root,m)
         local bw=(iw-(#actions-1)*gap)/#actions
         for i=1,#actions do
             local e=actions[i]
-            phoneButton(hud,pad+(i-.5)*bw+(i-1)*gap,yb,bw,foot,e[2],false,e[3],e[1])
+            local b,lab=layoutButton(hud,pad+(i-.5)*bw+(i-1)*gap,yb,bw,foot,e[2],false,e[3],nil,"button_click")
+            b._wpoAction=e[1]
+            if e[1]=="one" then
+                S.zoomLabel=lab
+                if S.graphView then S.graphView.zoomText=lab end
+                if lab and S.camera then lab.text=sformat("%d%%",floor(0.5+100*S.camera.zoom)) end
+            end
         end
         if drawer then
             if sheet=="full" then
@@ -1753,7 +2236,7 @@ local function mobileHud(root,m)
                 block:setFillColor(.10,.08,.05,.96)
                 block:addEventListener("touch",function() return true end)
             end
-            paintInspector(hud,dx,dy,dw,dh,.83)
+            paintInspector(hud,dx,dy,dw,dh,.83,snap)
         else
             if S.statusMsg~="" then showStatus(hud,pad+3,by+bh-23,iw-6,21) end
         end
@@ -1766,10 +2249,21 @@ function UI.render()
     cancelMotion()
     if S.graphView and S.graphView.releaseInput then S.graphView.releaseInput() end
     releaseControls()
+    S.hoverId, S.hoverTip, S.hoverRing, S.zoomLabel = nil, nil, nil, nil
     unmount()
     S.rootGroup, S.graphView, S.inspScrollCtrl = nil, nil, nil
     S.verticalScrollControls = {}
     if type(display) ~= "table" or type(display.newGroup) ~= "function" then return end
+    local snap = fetchSnapshot()
+    S.snapshot = snap
+    local states = readGraphStates(snap)
+    S.states = states
+    local readyCount = 0
+    for i = 1, #Data.NODES do
+        local st = states[Data.NODES[i].id]
+        if st and st.canLearn then readyCount = readyCount + 1 end
+    end
+    S.readyCount = readyCount
     -- Fullscreen system modal: do not inherit a sibling mod's overlay
     -- transform, clipping rectangle, or the host game's HUD stacking order.
     local stage=display.getCurrentStage()
@@ -1783,7 +2277,8 @@ function UI.render()
     S.m = m
     if m.mobile then
         paintMapFrame(root,m.safeCx,m.safeCy,m.safeW,m.safeH,m.dp)
-        mobileHud(root,m)
+        mobileHud(root,m,snap,states,readyCount)
+        if S.confirmDialog then drawConfirmDialog(root,m) end
         return
     end
     local u = m.U
@@ -1797,15 +2292,18 @@ function UI.render()
     local footH = clampNum(48 * u, 29, 54)
     local bodyY = y + headH + pillsH + 2 * gap
     local bodyH = ih - headH - pillsH - footH - 3 * gap
-    local stats = Logic.getHeroStats()
+    local stats = snap.stats
     local hasDrawer = S.inspectorOpen and S.selectedId and Data.NODE_BY_ID[S.selectedId]
     local drawerW = hasDrawer and max(144, iw * (m.isShort and 0.34 or 0.30)) or 0
-    local v = drawMapCanvas(root, x, bodyY, iw, bodyH, drawerW, u)
+    drawMapCanvas(root, x, bodyY, iw, bodyH, drawerW, u, snap, states)
     drawMapHeader(root, x, y, iw, headH, stats, u)
-    drawFocusBar(root, x, y + headH + gap, iw, pillsH, u)
+    drawFocusBar(root, x, y + headH + gap, iw, pillsH, u, readyCount)
     drawFooter(root, x, bodyY + bodyH + gap, iw, footH, stats, u)
     if not hasDrawer then showStatus(root, x + 6, bodyY + bodyH - 25, iw - 12, 21) end
-    if hasDrawer then paintInspector(root, x + iw - drawerW + 1, bodyY + 3, drawerW - 4, bodyH - 6, u) end
+    if hasDrawer then paintInspector(root, x + iw - drawerW + 1, bodyY + 3, drawerW - 4, bodyH - 6, u, snap) end
+    if type(display.newRoundedRect) == "function" then buildHoverTip(root, u) end
+    if S.pointerX and S.pointerY then updateHover(S.pointerX, S.pointerY) end
+    if S.confirmDialog then drawConfirmDialog(root, m) end
 end
 
 function UI.focusBranch(branch)
@@ -1849,8 +2347,9 @@ function UI.open(branch)
     pcall(Logic.reconcileSave)
     S.activeTree, S.camera, S.inspectorOpen, S.selectedId = want, nil, false, nil
     S.statusMsg, S.statusBad, S.confirmBranch = "", false, nil
-    S.confirmUninstall, S.confirmFullRespec, S.saveLoadoutMode = false, false, false
-    S.menuPage,S.mobileSheet,S.backArmed=nil,nil,nil
+    S.confirmDialog, S.confirmUninstall, S.confirmFullRespec, S.saveLoadoutMode = nil, false, false, false
+    S.menuPage, S.mobileSheet, S.backArmed = nil, nil, nil
+    S.hoverId, S.lastNodeTap, S.lastMapTap, S.inertia = nil, nil, nil, nil
     S.isOpen = true
     if not S.modalWatching and Runtime and Runtime.addEventListener then
         Runtime:addEventListener("enterFrame",keepModalFront);S.modalWatching=true
@@ -1869,11 +2368,13 @@ function UI.close()
     if S.modalWatching and Runtime and Runtime.removeEventListener then Runtime:removeEventListener("enterFrame",keepModalFront) end
     S.modalWatching=nil
     cancelMotion()
-    S.confirmUninstall, S.confirmFullRespec, S.saveLoadoutMode = false, false, false
+    S.confirmDialog, S.confirmUninstall, S.confirmFullRespec, S.saveLoadoutMode = nil, false, false, false
+    S.lastNodeTap, S.lastMapTap = nil, nil
     if S.graphView and S.graphView.releaseInput then S.graphView.releaseInput() end
     releaseControls()
     unmount()
     S.rootGroup, S.graphView, S.inspScrollCtrl = nil, nil, nil
+    S.hoverId, S.hoverTip, S.hoverRing, S.zoomLabel, S.states, S.snapshot = nil, nil, nil, nil, nil, nil
     S.verticalScrollControls = {}
     guardCloseTap(S.buttonEnd)
 end
@@ -2012,12 +2513,40 @@ function UI.onBoot()
     end
 end
 
--- Single module-scope mousewheel, keyboard, and resize listeners (Lua 5.1 safe)
+-- Single module-scope mousewheel/hover, keyboard, and resize listeners (Lua 5.1 safe)
+local function zoomAtPointer(factor)
+    local v = S.graphView
+    if not v or not S.camera then return false end
+    local sx, sy = S.pointerX, S.pointerY
+    if not (sx and sy and sx >= v.x and sx <= v.x + v.availableW and sy >= v.y and sy <= v.y + v.h) then
+        sx, sy = v.x + v.availableW * 0.5, v.y + v.h * 0.5
+    end
+    syncCameraFromWorld()
+    zoomMapAt((v.world.xScale / v.base) * factor, sx, sy, true)
+    return true
+end
+
+local function cycleFilter()
+    local nextMode = "all"
+    if S.filterMode == "all" then nextMode = "ready" end
+    if S.filterMode == "ready" then nextMode = "owned" end
+    if S.filterMode == "owned" then nextMode = "all" end
+    UI.setFilter(nextMode)
+    playSound("button_click")
+end
+
 if type(Runtime) == "table" and type(Runtime.addEventListener) == "function" then
     S.modalWheel=function(ev)
         if not S.isOpen or type(ev) ~= "table" then return false end
+        local ex, ey = tonumber(ev.x), tonumber(ev.y)
+        if ex and ey then S.pointerX, S.pointerY = ex, ey end
         local sy = tonumber(ev.scrollY) or 0
-        if abs(sy) <= 0.01 then return false end
+        if abs(sy) <= 0.01 then
+            if ex and ey then
+                if S.confirmDialog then clearHover() else updateHover(ex, ey) end
+            end
+            return false
+        end
         local m = S.m or UI.getScreenMetrics()
         local step = (sy > 0 and 1 or -1) * max(40 * m.U, abs(sy) * 0.85)
         local mx, my = tonumber(ev.x), tonumber(ev.y)
@@ -2032,7 +2561,8 @@ if type(Runtime) == "table" and type(Runtime.addEventListener) == "function" the
             end
         end
         local view = S.graphView
-        if view and not (S.m.mobile and S.mobileSheet=="full") and mx and my and mx >= view.x and mx <= view.x + view.availableW
+        if view and not (S.m.mobile and S.mobileSheet=="full") and not S.confirmDialog
+            and mx and my and mx >= view.x and mx <= view.x + view.availableW
             and my >= view.y and my <= view.y + view.h then
             local factor = (sy > 0) and (1 / 1.18) or 1.18
             zoomMapAt((view.world.xScale / view.base) * factor, mx, my, false)
@@ -2051,9 +2581,10 @@ if type(Runtime) == "table" and type(Runtime.addEventListener) == "function" the
         end
         if ev.phase~="down" then return false end
         if k == "escape" and S.isOpen then
-            UI.close()
+            mobileBack()
             return true
         end
+        if S.confirmDialog then return true end
         if k == "k" and MOD_REF and type(MOD_REF.hasMod) == "function" and not MOD_REF.hasMod("pc_qol") then
             local m = type(_G.main) == "table" and _G.main or nil
             if m and type(m.interface) == "table" and m.interface.isCreated then
@@ -2063,6 +2594,43 @@ if type(Runtime) == "table" and type(Runtime.addEventListener) == "function" the
                     return true
                 end
             end
+        end
+        if not S.isOpen then return false end
+        if k == "enter" or k == "space" or k == "kpenter" then
+            if S.selectedId and Logic and type(Logic.learnPerk) == "function" then
+                performLearn(S.selectedId)
+            end
+            return true
+        end
+        if k == "0" then
+            UI.focusBranch("all")
+            playSound("button_interface")
+            return true
+        end
+        if k == "1" or k == "2" or k == "3" or k == "4" then
+            local lanes = Data and Data.GRAPH and Data.GRAPH.lanes
+            local lane = lanes and lanes[tonumber(k)]
+            if lane then UI.focusBranch(lane.id) end
+            playSound("button_interface")
+            return true
+        end
+        if k == "f" then
+            cycleFilter()
+            return true
+        end
+        if k == "=" or k == "+" or k == "kp+" then
+            zoomAtPointer(1.18)
+            return true
+        end
+        if k == "-" or k == "kp-" then
+            zoomAtPointer(1 / 1.18)
+            return true
+        end
+        if k == "r" then
+            if S.selectedId and Logic and type(Logic.refundPerkRank) == "function" then
+                performRefund(S.selectedId)
+            end
+            return true
         end
         return false
     end)

@@ -75,11 +75,87 @@ local function patchLevelRows(levelObj)
     local m = safeMain()
     local codec = _G.math2 or (m and m.math2)
     if not Data or not codec or type(codec.numToCode2)~="function" then return end
-    for lv=2,100 do
-        local row=levelObj:get(lv)
-        if type(row)=="table" then row.pointPerk=codec.numToCode2(Data.getPointsForLevel(lv)) end
+    for lv = 2, Data.MAX_LEVEL do
+        local row = levelObj:get(lv)
+        if type(row) == "table" then row.pointPerk = codec.numToCode2(Data.getPointsForLevel(lv)) end
     end
-    if type(levelObj.cacheClearAll)=="function" then levelObj:cacheClearAll() end
+    if type(levelObj.cacheClearAll) == "function" then levelObj:cacheClearAll() end
+end
+
+local function readLevelExp(selfObj, lv)
+    if type(selfObj) ~= "table" then return nil end
+    if type(selfObj.getLevelExp) == "function" then
+        local ok, v = pcall(selfObj.getLevelExp, selfObj, lv)
+        if ok and type(v) == "number" then return v end
+    end
+    if type(selfObj.get) == "function" then
+        local okR, row = pcall(selfObj.get, selfObj, lv)
+        if okR and type(row) == "table" then
+            if type(row.getExp) == "function" then
+                local okE, v = pcall(row.getExp, row)
+                if okE and type(v) == "number" then return v end
+            end
+            local m = safeMain()
+            local codec = _G.math2 or (m and m.math2)
+            if type(codec) == "table" and type(codec.codeToNum) == "function" then
+                local okC, v = pcall(codec.codeToNum, row.exp)
+                if okC and type(v) == "number" then return v end
+            end
+        end
+    end
+    return nil
+end
+
+local getHeroVal
+
+local function wrapSetLevel(origSetLevel)
+    return function(selfObj, lvArg, ...)
+        local lv = tonumber(lvArg)
+        local cur = getHeroVal("level")
+        if lv == nil or (cur <= 100 and lv <= 100) then
+            return origSetLevel(selfObj, lvArg, ...)
+        end
+        if lv ~= lv then return end
+        lv = max(1, min(Data.MAX_LEVEL, floor(lv)))
+        if cur == lv then return false, "This is current level" end
+        if type(selfObj.cacheClearAll) == "function" then pcall(selfObj.cacheClearAll, selfObj) end
+        local exp = getHeroVal("exp")
+        local m = safeMain()
+        local math2Tbl = _G.math2 or (m and m.math2)
+        if cur < lv then
+            local expTgt = readLevelExp(selfObj, lv)
+            if not expTgt then return end
+            local delta = expTgt - exp
+            local lvl = (m and type(m.level) == "table") and m.level or selfObj
+            if type(lvl.addExp) == "function" then
+                pcall(lvl.addExp, lvl, { expValue = delta, notAddQuest = true })
+                return true, "Level has been set to " .. lv
+            end
+            return
+        end
+        local delta = cur - lv
+        local expTgt = readLevelExp(selfObj, lv) or 7829044
+        local expCur = readLevelExp(selfObj, cur)
+        if not expCur then return end
+        local expUpper = readLevelExp(selfObj, cur + delta)
+        local frac = 0
+        if type(expUpper) == "number" then
+            local span = expUpper - expCur
+            if span > 0 then frac = (exp - expCur) / span end
+        end
+        if type(math2Tbl) == "table" and type(math2Tbl.limit) == "function" then
+            local okL, lim = pcall(math2Tbl.limit, math2Tbl, frac, 0, 0.99)
+            if okL and type(lim) == "number" then frac = lim end
+        end
+        frac = max(0, min(0.99, frac))
+        local newExp = floor(expTgt + (expCur - expTgt) * frac)
+        if type(selfObj.editHeroValue) == "function" then
+            pcall(selfObj.editHeroValue, selfObj, "exp", newExp)
+            pcall(selfObj.editHeroValue, selfObj, "level", lv)
+            pcall(selfObj.editHeroValue, selfObj, "levelMax", lv)
+        end
+        return true, "Level has been set to " .. lv
+    end
 end
 
 local function wrapLevelLogic(lvlMod)
@@ -106,6 +182,11 @@ local function wrapLevelLogic(lvlMod)
             end
             return max(lm, 2)
         end
+    end
+
+    if type(lvlMod.setLevel) == "function" and not lvlMod.__wpoSetLevelWrapped then
+        lvlMod.__wpoSetLevelWrapped = true
+        lvlMod.setLevel = wrapSetLevel(lvlMod.setLevel)
     end
 
     -- Retrofit already constructed level rows as well as future initializations.
@@ -207,7 +288,7 @@ function Logic.isAtCamp()
     return false
 end
 
-local function getHeroVal(name)
+function getHeroVal(name)
     local m = safeMain()
     if not m or type(m.level) ~= "table" or type(m.level.getHeroValue) ~= "function" then
         return 0
@@ -252,9 +333,22 @@ local function getPerkObj(id)
     return nil
 end
 
+local function getPerkTable(m)
+    m = m or safeMain()
+    if not m or type(m.character) ~= "table" then return nil end
+    local ch = m.character
+    if type(ch.get) == "function" then
+        local ok, pt = pcall(ch.get, ch, "perkTable")
+        if ok and type(pt) == "table" then return pt end
+    end
+    local raw = type(ch.table) == "table" and ch.table.perkTable or nil
+    if type(raw) == "table" then return raw end
+    return nil
+end
+
 local function decodePerkTableRank(id)
     local m = safeMain()
-    local pt = m and type(m.character) == "table" and type(m.character.table) == "table" and m.character.table.perkTable or nil
+    local pt = getPerkTable(m)
     if type(pt) ~= "table" then return 0 end
     local entry = pt[id]
     if type(entry) ~= "table" or entry[1] == nil then return 0 end
@@ -280,15 +374,18 @@ function Logic.getPerkRank(id)
     return decodePerkTableRank(id), (node and #node.levelList) or 1
 end
 
-local function getRankOverride(id, overrides)
+local function getRankOverride(id, overrides, ranks)
     if type(overrides) == "table" and overrides[id] ~= nil then
         return overrides[id]
+    end
+    if type(ranks) == "table" and ranks[id] ~= nil then
+        return ranks[id]
     end
     local r = Logic.getPerkRank(id)
     return r
 end
 
-local function evaluatePrereqs(node, overrides)
+local function evaluatePrereqs(node, overrides, ranks)
     local list = node.prereqs
     if type(list) ~= "table" or #list == 0 then
         return true, {}
@@ -301,7 +398,7 @@ local function evaluatePrereqs(node, overrides)
         local req = list[i]
         local pNode = Data.NODE_BY_ID[req.id]
         local pName = pNode and Logic.tr(pNode.name.en, pNode.name.vi) or tostring(req.id)
-        local have = getRankOverride(req.id, overrides)
+        local have = getRankOverride(req.id, overrides, ranks)
         local ok = have >= (req.rank or 1)
         if ok then anyOk = true else allOk = false end
         status[#status + 1] = {
@@ -316,16 +413,33 @@ local function evaluatePrereqs(node, overrides)
     return passed, status
 end
 
-function Logic.getHeroStats()
-    local lv = getHeroVal("level")
-    local lvMax = getHeroVal("levelMax")
-    local avail = getHeroVal("pointPerk")
+local function collectRankSnapshot()
+    local ranks = {}
     local spent = 0
     for i = 1, #Data.NODES do
         local nd = Data.NODES[i]
         local r = Logic.getPerkRank(nd.id)
+        ranks[nd.id] = r
         if r > 0 then
             spent = spent + r * (nd.cost or 1)
+        end
+    end
+    return ranks, spent
+end
+
+function Logic.getHeroStats(spentOpt)
+    local lv = getHeroVal("level")
+    local lvMax = getHeroVal("levelMax")
+    local avail = getHeroVal("pointPerk")
+    local spent = spentOpt
+    if type(spent) ~= "number" then
+        spent = 0
+        for i = 1, #Data.NODES do
+            local nd = Data.NODES[i]
+            local r = Logic.getPerkRank(nd.id)
+            if r > 0 then
+                spent = spent + r * (nd.cost or 1)
+            end
         end
     end
     local rubles = getFieldBalance()
@@ -357,19 +471,19 @@ function Logic.getTreeInvestedPoints(treeId)
     return total
 end
 
-local function findDependentChildren(targetId, simulatedRank)
+local function findDependentChildren(targetId, simulatedRank, ranks)
     local overrides = { [targetId] = simulatedRank }
     local blockers = {}
     for i = 1, #Data.NODES do
         local other = Data.NODES[i]
         if other.id ~= targetId and type(other.prereqs) == "table" then
-            local otherRank = Logic.getPerkRank(other.id)
+            local otherRank = (ranks and ranks[other.id]) or Logic.getPerkRank(other.id)
             local depends = false
             for _,req in ipairs(other.prereqs) do
                 if req.id==targetId and simulatedRank<(req.rank or 1) then depends=true;break end
             end
-            if depends and otherRank > 0 and evaluatePrereqs(other,nil) then
-                local ok = evaluatePrereqs(other, overrides)
+            if depends and otherRank > 0 and evaluatePrereqs(other,nil,ranks) then
+                local ok = evaluatePrereqs(other, overrides, ranks)
                 if not ok then
                     blockers[#blockers + 1] = Logic.tr(other.name.en, other.name.vi)
                 end
@@ -379,14 +493,21 @@ local function findDependentChildren(targetId, simulatedRank)
     return blockers
 end
 
-function Logic.getNodeDisplay(id)
+local function getNodeDisplayWithCtx(id, ctx)
     local nd = Data.NODE_BY_ID[id]
     if not nd then return nil end
 
-    local stats = Logic.getHeroStats()
-    local curRank, maxRank = Logic.getPerkRank(id)
+    local ranks = ctx and ctx.ranks
+    local stats = (ctx and ctx.stats) or Logic.getHeroStats()
+    local curRank, maxRank
+    if ranks and ranks[id] ~= nil then
+        curRank = ranks[id]
+        maxRank = #nd.levelList
+    else
+        curRank, maxRank = Logic.getPerkRank(id)
+    end
     local nextReq = (curRank < maxRank) and nd.levelList[curRank + 1] or nil
-    local prereqOk, prereqStatus = evaluatePrereqs(nd, nil)
+    local prereqOk, prereqStatus = evaluatePrereqs(nd, nil, ranks)
 
     local canLearn = false
     local lockReason = nil
@@ -407,7 +528,7 @@ function Logic.getNodeDisplay(id)
     if curRank <= 0 then
         refundBlockReason = Logic.tr("Not learned yet", "Chưa học kỹ năng này")
     else
-        local blockers = findDependentChildren(id, curRank - 1)
+        local blockers = findDependentChildren(id, curRank - 1, ranks)
         if #blockers > 0 then
             refundBlockReason = Logic.tr("Required by: ", "Đang cần bởi: ") .. table.concat(blockers, ", ")
         elseif (not stats.isFreeRespecZone) and (stats.rubles < stats.singleRefundRub) then
@@ -449,6 +570,24 @@ function Logic.getNodeDisplay(id)
     }
 end
 
+function Logic.getNodeDisplay(id)
+    return getNodeDisplayWithCtx(id, nil)
+end
+
+function Logic.getSnapshot()
+    local ranks, spent = collectRankSnapshot()
+    local stats = Logic.getHeroStats(spent)
+    return {
+        ranks = ranks,
+        stats = stats,
+        ctx = { ranks = ranks, stats = stats },
+    }
+end
+
+function Logic.getNodeDisplayFromSnapshot(id, snap)
+    return getNodeDisplayWithCtx(id, snap and snap.ctx or nil)
+end
+
 local function learnSingleInternal(id, skipSave)
     local nd = Data.NODE_BY_ID[id]
     if not nd then return false, Logic.tr("Unknown perk", "Không rõ kỹ năng") end
@@ -476,14 +615,29 @@ local function learnSingleInternal(id, skipSave)
     end
 
     setPointPerk(avail - nd.cost)
-    local okAdd = pcall(obj.addLevel, obj)
-    if not okAdd or Logic.getPerkRank(id)~=curRank+1 then
+    -- addLevel writes the rank before refreshing stats; a persisted rank increment is the success signal.
+    local beforeLv = getHeroVal("level")
+    local beforeMax = getHeroVal("levelMax")
+    local beforeExp = getHeroVal("exp")
+    pcall(obj.addLevel, obj)
+    local newRank = Logic.getPerkRank(id)
+    if newRank ~= curRank + 1 then
         setPointPerk(avail)
         return false, Logic.tr("Failed to apply perk rank", "Lỗi khi tăng cấp kỹ năng")
     end
+    -- Vanilla stat perks refresh character stats. Guard hero level/exp against
+    -- side-effect death penalties raised on an uninitialized test character.
+    if getHeroVal("level") < beforeLv or getHeroVal("exp") < beforeExp then
+        local m = safeMain()
+        if m and type(m.level) == "table" and type(m.level.editHeroValue) == "function" then
+            pcall(m.level.editHeroValue, m.level, "exp", beforeExp)
+            pcall(m.level.editHeroValue, m.level, "level", beforeLv)
+            pcall(m.level.editHeroValue, m.level, "levelMax", beforeMax)
+            if type(m.level.cacheClearAll) == "function" then pcall(m.level.cacheClearAll, m.level) end
+        end
+    end
 
     refreshPerkCachesAndSave(not skipSave)
-    local newRank = Logic.getPerkRank(id)
     return true, sformat(Logic.tr("Learned %s (%d/%d)", "Đã học %s (%d/%d)"), Logic.tr(nd.name.en, nd.name.vi), newRank, maxRank)
 end
 
@@ -500,7 +654,7 @@ local function cancelOneRankSafe(id)
     local after = Logic.getPerkRank(id)
     if after >= before then
         local m = safeMain()
-        local pt = m and m.character and m.character.table and m.character.table.perkTable or nil
+        local pt = getPerkTable(m)
         if type(pt) == "table" and pt[id] ~= nil then
             local nextLv = max(0, before - 1)
             if nextLv <= 0 then
@@ -713,17 +867,18 @@ function Logic.reconcileSave()
 
     -- Grant only a proven shortfall, bounded by unclaimed bonus over the vanilla curve.
     local sd = ensureSaveStructure()
-    local lvMax = min(100,max(getHeroVal("levelMax"), getHeroVal("level")))
+    local lvMax = min(Data.MAX_LEVEL, max(getHeroVal("levelMax"), getHeroVal("level")))
     local avail = getHeroVal("pointPerk")
     local spentAll = nil
     if m and type(m.level) == "table" and type(m.level.getPointPerkSpendAll) == "function" then
         local okS, sVal = pcall(m.level.getPointPerkSpendAll, m.level)
         if okS and type(sVal) == "number" then spentAll = sVal end
     end
-    if spentAll==nil then spentAll=Logic.getHeroStats().spentPoints end
+    if spentAll == nil then spentAll = Logic.getHeroStats().spentPoints end
     local expectedTotal = Data.getCumulativePointsForLevel(lvMax)
+    local vanillaEarned = max(0, min(lvMax, 100) - 9)
     local currentTotal = avail + spentAll
-    local maxEarly = max(0, expectedTotal-max(0,lvMax-9))
+    local maxEarly = max(0, expectedTotal - vanillaEarned)
     local alreadyGranted = max(0, tonumber(sd.earlyPointsGranted) or 0)
     local remainingEarly = max(0, maxEarly - alreadyGranted)
     if expectedTotal > currentTotal and remainingEarly > 0 then
@@ -745,11 +900,11 @@ end
 
 function Logic.prepareSafeUninstall()
     local m = safeMain()
-    if not m or type(m.character) ~= "table" or type(m.character.table) ~= "table" then
+    if not m or type(m.character) ~= "table" then
         return false, Logic.tr("No active save loaded", "Chưa tải file lưu nào")
     end
 
-    local pt = m.character.table.perkTable
+    local pt = getPerkTable(m)
     local customIds = {}
     local seen = {}
     for i = 1, #Data.NODES do
@@ -800,6 +955,38 @@ function Logic.prepareSafeUninstall()
             count = 0,
             points = 0,
         }
+    end
+
+    local curLv = getHeroVal("level")
+    local curMax = getHeroVal("levelMax")
+    if (curLv > 100 or curMax > 100) and type(m.level) == "table" then
+        local lvlObj = m.level
+        local newLv = min(100, max(1, curLv))
+        local newMax = min(100, max(1, curMax))
+        if type(lvlObj.editHeroValue) == "function" then
+            pcall(lvlObj.editHeroValue, lvlObj, "level", newLv)
+            pcall(lvlObj.editHeroValue, lvlObj, "levelMax", newMax)
+            if curLv > 100 then
+                local exp100 = nil
+                local okRow, row = pcall(lvlObj.get, lvlObj, 100)
+                if okRow and type(row) == "table" then
+                    if type(row.getExp) == "function" then
+                        local okE, v = pcall(row.getExp, row)
+                        if okE and type(v) == "number" then exp100 = v end
+                    end
+                    if exp100 == nil then
+                        local codec = _G.math2 or (m and m.math2)
+                        if type(codec) == "table" and type(codec.codeToNum) == "function" then
+                            local okC, v = pcall(codec.codeToNum, row.exp)
+                            if okC and type(v) == "number" then exp100 = v end
+                        end
+                    end
+                end
+                if exp100 == nil then exp100 = 7829044 end
+                pcall(lvlObj.editHeroValue, lvlObj, "exp", floor(exp100))
+            end
+            if type(lvlObj.cacheClearAll) == "function" then pcall(lvlObj.cacheClearAll, lvlObj) end
+        end
     end
 
     refreshPerkCachesAndSave(true)
