@@ -1,4 +1,6 @@
-# Wasteland Specializations & Perk Overhaul (`wasteland_perk_overhaul` v1.0.0)
+# Wasteland Specializations & Perk Overhaul (`wasteland_perk_overhaul` v1.0.1)
+
+**1.0.1:** The native Character menu now opens the redesigned Skills screen. This update fixes offset taps, two-finger zoom and touches that previously reached the game behind the skill tree on Xiaomi. Existing perks, saves and reset pricing are unchanged.
 
 Replaces Day R Survival's RNG 5-card level-up lottery and 30-Cap paywalls with an authentic **360° Radial Hexagon-Box Specialization Matrix** covering **all 114 perks** (`90` vanilla character perks + `24` custom `wpo_*` specializations including **8 Rank-4 Keystones**).
 
