@@ -5,7 +5,7 @@
 local Data = {}
 
 Data.MOD_ID = "wasteland_perk_overhaul"
-Data.VERSION = "1.2.0"
+Data.VERSION = "1.2.1"
 Data.MAX_LEVEL = 150
 
 Data.RETIRED_IDS = {}

@@ -1,6 +1,5 @@
 -- wpo_ui.lua: Survivor Specializations / Radial Field Atlas (Solar2D Lua 5.1)
--- v1.2.0 Field-Atlas pass: prestige Lv.101-150, 126-node FIT overview,
--- snapshot rebuilds, PC hover/tooltip/keyboard, mobile chip bar and Dossier.
+-- v1.2.1: HiDPI text, bounded atlas zoom and progressive caption detail.
 -- Intercepts vanilla "perk_selection" & "perk_list" windows cleanly.
 -- Responsive across 16:9 desktop, 20:9 notched mobile, and 4:3 tablets.
 -- Strictly <= 120 locals per function; single module-scope wheel/key/resize listeners.
@@ -170,10 +169,31 @@ function UI.getScreenMetrics()
     top=clampNum(top,0,h-1);bottom=clampNum(bottom,0,h-top-1)
     local sw,sh=w-left-right,h-top-bottom
     local u=clampNum(min(sw,sh)/1080,.48,1.25)
+    -- Solar2D reports content units per physical pixel. Query the texture
+    -- budget once per layout, never per glyph or during a camera move.
+    local function pixelRatio(scale)
+        local n = tonumber(scale)
+        if n and n > 0 and n < math.huge then return 1 / n end
+        return 1
+    end
+    local px, py = pixelRatio(display.contentScaleX), pixelRatio(display.contentScaleY)
+    local texture = 2048
+    if system and type(system.getInfo) == "function" then
+        local ok, limit = pcall(system.getInfo, "maxTextureSize")
+        limit = tonumber(limit)
+        if ok and limit and limit > 0 and limit < math.huge then texture = limit end
+    end
+    local uiOversample = 1.25
+    if mobile then
+        -- A 1:1 content viewport at 560 dpi can itself be 3.5 units/dp.
+        uiOversample = max(min(d, 3.5), clampNum(d * 1.25, 1.25, 2.75))
+    end
     return {SW=w,SH=h,viewLeft=x,viewTop=y,safeLeft=x+left,safeRight=x+w-right,
         safeTop=y+top,safeBottom=y+h-bottom,safeW=sw,safeH=sh,
         safeCx=x+left+sw*.5,safeCy=y+top+sh*.5,U=u,aspect=sw/sh,
         isShort=sh<460,isCompact=sw<1040*u or sw/sh<1.38 or sh<460,
+        pixelX=px,pixelY=py,maxTextureSize=texture,uiOversample=uiOversample,
+        textLimit=max(1,min(1536,floor(texture/max(1,px,py)))),
         mobile=mobile,dp=max(.01,d)}
 end
 
@@ -201,22 +221,62 @@ local function fitSize(str,size,maxW,factor)
     return size
 end
 
+-- TextObject dimensions describe its unscaled texture. Layout and scrolling
+-- need the size in the immediate parent, before the HUD or world transform.
+local function textLocalW(o)
+    return o and (o.width * abs(o.xScale or 1)) or 0
+end
+
+local function textLocalH(o, fallback)
+    return o and (o.height * abs(o.yScale or 1)) or fallback
+end
+
+local function fitTextWidth(o, maxW)
+    local cw = textLocalW(o)
+    if cw > maxW and cw > 0 then o.xScale = (o.xScale or 1) * (maxW / cw) end
+end
+
+local function snapText(parent, x, y, m)
+    if not (m.pixelX and parent and parent.localToContent and parent.contentToLocal) then return x, y end
+    local sx, sy = parent:localToContent(x, y)
+    local ox, oy = display.screenOriginX or 0, display.screenOriginY or 0
+    return parent:contentToLocal(ox + floor((sx - ox) * m.pixelX + .5) / m.pixelX,
+                                 oy + floor((sy - oy) * m.pixelY + .5) / m.pixelY)
+end
+
 local function addText(parent, str, x, y, size, opts)
     opts = opts or {}
+    local m = S.m or UI.getScreenMetrics()
+    local limit = m.textLimit or 1536
+    local width = opts.width and min(opts.width, limit)
+    local fontLimit = min(96, limit)
+    size = min(size, fontLimit)
+    local oversample = tonumber(opts.oversample)
+    if oversample then
+        oversample = clampNum(oversample, 1, 3)
+    else
+        oversample = m.uiOversample or 1.25
+    end
+    oversample = min(oversample, fontLimit / size)
+    if width and width > 0 then oversample = min(oversample, limit / width) end
+    if not (oversample > 1.01) then oversample = 1 end
+    if not opts.world then x, y = snapText(parent, x, y, m) end
     local o = {
         parent = parent,
         text = tostring(str or ""),
         x = x,
         y = y,
         font = opts.font or FONT_BODY,
-        fontSize = size,
+        fontSize = size * oversample,
     }
-    if opts.width then
-        o.width = opts.width
+    if width then
+        o.width = width * oversample
         o.align = opts.align or "left"
     end
     local t = display.newText(o)
     if not t then return nil end
+    t._wpoBaseScale = 1 / oversample
+    t.xScale, t.yScale = t._wpoBaseScale, t._wpoBaseScale
     t.anchorX = opts.ax or 0
     t.anchorY = opts.ay or 0
     local c = opts.color or INK
@@ -293,7 +353,7 @@ local function addVanillaButton(parent, bx, by, bw, bh, lbl, style, fn, fsize, s
     local inkCol = (style == "red") and CREAM or ((style == "confirm") and { 0, 0, 0 } or INK)
     local adjSize = fitSize(lbl, fsize or clampNum(12 * U, 9, 15), bw - 12 * U, 0.57)
     local lab=addTextC(parent, lbl, bx, by, adjSize, { font = fontTitle(), color = inkCol })
-    if lab and lab.width>bw-10*U then lab.xScale=(bw-10*U)/lab.width end
+    fitTextWidth(lab, bw - 10 * U)
 
     local hitObj = btnImg
     if hitObj and type(hitObj.addEventListener) == "function" and type(fn) == "function" then
@@ -514,10 +574,8 @@ end
 
 
 local PALE = { 0.96, 0.89, 0.73 }
-local SOFT = { 0.68, 0.61, 0.49 }
 local GOLD = { 1.0, 0.83, 0.48, 1 }
 local READY = { 0.72, 0.96, 0.45, 0.90 }
-local GRAPHITE = {0.24,0.16,0.08}
 local RIM = {0.21,0.15,0.09}
 local PARCH = {0.93,0.84,0.67}
 local COPPER = {0.71,0.52,0.28}
@@ -571,7 +629,7 @@ local function layoutButton(root, x, y, w, h, label, selected, onPress, color, s
         local available=math.max(7,w-2*pad)
         local size=fitSize(label,clampNum(h*.41,9,19),available,.63)
         lab=addTextC(root,label,x,y,size,{color=ink,font=fontTitle()})
-        if lab and lab.width>available then lab.xScale=available/lab.width end
+        fitTextWidth(lab, available)
     end
 
     local pressing, hovered = false, false
@@ -628,12 +686,12 @@ local function strokeLine(group, color, width, points)
 end
 
 -- Fine cartographer's atlas backdrop, sector washes, and fold lines stay in map coordinates.
-local function drawMapBackdrop(g, states)
+local function drawMapBackdrop(g, states, worldOversample)
     local gr = Data.GRAPH
     local halfW = max(abs(gr.minX), abs(gr.maxX)) + 160
     local halfH = max(abs(gr.minY), abs(gr.maxY)) + 140
     local atlas = perkEmblem(g, "image/interface/perk/wpo_map_backdrop.jpg", 0, 0, halfW * 2, halfH * 2)
-    if atlas then atlas.alpha = 0.78 end
+    if atlas then atlas.alpha = 0.88 end
     if type(states) == "table" then
         local ownedByTree = { firearms = 0, tactics = 0, survival = 0, industry = 0 }
         for i = 1, #Data.NODES do
@@ -680,8 +738,8 @@ local function drawMapBackdrop(g, states)
         local group=newWorldLayer(g)
         group.x,group.y=x,y
         local icons={"target","fight","healing","lab"}
-        local t=addTextC(group,txt,13,0,20,{font=fontTitle(),color=CREAM})
-        local width=(t and t.width or 142)+63
+        local t=addTextC(group,txt,13,0,20,{font=fontTitle(),color=CREAM,world=true,oversample=worldOversample})
+        local width=(t and textLocalW(t) or 142)+63
         local back=plate(group,0,0,width,30,3,{.25,.16,.09,.96},{.50,.36,.20,.85})
         back:toBack()
         local banner=newVanillaImage(group,"image/interface/bg/name_bg.png",0,0,width,31)
@@ -787,7 +845,7 @@ local function edgeInk(edge,st)
     local ok=edge.kind=="origin" or (a and a.curRank >= (edge.rank or 1))
     if ok and q.curRank>0 then return LANE_ACCENTS[gr.laneById[q.tree].index],5.4 end
     if ok and q.canLearn then return {0.33,0.42,0.14},4.3 end
-    return {0.30,0.22,0.15,0.57},2.0
+    return {0.28,0.20,0.13,0.66},2.0
 end
 local function drawRootBranches(g,st)
     local gr=Data.GRAPH
@@ -921,7 +979,7 @@ local function labelText(s)
     return table.concat(words, " ")
 end
 
-local function drawGraphOrigin(g)
+local function drawGraphOrigin(g, worldOversample)
     local o=Data.GRAPH.origin
     local x,y=o.x,o.y
     local sz=112
@@ -930,12 +988,13 @@ local function drawGraphOrigin(g)
         hex(g,x,y,sz*.5,COPPER,RIM,3)
         hex(g,x,y,sz*.43,{.21,.14,.085},PARCH,1.6)
     end
-    addTextC(g,tr("SURVIVOR","SINH TỒN"),x,y-18,13.5,{color=CREAM,font=fontTitle()})
+    local opts={color=CREAM,font=fontTitle(),world=true,oversample=worldOversample}
+    addTextC(g,tr("SURVIVOR","SINH TỒN"),x,y-18,13.5,opts)
     local mark=newVanillaImage(g,"image/interface/icon/icon_radiation.png",x,y+1,25,25)
     if mark then rgba(mark,GOLD) end
-    addTextC(g,tr("CORE","CỐT LÕI"),x,y+20,14.5,{color=CREAM,font=fontTitle()})
+    addTextC(g,tr("CORE","CỐT LÕI"),x,y+20,14.5,opts)
 end
-local function drawGraphNode(g,p,d,labels)
+local function drawGraphNode(g,p,d,labels,worldOversample)
     local x,y,size=p.x,p.y,getNodeSize(p)
     local group=newWorldLayer(g)
     local lane=Data.GRAPH.laneById[p.tree]
@@ -947,31 +1006,87 @@ local function drawGraphNode(g,p,d,labels)
     local txt=(state=="owned" or state=="locked") and CREAM or INK
     local by=y+size*.42
     local bw=state=="locked" and 17 or (Logic.isVietnamese() and 54 or 39)
-    plate(group,x,by,bw,14,3,bg[state],RIM)
-    local tag=newVanillaImage(group,"image/interface/price_plate.png",x,by,bw-2,12)
+    local badge=newWorldLayer(group)
+    plate(badge,x,by,bw,14,3,bg[state],RIM)
+    local tag=newVanillaImage(badge,"image/interface/price_plate.png",x,by,bw-2,12)
     if tag then rgba(tag,bg[state]) end
     if state=="locked" then
-        local lock=newVanillaImage(group,"image/interface/icon/icon_lock2.png",x,by,13,13)
+        local lock=newVanillaImage(badge,"image/interface/icon/icon_lock2.png",x,by,13,13)
         if lock then rgba(lock,CREAM) end
     else
-        addTextC(group,badges[state],x,by,fitSize(badges[state],11,bw-3,.55),{font=fontTitle(),color=txt})
+        local rank=addTextC(badge,badges[state],x,by,fitSize(badges[state],11,bw-3,.58),
+            {font=fontTitle(),color=txt,world=true,oversample=worldOversample})
+        fitTextWidth(rank,bw-3)
     end
     local label=labelText(d.name)
     local sz=fitSize(label,13,98,0.59)
     local caption=newWorldLayer(group)
-    local o=addTextC(caption,label,x,by+16,sz,{color=INK,font=fontTitle()})
+    local o=addTextC(caption,label,x,by+16,sz,{color=INK,font=fontTitle(),world=true,oversample=worldOversample})
     if o then
-        if o.width>102 then o.xScale=102/o.width end
-        local back=plate(caption,x,by+16,min(102,o.width)+9,17,3,{.98,.88,.69,.91},{.38,.25,.115,.46})
-        back.strokeWidth=.75;back:toBack()
+        fitTextWidth(o,102)
+        local back=plate(caption,x,by+16,textLocalW(o)+9,17,3,{.98,.88,.69,.96},{.31,.20,.10,.72})
+        back.strokeWidth=.95;back:toBack()
     end
-    labels[#labels+1]={text=caption,tier=p.tier,selected=selected}
+    labels[#labels+1]={text=caption,badge=badge,selected=selected,priority=p.tier>=3 or state~="locked"}
     if (S.filterMode=="owned" and d.curRank==0) or (S.filterMode=="ready" and not d.canLearn) then
         if not selected then group.alpha=.36 end
     end
 end
 
-local function limitCentre(lo, hi, half, candidate)
+local Camera = { fitZoom = 0.50 }
+
+function Camera.configure(v, g, m)
+    -- At 50% the whole graph fits the unobstructed viewport. Limit the
+    -- inset on very small windows so it cannot consume more than 15%.
+    local fit = min((v.availableW - min(18, v.availableW * .15)) / (g.maxX - g.minX),
+                    (v.h - min(18, v.h * .15)) / (g.maxY - g.minY))
+    v.zoomMin, v.zoomMax = Camera.fitZoom, 2.15
+    v.base = max(.0002, fit / v.zoomMin)
+    if m.mobile then
+        local scMax = clampNum(1.05 * m.dp, v.base * 1.85, v.base * 2.85)
+        v.zoomMax = clampNum(scMax / v.base, 1.85, 2.85)
+    end
+    v.worldOversample = clampNum(v.base * v.zoomMax * 1.35, 2, 3)
+end
+
+function Camera.bound(v, zoom)
+    return clampNum(zoom, v.zoomMin or Camera.fitZoom, v.zoomMax)
+end
+
+function Camera.ramp(lo, hi, x)
+    local t = clampNum((x - lo) / max(.0001, hi - lo), 0, 1)
+    return t * t * (3 - 2 * t)
+end
+
+local function updateZoomLOD(v, z, sc)
+    if v.lodZoom == z or #v.labels == 0 then return end
+    v.lodZoom = z
+    local t = clampNum((z - v.zoomMin) / max(.01, v.zoomMax - v.zoomMin), 0, 1)
+    local dp = S.m.mobile and max(.01, S.m.dp) or 1
+    local eff, peak = sc / dp, v.base * v.zoomMax / dp
+    -- Delay tiny text on narrow screens, but always reach full detail
+    -- within this viewport's actual range, even with a drawer open.
+    local legible = Camera.ramp(min(.26, peak * .32), min(.60, peak * .62), eff)
+    -- Ease out early enough for priority names to read at desktop 100%.
+    local remaining = clampNum((.55 - t) / .33, 0, 1)
+    local priority = (1 - remaining * remaining * remaining) * legible
+    local ordinary = Camera.ramp(.55, .86, t)
+    local badge = .80 + .20 * Camera.ramp(.10, .62, t)
+    if priority == v.priorityAlpha and ordinary == v.ordinaryAlpha and badge == v.badgeAlpha then return end
+    for i = 1, #v.labels do
+        local label = v.labels[i]
+        local alpha = label.selected and 1 or (label.priority and priority or ordinary)
+        if alpha ~= label.alpha then
+            label.text.alpha = alpha
+            if label.alpha == nil or (alpha > 0) ~= (label.alpha > 0) then label.text.isVisible = alpha > 0 end
+            label.alpha = alpha
+        end
+        if badge ~= v.badgeAlpha then label.badge.alpha = badge end
+    end
+    v.priorityAlpha, v.ordinaryAlpha, v.badgeAlpha = priority, ordinary, badge
+end
+
+function Camera.limitCentre(lo, hi, half, candidate)
     if hi - lo <= 2 * half then return (lo + hi) * 0.5 end
     return clampNum(candidate, lo + half, hi - half)
 end
@@ -982,39 +1097,45 @@ local function cancelMotion()
     S.inertia = nil
 end
 
-local function mapScale(view, zoom)
+function Camera.mapScale(view, zoom)
     return max(0.0001, view.base * zoom)
 end
 
-local function getCameraTarget(view, wx, wy, zoom)
+function Camera.getCameraTarget(view, wx, wy, zoom)
     local g = Data.GRAPH
-    local scale = mapScale(view, zoom)
-    local x = limitCentre(g.minX, g.maxX, view.availableW * 0.5 / scale, wx)
-    local y = limitCentre(g.minY, g.maxY, view.h * 0.5 / scale, wy)
+    local scale = Camera.mapScale(view, zoom)
+    local x = Camera.limitCentre(g.minX, g.maxX, view.availableW * 0.5 / scale, wx)
+    local y = Camera.limitCentre(g.minY, g.maxY, view.h * 0.5 / scale, wy)
     return x, y, scale
 end
 
 local function applyCameraCore(wx, wy, zoom, smooth, keepInertia)
     local v = S.graphView
     if not v then return end
-    local z = clampNum(zoom, 0.50, v.zoomMax or 2.00)
-    local x, y, sc = getCameraTarget(v, wx, wy, z)
+    local z = Camera.bound(v, zoom)
+    local x, y, sc = Camera.getCameraTarget(v, wx, wy, z)
     S.camera = { x = x, y = y, zoom = z }
     if not keepInertia then cancelMotion() end
     local targetX, targetY = v.bias - x * sc, -y * sc
     if smooth and transition and type(transition.to) == "function" then
+        updateZoomLOD(v, Camera.bound(v, v.world.xScale / v.base), v.world.xScale)
         S.motion = transition.to(v.world, {
             time = 215, x = targetX, y = targetY, xScale = sc, yScale = sc,
-            transition = easing and easing.outQuad or nil, onComplete = function() S.motion = nil end,
+            transition = easing and easing.outQuad or nil,
+            onComplete = function()
+                if S.graphView ~= v then return end
+                S.motion = nil
+                updateZoomLOD(v, z, sc)
+            end,
         })
     else
         v.world.x, v.world.y, v.world.xScale, v.world.yScale = targetX, targetY, sc, sc
+        updateZoomLOD(v, z, sc)
     end
-    for i = 1, #v.labels do
-        local label = v.labels[i]
-        if label.text then label.text.isVisible = label.selected or (z >= 1.15 and label.tier >= 3) or (S.m.mobile and sc >= .78*S.m.dp) end
-    end
-    local ztxt = sformat("%d%%", floor(0.5 + 100 * z))
+    local percent = floor(.5 + 100 * z)
+    if percent == v.percent then return end
+    v.percent = percent
+    local ztxt = sformat("%d%%", percent)
     if v.zoomText then v.zoomText.text = ztxt end
     if S.zoomLabel and S.zoomLabel ~= v.zoomText then S.zoomLabel.text = ztxt end
 end
@@ -1023,7 +1144,7 @@ local function applyCamera(wx, wy, zoom, smooth)
     applyCameraCore(wx, wy, zoom, smooth, false)
 end
 
-local function stepInertia()
+function Camera.stepInertia()
     local p = S.inertia
     if not p then return end
     if not S.isOpen or S.graphView ~= p.view or not S.camera then S.inertia = nil; return end
@@ -1039,61 +1160,62 @@ local function stepInertia()
     if abs(p.vx) + abs(p.vy) < 16 then S.inertia = nil end
 end
 
-local function syncCameraFromWorld()
+function Camera.syncCameraFromWorld()
     local v = S.graphView
     if not v then return end
     cancelMotion()
-    local scale = v.world.xScale or v.base * 0.5
+    local scale = v.world.xScale
     S.camera = {
         x = (v.bias - v.world.x) / scale, y = -v.world.y / scale,
-        zoom = clampNum(scale / v.base, 0.50, v.zoomMax or 2.00),
+        zoom = Camera.bound(v, scale / v.base),
     }
+    updateZoomLOD(v, S.camera.zoom, scale)
 end
 
-local function focusView(branch, animate)
+function Camera.focusView(branch, animate)
     local v = S.graphView
     local gr = Data and Data.GRAPH
     if not v or not gr then return end
     local l = gr.laneById[branch or ""]
     if l then
         local fit=min((v.availableW-24)/max(1,(l.maxX-l.minX)*v.base),(v.h-20)/max(1,(l.maxY-l.minY)*v.base))
-        applyCamera((l.minX+l.maxX)*.5,(l.minY+l.maxY)*.5,clampNum(fit,.50,1.45),animate)
+        applyCamera((l.minX+l.maxX)*.5,(l.minY+l.maxY)*.5,min(fit,1.45),animate)
     else
-        applyCamera((gr.minX+gr.maxX)*.5,(gr.minY+gr.maxY)*.5,.50,animate)
+        applyCamera((gr.minX+gr.maxX)*.5,(gr.minY+gr.maxY)*.5,v.zoomMin,animate)
     end
 end
 
-local function focusPerk(p, animate)
+function Camera.focusPerk(p, animate)
     if not p or not S.graphView then return end
     local v = S.graphView
-    local z = max(S.camera and S.camera.zoom or 0.5, v.h < 350 and 1.18 or 1.25)
+    local z = max(S.camera and S.camera.zoom or v.zoomMin, v.h < 350 and 1.18 or 1.25)
     if S.m.mobile then z=max(z,.84*S.m.dp/v.base) end
     applyCamera(p.x, p.y, z, animate)
 end
 
 -- Content coordinates include the viewport offset and any drawer bias.
-local function mapWorldAt(v, sx, sy)
+function Camera.mapWorldAt(v, sx, sy)
     return v.world:contentToLocal(sx,sy)
 end
 
-local function placeMapAnchor(v, wx, wy, sx, sy, requested, smooth)
-    local z = clampNum(requested, 0.50, v.zoomMax or 2.00)
-    local sc = mapScale(v, z)
+function Camera.placeMapAnchor(v, wx, wy, sx, sy, requested, smooth)
+    local z = Camera.bound(v, requested)
+    local sc = Camera.mapScale(v, z)
     local lx,ly=v.container:contentToLocal(sx,sy)
     applyCamera(wx+(v.bias-lx)/sc,wy-ly/sc,z,smooth)
 end
 
-local function zoomMapAt(newZoom, screenX, screenY, smooth)
+function Camera.zoomMapAt(newZoom, screenX, screenY, smooth)
     local v = S.graphView
     if not v or not S.camera then return end
-    syncCameraFromWorld()
-    local wx, wy = mapWorldAt(v, screenX, screenY)
-    placeMapAnchor(v, wx, wy, screenX, screenY, newZoom, smooth)
+    Camera.syncCameraFromWorld()
+    local wx, wy = Camera.mapWorldAt(v, screenX, screenY)
+    Camera.placeMapAnchor(v, wx, wy, screenX, screenY, newZoom, smooth)
 end
 
-local function zoomMapBy(delta)
+function Camera.zoomMapBy(delta)
     if not S.camera then return end
-    syncCameraFromWorld()
+    Camera.syncCameraFromWorld()
     local c = S.camera
     applyCamera(c.x, c.y, c.zoom + delta, true)
 end
@@ -1122,7 +1244,7 @@ local function performRefund(id)
 end
 
 local function graphPointAt(v, screenX, screenY)
-    local wx,wy=mapWorldAt(v,screenX,screenY)
+    local wx,wy=Camera.mapWorldAt(v,screenX,screenY)
     local best, bdist = nil, math.huge
     local finger = S.m.mobile and 18*S.m.dp
     for i = 1, #Data.NODES do
@@ -1178,7 +1300,7 @@ local function attachMapInput(v, catcher, U)
         return math.sqrt(dx*dx + dy*dy)
     end
     local function startSingle(t, resumed)
-        syncCameraFromWorld()
+        Camera.syncCameraFromWorld()
         local lx,ly=v.container:contentToLocal(t.x,t.y)
         drag = {x=t.x,y=t.y,lx=lx,ly=ly,cx=S.camera.x,cy=S.camera.y,scale=v.world.xScale,
             moved=resumed, node=not resumed and graphPointAt(v,t.x,t.y) or nil,
@@ -1186,9 +1308,9 @@ local function attachMapInput(v, catcher, U)
         pinch=nil
     end
     local function startPair()
-        syncCameraFromWorld()
+        Camera.syncCameraFromWorld()
         local a,b=pair()
-        local wx,wy=mapWorldAt(v,(a.x+b.x)*0.5,(a.y+b.y)*0.5)
+        local wx,wy=Camera.mapWorldAt(v,(a.x+b.x)*0.5,(a.y+b.y)*0.5)
         pinch={wx=wx,wy=wy,span=max(8*U,distance(a,b)),zoom=S.camera.zoom}
         if not sawPinch and S.m.mobile then
             sawPinch=true
@@ -1216,7 +1338,7 @@ local function attachMapInput(v, catcher, U)
     end
     local function updatePair()
         local a,b=pair()
-        placeMapAnchor(v,pinch.wx,pinch.wy,(a.x+b.x)*0.5,(a.y+b.y)*0.5,
+        Camera.placeMapAnchor(v,pinch.wx,pinch.wy,(a.x+b.x)*0.5,(a.y+b.y)*0.5,
             pinch.zoom*distance(a,b)/pinch.span,false)
     end
     v.releaseInput=function()
@@ -1286,7 +1408,7 @@ local function attachMapInput(v, catcher, U)
                 S.confirmBranch=nil
                 S.scrollOffsets.insp=0
                 UI.render()
-                if S.m.mobile then focusPerk(hit,false) end
+                if S.m.mobile then Camera.focusPerk(hit,false) end
             end
         end
         if tappedEmpty and S.m and S.m.mobile and S.camera and S.graphView==v then
@@ -1296,8 +1418,8 @@ local function attachMapInput(v, catcher, U)
             if last and (now-last.t)<0.30 and abs(tapX-last.x)<=tol and abs(tapY-last.y)<=tol then
                 S.lastMapTap=nil
                 local cur=v.world.xScale/v.base
-                local target=cur>=1.32 and 1.0 or clampNum(cur*1.85,0.5,v.zoomMax or 2)
-                zoomMapAt(target,tapX,tapY,true)
+                local target=cur>=1.32 and 1.0 or cur*1.85
+                Camera.zoomMapAt(target,tapX,tapY,true)
             else
                 S.lastMapTap={x=tapX,y=tapY,t=now}
             end
@@ -1406,7 +1528,7 @@ local function drawMapCanvas(root, x, y, w, h, drawerW, U, snap, states)
     local slate = display.newRect(cont, 0, 0, w, h)
     rgba(slate, PARCH)
     local paper = newVanillaImage(cont, "image/texture/bg_paper.jpg", 0, 0, w, h)
-    if paper then paper:setFillColor(1.0, 0.9, 0.8, 1); paper.alpha=.64 end
+    if paper then paper:setFillColor(1.0, 0.9, 0.8, 1); paper.alpha=.42 end
     -- Feathered edge shadows remain with the paper frame during pan/zoom.
     local ew=min(23*U,w*.07,h*.075)
     local vignettes={{0,-(h-ew)*.5,w,ew,"down"},{0,(h-ew)*.5,w,ew,"up"},
@@ -1421,17 +1543,15 @@ local function drawMapCanvas(root, x, y, w, h, drawerW, U, snap, states)
     local v = {
         world = world, container = cont, labels = {}, cx = cx, cy = cy, w = w, h = h,
         x = x, y = y, availableW = w - drawerW, bias = -drawerW * 0.5,
-        base = min((w - 18) * 2 / (g.maxX - g.minX), (h - 18) * 2 / (g.maxY - g.minY)),
     }
-    v.zoomMax=2.00
-    if S.m.mobile then v.zoomMax=max(2.00,1.35*S.m.dp/v.base) end
+    Camera.configure(v, g, S.m)
     S.graphView = v
-    drawMapBackdrop(world, states)
+    drawMapBackdrop(world, states, v.worldOversample)
     drawRootBranches(world, states)
-    drawGraphOrigin(world)
+    drawGraphOrigin(world, v.worldOversample)
     for i = 1, #Data.NODES do
         local p = Data.GRAPH.byId[Data.NODES[i].id]
-        drawGraphNode(world, p, states[p.id], v.labels)
+        drawGraphNode(world, p, states[p.id], v.labels, v.worldOversample)
     end
     S.hoverRing = nil
     if type(display.newPolygon) == "function" then
@@ -1453,7 +1573,7 @@ local function drawMapCanvas(root, x, y, w, h, drawerW, U, snap, states)
     if S.camera then
         applyCamera(S.camera.x, S.camera.y, S.camera.zoom, false)
     else
-        focusView(S.activeTree, false)
+        Camera.focusView(S.activeTree, false)
     end
     return v
 end
@@ -1465,8 +1585,9 @@ local function drawMapHeader(root,x,y,w,h,stats,U)
     local stampW=w*.29
     local band=newVanillaImage(root,"image/interface/bg/name_bg.png",x+stampW*.5,cy,stampW,h*.91)
     if band then band:setFillColor(.32,.24,.15,1) end
-    local title=addText(root,heading,x+p,cy,clampNum(h*.52,13,29),{ay=.5,color=CREAM,font=fontTitle()})
-    if title.width>stampW-2*p then title.xScale=(stampW-2*p)/title.width end
+    local title=addText(root,heading,x+p,cy,fitSize(heading,clampNum(h*.52,13,29),stampW-2*p),
+        {ay=.5,color=CREAM,font=fontTitle()})
+    fitTextWidth(title,stampW-2*p)
     local closeW=min(h*.85,w*.046)
     local zoomW=min(h*4.4,w*.24)
     local telX=x+stampW+p
@@ -1476,17 +1597,18 @@ local function drawMapHeader(root,x,y,w,h,stats,U)
     if not plateIm then plate(root,telMid,cy,telW,h*.90,3,RIM,COPPER) end
     local label=sformat(tr("%d skill points","%d điểm kỹ năng"),stats.availPoints)
     local spent=sformat(tr("Lv. %d   ·   %d/%d spent   ·   %d RUB","Cấp %d   ·   Đã dùng %d/%d   ·   %d Rúp"),stats.level,stats.spentPoints,stats.totalMaxPoints,stats.rubles)
-    local a=addTextC(root,label,telMid,cy-h*.14,clampNum(h*.34,11,19),{color=CREAM,font=fontTitle()})
-    local b=addTextC(root,spent,telMid,cy+h*.21,clampNum(h*.27,10,15),{color=PALE,font=FONT_MONO})
-    if a.width>telW-15*U then a.xScale=(telW-15*U)/a.width end
-    if b.width>telW-15*U then b.xScale=(telW-15*U)/b.width end
+    local textW=telW-15*U
+    local a=addTextC(root,label,telMid,cy-h*.14,fitSize(label,clampNum(h*.34,11,19),textW),{color=CREAM,font=fontTitle()})
+    local b=addTextC(root,spent,telMid,cy+h*.21,fitSize(spent,clampNum(h*.27,10,15),textW,.60),{color=PALE,font=FONT_MONO})
+    fitTextWidth(a,textW)
+    fitTextWidth(b,textW)
     local zx=x+w-closeW-2*p-zoomW
     local weights={.20,.31,.20,.29}
     local zs={"−","100%","+","FIT"}
     local fns={
-        function() zoomMapBy(-.12) end,
+        function() Camera.zoomMapBy(-.12) end,
         function() if S.camera then applyCamera(S.camera.x,S.camera.y,1,true) end end,
-        function() zoomMapBy(.12) end,
+        function() Camera.zoomMapBy(.12) end,
         function() S.inspectorOpen=false;S.selectedId=nil;UI.focusBranch("all") end,
     }
     for i=1,4 do
@@ -1638,7 +1760,7 @@ local function drawInspector(root, x0, y0, w, h, U, snap, compactHeader)
         local titleW = w - pad * 2 - medSz - 16 * U
         local title = addText(inner, disp.name, titleX, topY + 6 * U, clampNum(28 * U, 16, 32),
             { font = fontTitle(), color = INK, width = titleW })
-        local tierY = topY + max(34 * U, (title and title.height or 20) + 9 * U)
+        local tierY = topY + max(34 * U, textLocalH(title,20) + 9 * U)
         local tierBadge = sformat(tr("Tier %d · %s", "Bậc %d · %s"), disp.tier, disp.tier == 4 and tr("Keystone", "Tuyệt kỹ") or tr("Perk", "Kỹ năng"))
         addText(inner, tierBadge, titleX, tierY, clampNum(22 * U, 13, 25), { font = FONT_MONO, color = MUTE })
 
@@ -1655,20 +1777,20 @@ local function drawInspector(root, x0, y0, w, h, U, snap, compactHeader)
         local headSize = compactHeader and 9.5 or clampNum(18*U,12,20)
         local head=addText(card,key,xLeft,cardY+(compactHeader and 0.5*U or 6*U),headSize,{color=INK,font=fontTitle()})
         if compactHeader then
-            cursorY=cardY+(head and head.height or 11*U)+1.2*U
+            cursorY=cardY+textLocalH(head,11*U)+1.2*U
         else
-            cursorY=cursorY+(head and head.height or 14*U)+11*U
+            cursorY=cursorY+textLocalH(head,14*U)+11*U
         end
         while idx<=#lines and lines[idx].section==key do
             local ln=lines[idx]
             if compactHeader then
-                local sz=clampNum(ln.size*.55,9,10.5)
+                local sz=fitSize(ln.txt,clampNum(ln.size*.55,9,10.5),textW,.60)
                 local tObj=addText(card,ln.txt,xLeft,cursorY,sz,{font=ln.font,color=ln.color})
-                if tObj and tObj.width>textW and tObj.width>0 then tObj.xScale=textW/tObj.width end
-                cursorY=cursorY+(tObj and tObj.height or sz*1.4)+1.2*U
+                fitTextWidth(tObj,textW)
+                cursorY=cursorY+textLocalH(tObj,sz*1.4)+1.2*U
             else
                 local tObj=addText(card,ln.txt,xLeft,cursorY,ln.size,{font=ln.font,color=ln.color,width=textW})
-                cursorY=cursorY+(tObj and tObj.height or ln.size*1.4)+5*U
+                cursorY=cursorY+textLocalH(tObj,ln.size*1.4)+5*U
             end
             idx=idx+1
         end
@@ -1869,7 +1991,12 @@ local function keepModalFront()
             if S.rootGroup then S.rootGroup.rotation=-(stage.rotation or 0) end
         end
     end
-    if S.inertia then stepInertia() end
+    local v = S.graphView
+    if S.motion and v then
+        local sc = v.world.xScale
+        updateZoomLOD(v, Camera.bound(v, sc / v.base), sc)
+    end
+    if S.inertia then Camera.stepInertia() end
 end
 local function unmount()
     local group=S.modalMount or S.rootGroup
@@ -1926,11 +2053,12 @@ local function paintInspector(root, x, y, w, h, U, snap)
         drawDie(root, x + 23, y + titleH * 0.5, 36, disp, false, LANE_ACCENTS[lane.index])
         local tx = x + 46
         local tw = max(40, w - 52 - closeW)
-        local tHead = addText(root, disp.name, tx, y + titleH * 0.31, 14, { ay = 0.5, color = INK, font = fontTitle() })
-        if tHead and tHead.width > tw then tHead.xScale = tw / tHead.width end
+        local tHead = addText(root, disp.name, tx, y + titleH * 0.31, fitSize(disp.name,14,tw),
+            { ay = 0.5, color = INK, font = fontTitle() })
+        fitTextWidth(tHead,tw)
         local tSub = addText(root, sformat(tr("Tier %d · Rank %d/%d", "Bậc %d · Cấp %d/%d"), disp.tier, disp.curRank, disp.maxRank),
             tx, y + titleH * 0.72, 11, { ay = 0.5, color = MUTE, font = FONT_MONO })
-        if tSub and tSub.width > tw then tSub.xScale = tw / tSub.width end
+        fitTextWidth(tSub,tw)
     else
         -- The native ribbon is transparent at its ends. Keep ink legible on paper.
         addText(root,tr("Skill","Kỹ năng"),x+12*U,y+titleH*.5,clampNum(titleH*.47,13,22),
@@ -1978,8 +2106,8 @@ local function drawConfirmDialog(root, m)
         { font = fontTitle(), color = { 0, 0, 0 }, width = titleW })
     local textProbe = addTextC(dlg, d.text or "", 0, 0, textFont,
         { font = FONT_BODY, color = { 0, 0, 0 }, width = cardW * 0.9 })
-    local titleH = max(titleFont, (titleProbe and titleProbe.height) or titleFont * 1.2)
-    local textH = max(textFont, (textProbe and textProbe.height) or textFont * 1.2)
+    local titleH = max(titleFont, textLocalH(titleProbe, titleFont * 1.2))
+    local textH = max(textFont, textLocalH(textProbe, textFont * 1.2))
     if titleProbe then titleProbe:removeSelf() end
     if textProbe then textProbe:removeSelf() end
 
@@ -2002,7 +2130,7 @@ local function drawConfirmDialog(root, m)
     local titleY = topY + titleH * 0.5 + pad
     local title = addTextC(dlg, d.title or "", 0, titleY, titleFont,
         { font = fontTitle(), color = { 0, 0, 0 }, width = titleW })
-    if title and title.width and title.width > titleW then title.xScale = titleW / title.width end
+    fitTextWidth(title, titleW)
 
     local titleBottom = topY + titleH + pad
     local lineTopY = titleBottom + lineH * 0.5 + SHK * 0.02
@@ -2019,7 +2147,7 @@ local function drawConfirmDialog(root, m)
     else
         local bodyText = addTextC(dlg, d.text or "", 0, lineTopBottom + textH * 0.5 + SHK * 0.03, textFont,
             { font = FONT_BODY, color = { 0, 0, 0 }, width = cardW * 0.9 })
-        if bodyText and bodyText.width and bodyText.width > cardW * 0.9 then bodyText.xScale = (cardW * 0.9) / bodyText.width end
+        fitTextWidth(bodyText, cardW * 0.9)
     end
     local lineBottom = display.newRect(dlg, 0, contY + contH * 0.5 + lineH * 0.5, lineW, lineH)
     lineBottom:setFillColor(0, 0, 0, 0.9)
@@ -2046,8 +2174,7 @@ local function showStatus(root, x, y, w, h)
 end
 
 -- Mobile chrome lives in dp-space; graph input and camera stay in Solar2D
--- content coordinates. A 126-node FIT overview is for navigation. Zooming
--- must be able to make even the smallest individual node a finger target.
+-- content coordinates. Keep the padded touch targets at every zoom level.
 local function mobileBack()
     if S.confirmDialog then return cancelConfirm() end
     if S.menuPage then S.menuPage=nil;playSound("button_menu");UI.render();return true end
@@ -2167,8 +2294,8 @@ local function mobileHud(root,m,snap,states,readyCount)
         local short=SHORT_TREE[S.activeTree]
         local name=lane and tr(lane.name.en,lane.name.vi) or tr("Skills","Kỹ năng")
         if short and nameW<235 then name=tr(short[1],short[2]) end
-        local headline=addText(inner,name,left+8,0,19,{ay=.5,color=CREAM,font=fontTitle()})
-        if headline.width>nameW-16 then headline.xScale=(nameW-16)/headline.width end
+        local headline=addText(inner,name,left+8,0,fitSize(name,19,nameW-16),{ay=.5,color=CREAM,font=fontTitle()})
+        fitTextWidth(headline,nameW-16)
     end
     local cw=avail-nameW
     local cx=left+nameW+cw*.5
@@ -2179,10 +2306,10 @@ local function mobileHud(root,m,snap,states,readyCount)
     if cw<230 then
         info=sformat(tr("Lv.%d · %d/%d · %d RUB","C.%d · %d/%d · %d Rúp"),stats.level,stats.spentPoints,stats.totalMaxPoints,stats.rubles)
     end
-    local t1=addTextC(inner,title,cx,-8,16,{color=CREAM,font=fontTitle()})
-    local t2=addTextC(inner,info,cx,10,13,{color=PALE,font=FONT_MONO})
-    if t1.width>cw-16 then t1.xScale=(cw-16)/t1.width end
-    if t2.width>cw-14 then t2.xScale=(cw-14)/t2.width end
+    local t1=addTextC(inner,title,cx,-8,fitSize(title,16,cw-16),{color=CREAM,font=fontTitle()})
+    local t2=addTextC(inner,info,cx,10,fitSize(info,13,cw-14,.60),{color=PALE,font=FONT_MONO})
+    fitTextWidth(t1,cw-16)
+    fitTextWidth(t2,cw-14)
     phoneButton(inner,iw*.5-24,0,48,48,"X",false,function() UI.close() end,"close","button_menu")
     -- Single-tap filter chips: native-height targets with live READY count.
     if not menu then
@@ -2310,34 +2437,47 @@ function UI.focusBranch(branch)
     if not Data or (branch ~= "all" and not Data.GRAPH.laneById[branch]) then return false end
     S.activeTree = branch
     if S.isOpen then
-        syncCameraFromWorld()
+        Camera.syncCameraFromWorld()
         S.confirmBranch=nil
         S.inspectorOpen=false
         S.selectedId=nil
         UI.render()
-        focusView(branch, true)
+        Camera.focusView(branch, true)
     end
     return true
 end
 
-function UI.getGraphView()
+function UI.getCamera()
     local c = S.camera
     if not c then return nil end
     local v = S.graphView
     return {
         x = c.x, y = c.y, zoom = c.zoom, branch = S.activeTree, selected = S.selectedId,
         inspectorOpen = S.inspectorOpen == true, menuPage=S.menuPage, mobileSheet=S.mobileSheet,
-        zoomMax=v and v.zoomMax, graphWidth = v and v.w, graphHeight = v and v.h,
+        zoomMin=v and v.zoomMin, zoomMax=v and v.zoomMax, graphWidth = v and v.w, graphHeight = v and v.h,
+        base=v and v.base, worldOversample=v and v.worldOversample,
         viewLeft = v and v.x, viewTop = v and v.y, scale = v and v.world.xScale,
         worldOffsetX = v and v.world.x, worldOffsetY = v and v.world.y,
     }
 end
 
-function UI.setGraphZoom(z)
-    if not S.camera or not tonumber(z) then return false end
+UI.getGraphView = UI.getCamera
+
+function UI.setCamera(x, y, zoom, smooth)
     local c = S.camera
-    applyCamera(c.x, c.y, tonumber(z), false)
+    if not c or not S.graphView then return false end
+    if type(x) == "table" then
+        x, y, zoom, smooth = x.x, x.y, x.zoom, y
+    end
+    x, y, zoom = tonumber(x or c.x), tonumber(y or c.y), tonumber(zoom or c.zoom)
+    if not x or not y or not zoom or x ~= x or y ~= y or zoom ~= zoom then return false end
+    applyCamera(x, y, zoom, smooth)
     return true
+end
+
+function UI.setGraphZoom(z)
+    if not tonumber(z) then return false end
+    return UI.setCamera(nil, nil, z, false)
 end
 
 function UI.open(branch)
@@ -2394,7 +2534,7 @@ function UI.selectNode(id)
     S.scrollOffsets.insp = 0
     if S.isOpen then
         UI.render()
-        focusPerk(Data.GRAPH.byId[id], true)
+        Camera.focusPerk(Data.GRAPH.byId[id], true)
     else
         S.nextSelected = id
     end
@@ -2418,7 +2558,7 @@ function UI.setSimulatedViewport(sw, sh, notch)
         local keep=S.inspectorOpen and S.selectedId
         if not keep then S.camera=nil end
         UI.render()
-        if keep and S.graphView then focusPerk(Data.GRAPH.byId[keep],false) end
+        if keep and S.graphView then Camera.focusPerk(Data.GRAPH.byId[keep],false) end
     end
 end
 
@@ -2514,15 +2654,15 @@ function UI.onBoot()
 end
 
 -- Single module-scope mousewheel/hover, keyboard, and resize listeners (Lua 5.1 safe)
-local function zoomAtPointer(factor)
+function Camera.zoomAtPointer(factor)
     local v = S.graphView
     if not v or not S.camera then return false end
     local sx, sy = S.pointerX, S.pointerY
     if not (sx and sy and sx >= v.x and sx <= v.x + v.availableW and sy >= v.y and sy <= v.y + v.h) then
         sx, sy = v.x + v.availableW * 0.5, v.y + v.h * 0.5
     end
-    syncCameraFromWorld()
-    zoomMapAt((v.world.xScale / v.base) * factor, sx, sy, true)
+    Camera.syncCameraFromWorld()
+    Camera.zoomMapAt((v.world.xScale / v.base) * factor, sx, sy, true)
     return true
 end
 
@@ -2565,7 +2705,7 @@ if type(Runtime) == "table" and type(Runtime.addEventListener) == "function" the
             and mx and my and mx >= view.x and mx <= view.x + view.availableW
             and my >= view.y and my <= view.y + view.h then
             local factor = (sy > 0) and (1 / 1.18) or 1.18
-            zoomMapAt((view.world.xScale / view.base) * factor, mx, my, false)
+            Camera.zoomMapAt((view.world.xScale / view.base) * factor, mx, my, false)
             return true
         end
         return false
@@ -2619,11 +2759,11 @@ if type(Runtime) == "table" and type(Runtime.addEventListener) == "function" the
             return true
         end
         if k == "=" or k == "+" or k == "kp+" then
-            zoomAtPointer(1.18)
+            Camera.zoomAtPointer(1.18)
             return true
         end
         if k == "-" or k == "kp-" then
-            zoomAtPointer(1 / 1.18)
+            Camera.zoomAtPointer(1 / 1.18)
             return true
         end
         if k == "r" then
@@ -2638,7 +2778,7 @@ if type(Runtime) == "table" and type(Runtime.addEventListener) == "function" the
     Runtime:addEventListener("resize", function()
         if S.isOpen then
             UI.render()
-            if S.inspectorOpen and S.selectedId and S.graphView then focusPerk(Data.GRAPH.byId[S.selectedId],false) end
+            if S.inspectorOpen and S.selectedId and S.graphView then Camera.focusPerk(Data.GRAPH.byId[S.selectedId],false) end
         end
     end)
 end

@@ -1,6 +1,12 @@
-# Wasteland Specializations & Perk Overhaul (`wasteland_perk_overhaul` v1.2.0)
+# Wasteland Specializations & Perk Overhaul (`wasteland_perk_overhaul` v1.2.1)
 
 Replaces Day R Survival's RNG 5-card level-up lottery and 30-Cap paywalls with an authentic **360° Radial Hexagon Field-Atlas Specialization Matrix** covering **all 126 perks** (`90` vanilla character perks + `36` custom `wpo_*` specializations including **8 Rank-4 Keystones** and **18 linked battle perks**).
+
+## Field Atlas in v1.2.1
+
+- The HUD, filter buttons, Dossier and confirmation dialogs use higher-resolution text on HiDPI and 2K displays. Map labels are drawn once at the resolution needed for close inspection and keep their logical size throughout a pinch or scroll.
+- **FIT** shows all four branches at 50%. Desktop zoom stops at 215%. Mobile zoom tops out between 185% and 285% depending on the available map area and display density.
+- At overview scale the selected perk keeps its caption. Zoom in to reveal Tier 3 and Keystone names plus owned and ready perks first. The remaining captions fade in at close range. Stronger ink and a lighter paper overlay bring out the map colors and badge outlines.
 
 ## Key Features
 - **All 126 Perks Unlockable by Lv.150**:
