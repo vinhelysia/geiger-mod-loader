@@ -1,4 +1,4 @@
--- camp_framework.lua: Geiger Camp Ground, Auto-Tier, Modded Workbench Plot Placement and Pinch/Wheel Camera (v2.1.0)
+-- camp_framework.lua: Geiger Camp Ground, Auto-Tier, Modded Workbench Plot Placement and Pinch/Wheel Camera (v2.1.1)
 -- Part of Geiger UI Framework (id: geiger_loot_ui_framework). Pure Lua 5.1.
 local ctx = ...
 ctx = ctx or {}
@@ -10,12 +10,27 @@ local abs, floor, ceil, max, min, sqrt = math.abs, math.floor, math.ceil, math.m
 local CF = {}
 
 -- ---- Config block: values verified against Day R 1.922.3.5 (camp_skin_list / camp_list) or derived from it ----
-CF.VERSION = "2.1.0"
+CF.VERSION = "2.1.1"
+-- A contact with no event for this long is dead unless it anchors a running pinch.
+CF.TOUCH_STALE_MS = 600
+-- Crack and read: vanilla safe_bench has 1 slot (camp_bench_list, 1.922.3.5). 6 fills one row of the queue grid.
+CF.SAFE_QUEUE_SLOTS = 6
 CF.MIN_BENCH_SPACING = 3.4
 CF.KEEP_BENCH_SPACING = 3.2
 CF.SURVIVOR_RADIUS = 3.5
-CF.CAMP_BG_ASSET = "image/camp/camp_bg/geiger_camp_expanded.jpg"
-CF.CAMP_BG_MOD_REL = "mods/geiger_loot_ui_framework/bg/camp_bg_expanded.jpg"
+-- Four 28x14 tiles cut from one 56x28 painting: virtual asset -> file shipped in the mod.
+CF.CAMP_GROUND_ASSETS = {
+    ["image/camp/camp_bg/geiger_camp_ground_tl.jpg"] = "mods/geiger_loot_ui_framework/bg/camp_ground_tl.jpg",
+    ["image/camp/camp_bg/geiger_camp_ground_tr.jpg"] = "mods/geiger_loot_ui_framework/bg/camp_ground_tr.jpg",
+    ["image/camp/camp_bg/geiger_camp_ground_bl.jpg"] = "mods/geiger_loot_ui_framework/bg/camp_ground_bl.jpg",
+    ["image/camp/camp_bg/geiger_camp_ground_br.jpg"] = "mods/geiger_loot_ui_framework/bg/camp_ground_br.jpg",
+}
+CF.CAMP_GROUND_TILES = {
+    { asset = "image/camp/camp_bg/geiger_camp_ground_tl.jpg", sx = -1, sy = -1 },
+    { asset = "image/camp/camp_bg/geiger_camp_ground_tr.jpg", sx = 1, sy = -1 },
+    { asset = "image/camp/camp_bg/geiger_camp_ground_bl.jpg", sx = -1, sy = 1 },
+    { asset = "image/camp/camp_bg/geiger_camp_ground_br.jpg", sx = 1, sy = 1 },
+}
 CF.WORLD_FULL_W = 56
 CF.WORLD_FULL_H = 28
 CF.WORLD_VANILLA_W = 28
@@ -123,7 +138,7 @@ local mgrStatusMsg = ""
 local mgrStatusIsError = false
 local mgrSelectedBench = nil
 local mgrPage = 0
-local pinchStates = setmetatable({}, { __mode = "k" })
+local touchStates = setmetatable({}, { __mode = "k" })
 
 local state = {
     tier = 0,
@@ -321,7 +336,7 @@ function CF.computeZoomBounds(viewW, viewH, cellW, worldW, worldH)
     local fullW = cw * wu
     local fullH = cw * hu
     local minZoom = max(vw / fullW, vh / fullH)
-    local maxZoom = clamp(max(1.35, minZoom * 2.0), 1.35, 1.65)
+    local maxZoom = clamp(max(1.35, minZoom * 1.5), 1.35, 1.5)
     if maxZoom < minZoom then maxZoom = minZoom end
     return minZoom, maxZoom
 end
@@ -383,7 +398,6 @@ end
 
 -- ---- Save state, auto-tier and ground backdrop ----
 
-local attachPinchListener
 local installBenchTapGuards
 local syncCampZoom
 
@@ -604,8 +618,8 @@ local function suppressOriginalGround(campObj, groundGrp, holder, cellW)
     end
 end
 
-local function findExpandedBgAsset()
-    local candidates = { CF.CAMP_BG_MOD_REL }
+local function findGroundAsset(modRel)
+    local candidates = { modRel }
     if type(system) == "table" and type(system.pathForFile) == "function" then
         for _, rel in ipairs(candidates) do
             if system.DocumentsDirectory ~= nil then
@@ -638,22 +652,35 @@ local function newImageSafe(parent, path, dir, w, h)
     return nil
 end
 
-local function createCustomGroundBg(holder, fullPxW, fullPxH)
+local function loadCustomGroundImage(holder, asset, w, h)
     local dir = system and system.ResourceDirectory or nil
-    local img = newImageSafe(holder, CF.CAMP_BG_ASSET, dir, fullPxW, fullPxH)
+    local img = newImageSafe(holder, asset, dir, w, h)
     if not img and system and system.DocumentsDirectory then
-        img = newImageSafe(holder, CF.CAMP_BG_ASSET, system.DocumentsDirectory, fullPxW, fullPxH)
+        img = newImageSafe(holder, asset, system.DocumentsDirectory, w, h)
     end
     if not img then
-        local rel, fdir = findExpandedBgAsset()
-        if rel then img = newImageSafe(holder, rel, fdir, fullPxW, fullPxH) end
+        local rel, fdir = findGroundAsset(CF.CAMP_GROUND_ASSETS[asset])
+        if rel then img = newImageSafe(holder, rel, fdir, w, h) end
     end
-    if img then
-        img.x, img.y = 0, 0
+    return img
+end
+
+-- One painting split in four keeps vanilla texel density with no mirrored or repeated art.
+-- Each tile is 1px oversize about its own centre, so neighbours overlap 1px and no hairline shows.
+local function createCustomGroundBg(holder, fullPxW, fullPxH)
+    local tileW, tileH = fullPxW * 0.5, fullPxH * 0.5
+    local placed = {}
+    for _, tile in ipairs(CF.CAMP_GROUND_TILES) do
+        local img = loadCustomGroundImage(holder, tile.asset, tileW + 1, tileH + 1)
+        if not img then
+            for _, o in ipairs(placed) do pcall(o.removeSelf, o) end
+            return false
+        end
+        img.x, img.y = tile.sx * tileW * 0.5, tile.sy * tileH * 0.5
         img.__geigerGround = true
-        return true
+        placed[#placed + 1] = img
     end
-    return false
+    return true
 end
 
 local function createTileExtension(holder, skinId, cellW, fullPxW, fullPxH)
@@ -713,7 +740,6 @@ local function refreshExpandedGround(campObj)
     if type(campObj) ~= "table" then return end
     liveCampGraphic = campObj
     installBenchTapGuards(campObj)
-    attachPinchListener(campObj)
     removeGroundHolder(campObj)
 
     if state.vanillaMode then
@@ -789,12 +815,15 @@ syncCampZoom = function(campObj, reset)
     end
     local wu, hu = getWorldUnits()
     local minZ, maxZ = CF.computeZoomBounds(m.viewW, m.viewH, cw, wu, hu)
+    local px, py = tonumber(campObj.x) or 0, tonumber(campObj.y) or 0
     if reset or campObj.__geigerZoomInit ~= true or not isFiniteNumber(state.zoom) then
-        state.zoom = minZ
+        -- Open at vanilla bench size on the camp core; minZ/maxZ still win on extreme screens.
+        state.zoom = clamp(1.0, minZ, maxZ)
+        px, py = 0, 0
         campObj.__geigerZoomInit = true
     end
     state.zoom = clamp(state.zoom, minZ, maxZ)
-    local cx, cy = CF.clampCampXY(tonumber(campObj.x) or 0, tonumber(campObj.y) or 0,
+    local cx, cy = CF.clampCampXY(px, py,
         m.viewW, m.viewH, cw, state.zoom, state.tier, maxSideInset(m), bottomBarHeight(),
         { worldW = wu, worldH = hu })
     applyCampTransform(campObj, cx, cy, state.zoom)
@@ -802,9 +831,12 @@ end
 
 local function getZoomStops(campObj)
     local minZ, maxZ = CF.getZoomBounds(campObj or liveCampGraphic)
-    if maxZ <= minZ + 0.01 then return { minZ, minZ } end
-    local mid = clamp(sqrt(minZ * maxZ), minZ, maxZ)
-    return { minZ, mid, maxZ }
+    local stops = { minZ }
+    local mid = clamp(1.0, minZ, maxZ)
+    if mid > minZ + 0.01 then stops[#stops + 1] = mid end
+    if maxZ > stops[#stops] + 0.01 then stops[#stops + 1] = maxZ end
+    if #stops == 1 then stops[2] = minZ end
+    return stops
 end
 
 function CF.getActiveZoom()
@@ -898,106 +930,155 @@ function FW._campWheelHandler(event)
     return true
 end
 
--- ---- Multi-touch pinch (Xiaomi-safe focus ownership) ----
+-- ---- Touch controller: one owner for 1-finger pan and 2-finger pinch ----
+-- Vanilla graphic_camp_touch.campMove never takes focus, so a finger lifted over the HUD never reports
+-- "ended" to the camp. Each contact here gets an off-screen proxy holding that touch id's focus.
 
-local pinchFocus = {}
 local pinchActiveCount = 0
 
-local function pinchFocusClaim(target, id)
-    local key = id
-    if key == nil then key = "single" end
-    if pinchFocus[key] ~= nil then return end
-    pinchFocus[key] = target
-    local st = type(display) == "table" and type(display.getCurrentStage) == "function" and display.getCurrentStage() or nil
-    if st and type(st.setFocus) == "function" then
-        if id ~= nil then pcall(st.setFocus, st, target, id) else pcall(st.setFocus, st, target) end
-    end
+local function currentStage()
+    if type(display) ~= "table" or type(display.getCurrentStage) ~= "function" then return nil end
+    local ok, st = pcall(display.getCurrentStage)
+    if ok then return st end
+    return nil
 end
 
-local function pinchFocusRelease(target, id)
-    local key = id
-    if key == nil then key = "single" end
-    if pinchFocus[key] ~= target then return end
-    pinchFocus[key] = nil
-    local st = type(display) == "table" and type(display.getCurrentStage) == "function" and display.getCurrentStage() or nil
-    if st and type(st.setFocus) == "function" then
-        if id ~= nil then pcall(st.setFocus, st, target, nil) else pcall(st.setFocus, st, nil) end
+local function touchStateFor(campObj)
+    local ts = touchStates[campObj]
+    if not ts then
+        ts = { contacts = {}, order = {}, pruned = {}, pinch = nil }
+        touchStates[campObj] = ts
     end
+    return ts
 end
 
-local function pinchFocusReleaseAll(target)
-    local keys = {}
-    for k, v in pairs(pinchFocus) do
-        if v == target then keys[#keys + 1] = k end
-    end
-    for _, k in ipairs(keys) do
-        if k == "single" then pinchFocusRelease(target, nil) else pinchFocusRelease(target, k) end
-    end
+local function releaseProxy(c)
+    local proxy = c.proxy
+    if not proxy then return end
+    c.proxy = nil
+    local st = currentStage()
+    if st and type(st.setFocus) == "function" then pcall(st.setFocus, st, proxy, nil) end
+    if type(proxy.removeSelf) == "function" then pcall(proxy.removeSelf, proxy) end
 end
 
-local function pinchEnd(campObj, ps, markGuard)
-    if not ps then return end
-    local wasActive = ps.active == true
-    ps.active = false
-    ps.contact1, ps.contact2 = nil, nil
-    pinchFocusReleaseAll(campObj)
-    if wasActive then
-        if markGuard then
-            pinchGuardUntil = max(pinchGuardUntil, nowMs() + 360)
+local function attachProxy(campObj, c)
+    if c.id == nil then return end
+    local st = currentStage()
+    if not st or type(st.setFocus) ~= "function" or type(display.newRect) ~= "function" then return end
+    local ok, proxy = pcall(display.newRect, -20000, -20000, 2, 2)
+    if not ok or not proxy or type(proxy.addEventListener) ~= "function" then return end
+    pcall(function()
+        proxy.alpha = 0
+        proxy.isHitTestable = true
+    end)
+    proxy:addEventListener("touch", function(ev)
+        if c.proxy ~= proxy then return false end
+        return CF.handleCampTouch(campObj, ev)
+    end)
+    c.proxy = proxy
+    if not pcall(st.setFocus, st, proxy, c.id) then releaseProxy(c) end
+end
+
+local function isPinchMember(ts, key)
+    return ts.pinch ~= nil and (ts.pinch.a == key or ts.pinch.b == key)
+end
+
+local function endPinch(ts, markGuard)
+    if not ts.pinch then return end
+    ts.pinch = nil
+    pinchActiveCount = max(0, pinchActiveCount - 1)
+    if markGuard then pinchGuardUntil = max(pinchGuardUntil, nowMs() + 360) end
+end
+
+local function dropContact(ts, key)
+    if isPinchMember(ts, key) then endPinch(ts, true) end
+    local c = ts.contacts[key]
+    if not c then return end
+    ts.contacts[key] = nil
+    for i = #ts.order, 1, -1 do
+        if ts.order[i] == key then table.remove(ts.order, i) end
+    end
+    releaseProxy(c)
+end
+
+local function addContact(campObj, ts, key, id, x, y, now)
+    local c = { id = id, x = x, y = y, lastEventMs = now }
+    ts.contacts[key] = c
+    ts.order[#ts.order + 1] = key
+    attachProxy(campObj, c)
+end
+
+-- Pinch members are exempt on "moved": a finger held still as the anchor sends no events.
+-- A new "began" prunes them too, so a lost "ended" cannot outlive the next touch.
+local function pruneStale(ts, now, keepKey, onBegan)
+    local stale = {}
+    for key, c in pairs(ts.contacts) do
+        if key ~= keepKey and now - c.lastEventMs > CF.TOUCH_STALE_MS and (onBegan or not isPinchMember(ts, key)) then
+            stale[#stale + 1] = key
         end
-        pinchActiveCount = max(0, pinchActiveCount - 1)
+    end
+    for _, key in ipairs(stale) do
+        dropContact(ts, key)
+        ts.pruned[key] = true
     end
 end
 
-local function pinchGetOrderContacts(ps)
-    local c1, c2 = nil, nil
-    for _, key in ipairs(ps.order) do
-        local c = ps.contacts[key]
-        if c then
-            if not c1 then c1 = c
-            else
-                if not c2 then c2 = c end
-            end
-        end
-    end
-    return c1, c2
-end
-
-local function pinchStart(campObj, ps, m, cw)
-    local c1, c2 = ps.contact1, ps.contact2
-    if not c1 or not c2 then return end
-    local dx, dy = c2.x - c1.x, c2.y - c1.y
-    ps.startDist = max(1, sqrt(dx * dx + dy * dy))
-    local curZ = tonumber(state.zoom) or tonumber(campObj.xScale) or CF.getActiveZoom()
-    local wu, hu = getWorldUnits()
-    local minZ, maxZ = CF.computeZoomBounds(m.viewW, m.viewH, cw, wu, hu)
-    ps.startZoom = clamp(curZ, minZ, maxZ)
-    ps.startCampX = tonumber(campObj.x) or 0
-    ps.startCampY = tonumber(campObj.y) or 0
-    ps.startMidRelX = ((c1.x + c2.x) * 0.5) - m.centerX
-    ps.startMidRelY = ((c1.y + c2.y) * 0.5) - m.centerY
-    ps.active = true
-    pinchActiveCount = pinchActiveCount + 1
-    pinchFocusClaim(campObj, c1.id)
-    pinchFocusClaim(campObj, c2.id)
-    state.zoom = ps.startZoom
-end
-
-local function pinchApply(campObj, ps)
-    if not ps.active or not ps.contact1 or not ps.contact2 then return end
+local function cameraMetrics(campObj)
     local m = getViewportMetrics()
     local cw = getCellWidth(campObj)
     local wu, hu = getWorldUnits()
     local minZ, maxZ = CF.computeZoomBounds(m.viewW, m.viewH, cw, wu, hu)
-    local c1, c2 = ps.contact1, ps.contact2
+    return m, cw, wu, hu, minZ, maxZ
+end
+
+-- One finger moves the camera and nothing else: zoom is read, never written.
+local function panBy(campObj, dx, dy)
+    if dx == 0 and dy == 0 then return end
+    local m, cw, wu, hu = cameraMetrics(campObj)
+    local z = tonumber(campObj.xScale) or CF.getActiveZoom()
+    local nx, ny = CF.clampCampXY((tonumber(campObj.x) or 0) + dx, (tonumber(campObj.y) or 0) + dy,
+        m.viewW, m.viewH, cw, z, state.tier, maxSideInset(m), bottomBarHeight(), { worldW = wu, worldH = hu })
+    pcall(function()
+        campObj.x = nx
+        campObj.y = ny
+    end)
+end
+
+local function startPinch(campObj, ts)
+    if ts.pinch then return true end
+    local a, b = ts.order[1], ts.order[2]
+    if a == nil or b == nil then return false end
+    local c1, c2 = ts.contacts[a], ts.contacts[b]
+    if not c1 or not c2 then return false end
+    local m, _, _, _, minZ, maxZ = cameraMetrics(campObj)
     local dx, dy = c2.x - c1.x, c2.y - c1.y
-    local curDist = max(1, sqrt(dx * dx + dy * dy))
-    local z = clamp(ps.startZoom * (curDist / ps.startDist), minZ, maxZ)
-    local curRelX = ((c1.x + c2.x) * 0.5) - m.centerX
-    local curRelY = ((c1.y + c2.y) * 0.5) - m.centerY
-    local worldX = (ps.startMidRelX - ps.startCampX) / ps.startZoom
-    local worldY = (ps.startMidRelY - ps.startCampY) / ps.startZoom
-    local nx, ny = curRelX - worldX * z, curRelY - worldY * z
+    local z = clamp(tonumber(state.zoom) or tonumber(campObj.xScale) or 1, minZ, maxZ)
+    ts.pinch = {
+        a = a,
+        b = b,
+        startDist = max(1, sqrt(dx * dx + dy * dy)),
+        startZoom = z,
+        startCampX = tonumber(campObj.x) or 0,
+        startCampY = tonumber(campObj.y) or 0,
+        startMidRelX = (c1.x + c2.x) * 0.5 - m.centerX,
+        startMidRelY = (c1.y + c2.y) * 0.5 - m.centerY,
+    }
+    state.zoom = z
+    pinchActiveCount = pinchActiveCount + 1
+    return true
+end
+
+local function applyPinch(campObj, ts)
+    local p = ts.pinch
+    local c1, c2 = ts.contacts[p.a], ts.contacts[p.b]
+    if not c1 or not c2 then return end
+    local m, cw, wu, hu, minZ, maxZ = cameraMetrics(campObj)
+    local dx, dy = c2.x - c1.x, c2.y - c1.y
+    local z = clamp(p.startZoom * (max(1, sqrt(dx * dx + dy * dy)) / p.startDist), minZ, maxZ)
+    local worldX = (p.startMidRelX - p.startCampX) / p.startZoom
+    local worldY = (p.startMidRelY - p.startCampY) / p.startZoom
+    local nx = (c1.x + c2.x) * 0.5 - m.centerX - worldX * z
+    local ny = (c1.y + c2.y) * 0.5 - m.centerY - worldY * z
     nx, ny = CF.clampCampXY(nx, ny, m.viewW, m.viewH, cw, z, state.tier,
         maxSideInset(m), bottomBarHeight(), { worldW = wu, worldH = hu })
     state.zoom = z
@@ -1005,72 +1086,72 @@ local function pinchApply(campObj, ps)
     applyCampTransform(campObj, nx, ny, z)
 end
 
-local function pinchTouchHandler(campObj, ev)
-    if state.vanillaMode then return false end
-    local ps = pinchStates[campObj]
-    if not ps then
-        ps = { contacts = {}, order = {}, active = false }
-        pinchStates[campObj] = ps
-    end
+function CF.handleCampTouch(campObj, ev)
+    if type(campObj) ~= "table" or type(ev) ~= "table" then return false end
     local phase = ev.phase
-    local id = ev.id
-    local key = id
+    local key = ev.id
     if key == nil then key = "single" end
-    if phase == "began" then
-        ps.contacts[key] = { id = id, x = tonumber(ev.x) or 0, y = tonumber(ev.y) or 0 }
-        local found = false
-        for _, k in ipairs(ps.order) do
-            if k == key then found = true; break end
-        end
-        if not found then ps.order[#ps.order + 1] = key end
-        if not ps.active then
-            local c1, c2 = pinchGetOrderContacts(ps)
-            if c1 and c2 then
-                local m = getViewportMetrics()
-                ps.contact1, ps.contact2 = c1, c2
-                pinchStart(campObj, ps, m, getCellWidth(campObj))
-                if ps.active then return true end
-            end
-        end
-        return false
-    end
-    if phase == "moved" then
-        local c = ps.contacts[key]
-        if not c then
-            c = { id = id, x = tonumber(ev.x) or 0, y = tonumber(ev.y) or 0 }
-            ps.contacts[key] = c
-            ps.order[#ps.order + 1] = key
-        else
-            c.x, c.y = tonumber(ev.x) or c.x, tonumber(ev.y) or c.y
-        end
-        if ps.active then
-            ps.contact1, ps.contact2 = pinchGetOrderContacts(ps)
-            pinchApply(campObj, ps)
-            return true
-        end
-        return false
-    end
+    local ts = touchStateFor(campObj)
+
     if phase == "ended" or phase == "cancelled" then
-        local wasActive = ps.active == true
-        ps.contacts[key] = nil
-        for i = #ps.order, 1, -1 do
-            if ps.order[i] == key then table.remove(ps.order, i) end
-        end
-        if wasActive then
-            pinchEnd(campObj, ps, true)
-            return true
-        end
-        pinchFocusRelease(campObj, id)
-        return false
+        ts.pruned[key] = nil
+        local wasMember = isPinchMember(ts, key)
+        dropContact(ts, key)
+        if wasMember then startPinch(campObj, ts) end
+        return wasMember
     end
+
+    local x, y = tonumber(ev.x), tonumber(ev.y)
+    if not x or not y then return false end
+    local now = nowMs()
+
+    if phase == "began" then
+        liveCampGraphic = campObj
+        dropContact(ts, key)
+        ts.pruned[key] = nil
+        if key ~= "single" then dropContact(ts, "single") end
+        pruneStale(ts, now, key, true)
+        addContact(campObj, ts, key, ev.id, x, y, now)
+        return startPinch(campObj, ts)
+    end
+
+    if phase ~= "moved" then return false end
+    pruneStale(ts, now, key, false)
+    local c = ts.contacts[key]
+    if not c then
+        -- Only a finger we pruned for idling comes back; unknown moves are ignored.
+        if not ts.pruned[key] then return false end
+        ts.pruned[key] = nil
+        addContact(campObj, ts, key, ev.id, x, y, now)
+        return startPinch(campObj, ts)
+    end
+    local dx, dy = x - c.x, y - c.y
+    c.x, c.y, c.lastEventMs = x, y, now
+    if ts.pinch then
+        if isPinchMember(ts, key) then applyPinch(campObj, ts) end
+        return true
+    end
+    if startPinch(campObj, ts) then return true end
+    panBy(campObj, dx, dy)
     return false
 end
 
-attachPinchListener = function(campObj)
-    if type(campObj) ~= "table" or campObj.__geigerPinch then return end
-    if type(campObj.addEventListener) ~= "function" then return end
-    campObj.__geigerPinch = true
-    campObj:addEventListener("touch", function(ev) return pinchTouchHandler(campObj, ev) end)
+function CF.releaseTouches()
+    for _, ts in pairs(touchStates) do
+        endPinch(ts, false)
+        local keys = {}
+        for key in pairs(ts.contacts) do keys[#keys + 1] = key end
+        for _, key in ipairs(keys) do dropContact(ts, key) end
+        ts.pruned = {}
+    end
+end
+
+function CF.getTouchState(campObj)
+    local ts = touchStates[campObj or liveCampGraphic or false]
+    if not ts then return { contacts = 0, active = false } end
+    local n = 0
+    for _ in pairs(ts.contacts) do n = n + 1 end
+    return { contacts = n, active = ts.pinch ~= nil }
 end
 
 -- Bench taps are Solar2D "tap" events bound to each bench display object's actionTap.
@@ -1078,8 +1159,8 @@ local function isBenchTapBlocked(campObj)
     if pinchActiveCount > 0 then return true end
     if nowMs() < pinchGuardUntil or nowMs() < tapGuardUntil then return true end
     if campModalCount > 0 or mgrOverlay ~= nil then return true end
-    local ps = campObj and pinchStates[campObj]
-    if ps and ps.active then return true end
+    local ts = campObj and touchStates[campObj]
+    if ts and ts.pinch then return true end
     return false
 end
 
@@ -2792,11 +2873,11 @@ local function onUiOpened(uid)
         CF.showCampToolbar()
         if type(liveCampGraphic) == "table" then
             installBenchTapGuards(liveCampGraphic)
-            attachPinchListener(liveCampGraphic)
             syncCampZoom(liveCampGraphic, false)
         end
     end
     if CAMP_MODAL_IDS[uid] then
+        CF.releaseTouches()
         bumpModalCount(1)
     end
 end
@@ -2808,6 +2889,7 @@ local function onUiClosed(uid)
     if CAMP_UI_IDS[uid] then
         campScreenActive = false
         campModalCount = 0
+        CF.releaseTouches()
         CF.hideCampToolbar()
         closeManager(true)
     end
@@ -2846,6 +2928,7 @@ local function hookInterfaceLifecycle(iface)
         iface.closeAll = function(selfObj, ...)
             campScreenActive = false
             campModalCount = 0
+            CF.releaseTouches()
             CF.hideCampToolbar()
             closeManager(true)
             return origCloseAll(selfObj, ...)
@@ -2895,6 +2978,77 @@ local function hookCampResourceSpend(methods)
     return methods
 end
 
+-- ---- Crack and read (safe_bench): free queue slots, no paid-slot tile ----
+
+function CF.raiseSafeQueue(bench)
+    if type(bench) ~= "table" or bench.id ~= "safe_bench" then return false end
+    bench.craftQueueLimitMax = max(tonumber(bench.craftQueueLimitMax) or 0, CF.SAFE_QUEUE_SLOTS)
+    if type(bench.levelList) == "table" then
+        for _, step in ipairs(bench.levelList) do
+            if type(step) == "table" then
+                step.queueCraftLimit = max(tonumber(step.queueCraftLimit) or 0, CF.SAFE_QUEUE_SLOTS)
+            end
+        end
+    end
+    return true
+end
+
+local function raiseSafeQueueInList(list)
+    if type(list) == "table" then
+        for _, bench in ipairs(list) do CF.raiseSafeQueue(bench) end
+    end
+    return list
+end
+
+local function raiseLiveSafeQueue()
+    local mgr = type(_G.main) == "table" and type(_G.main.camp) == "table" and _G.main.camp.bench or nil
+    if type(mgr) ~= "table" or type(mgr.get) ~= "function" then return end
+    local ok, bench = pcall(mgr.get, mgr, "safe_bench")
+    if ok then CF.raiseSafeQueue(bench) end
+end
+
+-- ui_camp_safe keeps its method table in a chunk-local and ships stripped (no upvalue names), so the
+-- table is read from the live stack slot while the chunk is calling main.interface:init.
+local function findOfferOwner()
+    if type(debug) ~= "table" or type(debug.getlocal) ~= "function" then return nil end
+    for level = 2, 12 do
+        if not debug.getinfo(level, "l") then return nil end
+        for slot = 1, 12 do
+            local name, value = debug.getlocal(level, slot)
+            if name == nil then break end
+            if type(value) == "table" and type(rawget(value, "getCollectionOffer")) == "function" then
+                return value
+            end
+        end
+    end
+    return nil
+end
+
+local function loadSafeUiWithoutOffer(loadOriginal)
+    local iface = type(_G.main) == "table" and _G.main.interface or nil
+    local init = type(iface) == "table" and iface.init or nil
+    if type(init) ~= "function" then
+        print("[Geiger Camp] safe UI: main.interface.init missing, paid-slot tile left in place")
+        return loadOriginal()
+    end
+    local prevRaw = rawget(iface, "init")
+    local owner = nil
+    iface.init = function(...)
+        owner = owner or findOfferOwner()
+        return init(...)
+    end
+    local ok, res = pcall(loadOriginal)
+    rawset(iface, "init", prevRaw)
+    if not ok then error(res, 0) end
+    if owner then
+        owner.getCollectionOffer = function() return nil end
+        CF.safeOfferHidden = true
+    else
+        print("[Geiger Camp] safe UI: offer table not found, paid-slot tile left in place")
+    end
+    return res
+end
+
 -- ---- Module hooks and bootstrapping ----
 
 local function installCampHooks()
@@ -2904,9 +3058,7 @@ local function installCampHooks()
     CF._hooksInstalled = true
 
     if type(ModAPI.registerAssets) == "function" then
-        pcall(ModAPI.registerAssets, "geiger_loot_ui_framework", {
-            ["image/camp/camp_bg/geiger_camp_expanded.jpg"] = "mods/geiger_loot_ui_framework/bg/camp_bg_expanded.jpg",
-        })
+        pcall(ModAPI.registerAssets, "geiger_loot_ui_framework", CF.CAMP_GROUND_ASSETS)
     end
 
     if type(ModAPI.registerSaveData) == "function" then
@@ -2946,6 +3098,10 @@ local function installCampHooks()
 
     ModAPI.onModule("lib.camp.method.camp_method", hookCampResourceSpend)
     ModAPI.onModule("lib.camp.obj_list.camp_skin_list", recordSkinList)
+    ModAPI.onModule("lib.camp.obj_list.camp_bench_list", raiseSafeQueueInList)
+    if type(ModAPI.overrideModule) == "function" then
+        ModAPI.overrideModule("lib.interface.player_camp.ui_camp_safe", loadSafeUiWithoutOffer)
+    end
 
     ModAPI.onModule("lib.camp.obj_list.camp_list", function(list)
         CF.assignBenchCoords(list)
@@ -2972,7 +3128,6 @@ local function installCampHooks()
                 else
                     liveCampGraphic = selfObj
                     installBenchTapGuards(selfObj)
-                    attachPinchListener(selfObj)
                     syncCampZoom(selfObj, false)
                 end
                 return unpack(r)
@@ -2984,6 +3139,15 @@ local function installCampHooks()
     ModAPI.onModule("lib.camp.graphic.graphic_camp_touch", function(tbl)
         if type(tbl) ~= "table" or tbl.__geigerHooked then return tbl end
         tbl.__geigerHooked = true
+        local origMove = tbl.campMove
+        if type(origMove) == "function" then
+            -- _graphic_logic reads campMove when it builds the camp, so this one listener owns every contact.
+            tbl.campMove = function(ev)
+                local target = type(ev) == "table" and ev.target or nil
+                if state.vanillaMode or type(target) ~= "table" then return origMove(ev) end
+                return CF.handleCampTouch(target, ev)
+            end
+        end
         local origVerify = tbl.verifyXY
         if type(origVerify) == "function" then
             tbl.verifyXY = function(params)
@@ -3015,6 +3179,7 @@ local function installCampHooks()
 
     if type(ModAPI.onGameBoot) == "function" then
         ModAPI.onGameBoot(function()
+            raiseLiveSafeQueue()
             if type(_G.main) == "table" and type(_G.main.interface) == "table" then
                 hookInterfaceLifecycle(_G.main.interface)
             end
@@ -3027,6 +3192,7 @@ local function installCampHooks()
 
     if type(package) == "table" and type(package.loaded) == "table" then
         hookCampResourceSpend(package.loaded["lib.camp.method.camp_method"])
+        raiseSafeQueueInList(package.loaded["lib.camp.obj_list.camp_bench_list"])
         if package.loaded["lib.camp.obj_list.camp_skin_list"] then
             recordSkinList(package.loaded["lib.camp.obj_list.camp_skin_list"])
         end

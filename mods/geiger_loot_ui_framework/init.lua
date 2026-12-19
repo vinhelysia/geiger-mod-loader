@@ -1,5 +1,5 @@
 local ModAPI = ...
-local ID, VERSION = "geiger_loot_ui_framework", "2.1.0"
+local ID, VERSION = "geiger_loot_ui_framework", "2.1.1"
 if not ModAPI or not ModAPI.provide then
     if ModAPI and ModAPI.log then ModAPI.log(ID .. ": requires ModLoader 3.2+") end
     return
@@ -1080,13 +1080,17 @@ do
         local disEntry = (type(id) == "string" and type(stringsRoot.diseases) == "table") and stringsRoot.diseases[id] or nil
         if isPlaceholder(obj.name) then
             obj.name = FW.resolveStringRef(obj.name, stringsRoot) or (type(disEntry) == "table" and disEntry.name) or obj.name
-        elseif (obj.name == nil or obj.name == id) and type(disEntry) == "table" and type(disEntry.name) == "string" then
-            obj.name = disEntry.name
+        else
+            if (obj.name == nil or obj.name == id) and type(disEntry) == "table" and type(disEntry.name) == "string" then
+                obj.name = disEntry.name
+            end
         end
         if isPlaceholder(obj.text) then
             obj.text = FW.resolveStringRef(obj.text, stringsRoot) or (type(disEntry) == "table" and disEntry.description) or obj.text
-        elseif (obj.text == nil or obj.text == "") and type(disEntry) == "table" and type(disEntry.description) == "string" then
-            obj.text = disEntry.description
+        else
+            if (obj.text == nil or obj.text == "") and type(disEntry) == "table" and type(disEntry.description) == "string" then
+                obj.text = disEntry.description
+            end
         end
     end
 
@@ -1127,13 +1131,17 @@ do
                     local dis = (type(id) == "string" and type(_G.strings.diseases) == "table") and _G.strings.diseases[id] or nil
                     if isPlaceholder(res.name) then
                         res.name = FW.resolveStringRef(res.name, _G.strings) or (type(dis) == "table" and dis.name) or res.name
-                    elseif (res.name == id or res.name == "") and type(dis) == "table" and type(dis.name) == "string" then
-                        res.name = dis.name
+                    else
+                        if (res.name == id or res.name == "") and type(dis) == "table" and type(dis.name) == "string" then
+                            res.name = dis.name
+                        end
                     end
                     if isPlaceholder(res.text) then
                         res.text = FW.resolveStringRef(res.text, _G.strings) or (type(dis) == "table" and dis.description) or res.text
-                    elseif (res.text == "" or res.text == nil) and type(dis) == "table" and type(dis.description) == "string" then
-                        res.text = dis.description
+                    else
+                        if (res.text == "" or res.text == nil) and type(dis) == "table" and type(dis.description) == "string" then
+                            res.text = dis.description
+                        end
                     end
                 end
                 return res
@@ -1256,7 +1264,9 @@ do
         FW.camp = campMod
         pcall(ModAPI.provide, "geiger_camp_framework", VERSION, campMod)
         _G.GeigerCampFramework = campMod
-    elseif ModAPI and ModAPI.log then
-        ModAPI.log(ID .. ": camp_framework load failed: " .. tostring(campMod))
+    else
+        if ModAPI and ModAPI.log then
+            ModAPI.log(ID .. ": camp_framework load failed: " .. tostring(campMod))
+        end
     end
 end

@@ -1,6 +1,13 @@
-# Geiger UI Framework 2.1.0 (`id: geiger_loot_ui_framework`)
+# Geiger UI Framework 2.1.1 (`id: geiger_loot_ui_framework`)
 
 Import and enable `geiger_loot_ui_framework.zip` in **Geiger Launcher** (PC) or **Geiger Mod Loader** (Android). The mod keeps ID `"geiger_loot_ui_framework"` for full compatibility with existing mods while expanding into the unified **Geiger UI Framework** for ModLoader 3.2+. Restart the game after changing enabled mods.
+
+## 2.1.1: Android touch fix, full-size camp, free Crack and read slots
+
+- **One finger pans, two fingers zoom.** The vanilla camp touch listener is now the single owner of both gestures. Every contact holds its own touch focus, contacts silent for `600 ms` are dropped, and a pinch needs two live fingers. A one-finger drag never changes zoom.
+- **Camp opens at `1.0x`** on the camp core (clamped to the screen's zoom bounds, maximum `1.35x`-`1.5x`), so benches are their vanilla size.
+- **Sharper ground.** `camp_skin1` draws four `2048x1024` tiles (`bg/camp_ground_*.jpg`), cut from one `4096x2048` painting quilted from the original backdrop. Nothing is mirrored. The four textures take about `32 MB`.
+- **Crack and read** (`safe_bench`): `6` concurrent slots, no paid-slot tile. Owners of the vanilla collection keep its extra slot and time bonus. Items queued stay in the save if the mod is removed.
 
 ## 2.1.0: Pure-native Camp screen, seamless ground, auto-tier
 

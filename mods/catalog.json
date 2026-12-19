@@ -15089,26 +15089,26 @@
     {
       "id": "firearms_workbenches",
       "name": "Firearms & Ammunition Workbenches",
-      "version": "1.6.1",
+      "version": "1.6.2",
       "author": "VinhElysia",
       "description": "Adds dedicated 10-level Firearms Workbench and Firearm Ammunition Workbench (strictly excluding guns/firearm ammo from vanilla workbench), level-sorted recipe lists, tiered 256x256 sprites, and Geiger UI Framework plot support.",
       "kind": "folder",
       "entry": "init.lua",
       "dependencies": [],
-      "total_bytes": 582877,
+      "total_bytes": 592626,
       "zip_path": "mod_packages/firearms_workbenches.zip",
-      "zip_size": 556389,
-      "zip_sha256": "420c8937d7e3fe963c2b61bfe149bf8a662e2873da5e51a468bed8f90f513025",
+      "zip_size": 559166,
+      "zip_sha256": "b4584031c0cfb943721db4540e544a972934ca5eac87897bc443f38008f7bf83",
       "files": [
         {
           "path": "README.md",
           "repo_path": "mods/firearms_workbenches/README.md",
-          "size": 1763
+          "size": 2844
         },
         {
           "path": "init.lua",
           "repo_path": "mods/firearms_workbenches/init.lua",
-          "size": 34337
+          "size": 43005
         },
         {
           "path": "mod.json",
@@ -15220,21 +15220,21 @@
     {
       "id": "geiger_loot_ui_framework",
       "name": "Geiger UI Framework",
-      "version": "2.1.0",
+      "version": "2.1.1",
       "author": "VinhElysia",
-      "description": "Shared Day R UI framework: seamless camp ground backed by a live modded-workbench auto-tier (36x18 / 46x23 / 56x28), collision-safe bench plots, native pinch/wheel camera zoom, native-chrome plot manager with EN/VI text, clipped scrollable loot & peek grids, Caps Shop card reflow, and shared item/disease localization helpers for ModLoader 3.2+.",
+      "description": "Shared Day R UI framework: seamless camp ground backed by a live modded-workbench auto-tier (36x18 / 46x23 / 56x28), collision-safe bench plots, native pinch/wheel camera zoom, free 6-slot Crack and read, native-chrome plot manager with EN/VI text, clipped scrollable loot & peek grids, Caps Shop card reflow, and shared item/disease localization helpers for ModLoader 3.2+.",
       "kind": "folder",
       "entry": "init.lua",
       "dependencies": [],
-      "total_bytes": 834376,
+      "total_bytes": 3246054,
       "zip_path": "mod_packages/geiger_loot_ui_framework.zip",
-      "zip_size": 694906,
-      "zip_sha256": "b1a5823143493af0f7abe9eaddf5dc3b4b3ba8a2e0275675dc87bd8b7ef1c2eb",
+      "zip_size": 3101910,
+      "zip_sha256": "8cfc763ee74be99ac17cfde68a2f4a8e40a591943faf97c8a3c37199120ac079",
       "files": [
         {
           "path": "README.md",
           "repo_path": "mods/geiger_loot_ui_framework/README.md",
-          "size": 5302
+          "size": 6208
         },
         {
           "path": "bg/camp_bg_expanded.jpg",
@@ -15242,9 +15242,29 @@
           "size": 646178
         },
         {
+          "path": "bg/camp_ground_bl.jpg",
+          "repo_path": "mods/geiger_loot_ui_framework/bg/camp_ground_bl.jpg",
+          "size": 609703
+        },
+        {
+          "path": "bg/camp_ground_br.jpg",
+          "repo_path": "mods/geiger_loot_ui_framework/bg/camp_ground_br.jpg",
+          "size": 595910
+        },
+        {
+          "path": "bg/camp_ground_tl.jpg",
+          "repo_path": "mods/geiger_loot_ui_framework/bg/camp_ground_tl.jpg",
+          "size": 594877
+        },
+        {
+          "path": "bg/camp_ground_tr.jpg",
+          "repo_path": "mods/geiger_loot_ui_framework/bg/camp_ground_tr.jpg",
+          "size": 603160
+        },
+        {
           "path": "camp_framework.lua",
           "repo_path": "mods/geiger_loot_ui_framework/camp_framework.lua",
-          "size": 120728
+          "size": 127617
         },
         {
           "path": "icon.png",
@@ -15254,12 +15274,12 @@
         {
           "path": "init.lua",
           "repo_path": "mods/geiger_loot_ui_framework/init.lua",
-          "size": 57897
+          "size": 58102
         },
         {
           "path": "mod.json",
           "repo_path": "mods/geiger_loot_ui_framework/mod.json",
-          "size": 564
+          "size": 592
         }
       ],
       "game_version": "1.920.1.2+",

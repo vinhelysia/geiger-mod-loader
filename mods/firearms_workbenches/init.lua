@@ -1,4 +1,4 @@
--- Firearms & Ammunition Workbenches (firearms_workbenches v1.6.1)
+-- Firearms & Ammunition Workbenches (firearms_workbenches v1.6.2)
 -- Separate pure vanilla-UI camp benches mod (uiId = "player_camp_workbench"):
 --   1. Firearms Workbench ("firearms_bench"): all vanilla + modded firearms + AKM attachments (gsp_*).
 --   2. Ammunition Workbench ("ammo_bench"): all vanilla + modded firearm ammunition, reloads, casings, primers, gunpowder.
@@ -199,24 +199,124 @@ local function hasTag(tags, target)
     return false
 end
 
+-- Bow family: the only weapons and ammunition that stay on the vanilla workbench. This is the name
+-- fallback; live battle_weapon tags and bow ammo ids are checked first.
 local function isNonFirearmAmmoId(s)
     if type(s) ~= "string" then return false end
-    local lo = string.lower(s)
-    return string.find(lo, "crossbow", 1, true) ~= nil
-        or string.find(lo, "arrow", 1, true) ~= nil
-        or string.find(lo, "bolt", 1, true) ~= nil
-        or string.find(lo, "sling", 1, true) ~= nil
-        or string.find(lo, "blowgun", 1, true) ~= nil
-        or string.find(lo, "harpoon", 1, true) ~= nil
-        or string.find(lo, "spear", 1, true) ~= nil
+    local lo = "_" .. string.lower(s) .. "_"
+    for _, part in ipairs({ "crossbow", "arrow", "slingshot", "blowgun", "harpoon", "spear" }) do
+        if string.find(lo, part, 1, true) then return true end
+    end
+    return string.find(lo, "_bolts?%d*_") ~= nil
+        or string.find(lo, "_slings?%d*_") ~= nil
+        or string.find(lo, "_bow%d*_") ~= nil
 end
 
--- Classify a recipe id as "firearm", "ammo", or nil. Optional itemTable/bwTable let us catch any custom mod gun/ammo.
+local BOW_TAGS = { crossbow_tag = true, bow_tag = true, hf_bow_tag = true }
+local GUN_TAGS = { firearm_tag = true, launcher_tag = true }
+local AMMO_TAGS = { ammo = true, ammo_tag = true, shell_tag = true }
+local MELEE_TAGS = { melee_tag = true }
+local RANGE_TAGS = { range_tag = true }
+local GRENADE_TAGS = { grenade_tag = true }
+
+local function anyTag(tags, set)
+    if type(tags) ~= "table" then return false end
+    for _, t in ipairs(tags) do
+        if set[t] then return true end
+    end
+    return false
+end
+
+-- Item "ammo" is { ammoId, count } (lib.items.obj_list.weapon, 1.922.3.5); a list of pairs is accepted too.
+local function ammoIdsOf(it)
+    local a = type(it) == "table" and it.ammo
+    if type(a) ~= "table" then return nil end
+    if type(a[1]) == "string" then return { a[1] } end
+    local out = {}
+    for _, e in ipairs(a) do
+        if type(e) == "table" and type(e[1]) == "string" then out[#out + 1] = e[1] end
+    end
+    return out
+end
+
+local function battleWeapon(bwTable, it, id)
+    if type(bwTable) ~= "table" then return nil end
+    local bw = rawget(bwTable, (type(it) == "table" and it.weaponId) or id)
+    if type(bw) == "table" then return bw end
+    return nil
+end
+
+local ammoSetCache = setmetatable({}, { __mode = "k" })
+
+-- A building part that some gun also shoots ("nail", fired by ny26_ar and jack26_shotgun) stays a part.
+local function isGeneralPart(it)
+    if type(it) ~= "table" then return false end
+    local part = { category_component = true }
+    return anyTag(it.tagList, part) and not anyTag(it.tagList, AMMO_TAGS) and not anyTag(it.addTags, AMMO_TAGS)
+end
+
+-- Every ammo id any loaded gun fires, vanilla or modded, read from the live item table.
+-- Thrown weapons list themselves as ammo and are skipped.
+local function getAmmoSets(itemTable, bwTable)
+    if type(itemTable) ~= "table" then return nil end
+    local sets = ammoSetCache[itemTable]
+    if sets then return sets end
+    sets = { firearm = {}, bow = {} }
+    for id, it in pairs(itemTable) do
+        local ids = ammoIdsOf(it)
+        if ids then
+            local bw = battleWeapon(bwTable, it, id)
+            local tags = bw and bw.tagList
+            local isBow = anyTag(tags, BOW_TAGS)
+            local shoots = tags == nil or anyTag(tags, RANGE_TAGS)
+            for _, ammoId in ipairs(ids) do
+                if isBow or isNonFirearmAmmoId(ammoId) then
+                    sets.bow[ammoId] = true
+                elseif ammoId ~= id and shoots and not isGeneralPart(rawget(itemTable, ammoId)) then
+                    sets.firearm[ammoId] = true
+                end
+            end
+        end
+    end
+    ammoSetCache[itemTable] = sets
+    return sets
+end
+
+local function looksLikeAmmoName(s)
+    if type(s) ~= "string" then return false end
+    local lo = string.lower(s)
+    if string.sub(lo, 1, 5) == "ammo_" or string.sub(lo, 1, 6) == "shell_" then return true end
+    for _, part in ipairs({ "_ammo", "_reload", "_shell", "primer", "casing" }) do
+        if string.find(lo, part, 1, true) then return true end
+    end
+    if string.find(lo, "cartridge", 1, true) and not string.find(lo, "filter", 1, true) then return true end
+    if lo == "gunpowder" or lo == "capsule" then return true end
+    return string.find(lo, "_gunpowder$") ~= nil
+        or string.find(lo, "_capsule$") ~= nil
+        or string.find("_" .. lo .. "_", "_bullets?_") ~= nil
+end
+
+local OPEN_EVENTS = { open = true, unpack = true, craft = true, use = true }
+
+-- A pouch or box: opening it hands out gun ammo and nothing else.
+local function opensIntoFirearmAmmo(it, sets)
+    if type(it) ~= "table" or type(it.events) ~= "table" or not sets then return false end
+    for name, ev in pairs(it.events) do
+        local give = OPEN_EVENTS[name] and type(ev) == "table" and ev.give
+        if type(give) == "table" and #give > 0 then
+            local onlyAmmo = true
+            for _, g in ipairs(give) do
+                if not (type(g) == "table" and sets.firearm[g[1]]) then onlyAmmo = false end
+            end
+            if onlyAmmo then return true end
+        end
+    end
+    return false
+end
+
+-- Classify a recipe id as "firearm", "ammo", or nil (stays on the vanilla workbench).
 local function classifyRecipe(recipeId, itemTable, bwTable, recipeObj)
     if type(recipeId) ~= "string" or recipeId == "" then
-        return nil
-    end
-    if isNonFirearmAmmoId(recipeId) then
         return nil
     end
     local giveId = recipeId
@@ -226,7 +326,19 @@ local function classifyRecipe(recipeId, itemTable, bwTable, recipeObj)
             giveId = first[1]
         end
     end
-    if isNonFirearmAmmoId(giveId) then
+    local item = type(itemTable) == "table" and rawget(itemTable, giveId) or nil
+    if type(item) ~= "table" then item = nil end
+    local bw = battleWeapon(bwTable, item, giveId)
+    local tags = bw and bw.tagList
+    local sets = getAmmoSets(itemTable, bwTable)
+
+    if anyTag(tags, BOW_TAGS) or (sets and sets.bow[giveId]) then
+        return nil
+    end
+    if anyTag(tags, GUN_TAGS) and not anyTag(tags, MELEE_TAGS) then
+        return "firearm"
+    end
+    if isNonFirearmAmmoId(recipeId) or isNonFirearmAmmoId(giveId) then
         return nil
     end
     if FIREARM_IDS[recipeId] then
@@ -235,27 +347,29 @@ local function classifyRecipe(recipeId, itemTable, bwTable, recipeObj)
     if AMMO_IDS[recipeId] then
         return "ammo"
     end
-    if string.sub(recipeId, 1, 5) == "ammo_" or string.find(recipeId, "_ammo", 1, true)
-        or string.find(recipeId, "_reload", 1, true) or string.sub(recipeId, 1, 6) == "shell_" then
+    if sets and sets.firearm[giveId] then
         return "ammo"
     end
-    if string.sub(giveId, 1, 5) == "ammo_" or string.find(giveId, "_ammo", 1, true) or string.sub(giveId, 1, 6) == "shell_" then
+    if item and (anyTag(item.tagList, AMMO_TAGS) or anyTag(item.addTags, AMMO_TAGS)
+        or item.template == "shell" or item.template == "ammo") then
         return "ammo"
     end
-    if type(itemTable) == "table" then
-        local it = rawget(itemTable, giveId)
-        if type(it) == "table" then
-            if type(it.ammo) == "table" and (it.weaponId or (type(bwTable) == "table" and rawget(bwTable, it.weaponId or giveId))) then
-                return "firearm"
-            end
-            if type(bwTable) == "table" then
-                local bw = rawget(bwTable, it.weaponId or giveId)
-                if type(bw) == "table" and (hasTag(bw.tagList, "firearm_tag") or hasTag(bw.tagList, "range_tag"))
-                    and not hasTag(bw.tagList, "melee_tag") and not hasTag(bw.tagList, "crossbow_tag") then
-                    return "firearm"
-                end
-            end
-        end
+    -- Thrown weapons are neither guns nor ammunition.
+    local ids = ammoIdsOf(item)
+    if anyTag(tags, GRENADE_TAGS) or (ids and ids[1] == giveId) then
+        return nil
+    end
+    if looksLikeAmmoName(recipeId) or looksLikeAmmoName(giveId) then
+        return "ammo"
+    end
+    if opensIntoFirearmAmmo(item, sets) then
+        return "ammo"
+    end
+    if ids and (item.weaponId or bw) and not anyTag(tags, MELEE_TAGS) then
+        return "firearm"
+    end
+    if anyTag(tags, RANGE_TAGS) and not anyTag(tags, MELEE_TAGS) then
+        return "firearm"
     end
     return nil
 end
@@ -428,9 +542,8 @@ local function collectBenchRecipes(wb, recipeList, itemTable, bwTable)
 end
 
 local function makeLevelList(tierSkins, upgrades)
-    local levels = {
-        { skinId = tierSkins[1] },
-    }
+    local levels = {}
+    -- Row 1 is the build itself. Camp init auto-builds any level that has no eventForUpgrade.
     for _, u in ipairs(upgrades) do
         local entry = {
             duration = u.duration,
@@ -443,33 +556,37 @@ local function makeLevelList(tierSkins, upgrades)
         if u.free then
             entry.isEventRealtimeFree = true
         end
+        -- Vanilla's caps upgrade: player level still applies, materials and the timer are skipped.
+        entry.eventForInstantUpgrade = { needEventCurrency = { { "caps", u.caps } } }
         levels[#levels + 1] = entry
     end
     return levels
 end
 
 local FIREARMS_UPGRADES = {
-    { duration = 300,   needLevel = 5,  skinTier = 1, free = true, need = { { "scrap_metal", 10, true }, { "screw", 6, true }, { "nail", 8, true }, { "tools_tag", 1 } } },
-    { duration = 600,   needLevel = 10, skinTier = 2, free = true, need = { { "weapons_parts", 3, true }, { "simple_part", 2, true }, { "plank", 6, true }, { "screw", 10, true }, { "tools_tag", 1 } } },
-    { duration = 1800,  needLevel = 16, skinTier = 2, need = { { "weapons_parts", 5, true }, { "iron", 15, true }, { "simple_part", 4, true }, { "metal_plate", 4, true }, { "tools_tag", 1 } } },
-    { duration = 3600,  needLevel = 22, skinTier = 2, need = { { "weapons_parts", 8, true }, { "steel", 10, true }, { "metal_plate", 6, true }, { "coil", 2, true }, { "tools_tag", 1 } } },
-    { duration = 7200,  needLevel = 30, skinTier = 3, need = { { "drill_mill", 1, true }, { "weapons_parts", 10, true }, { "steel", 15, true }, { "complex_part", 4, true }, { "tools_tag", 1 } } },
-    { duration = 14400, needLevel = 40, skinTier = 3, need = { { "assault_rifle_parts", 4, true }, { "steel", 25, true }, { "aluminium", 15, true }, { "complex_part", 8, true }, { "electricity", 5, true }, { "tools_tag", 1 } } },
-    { duration = 21600, needLevel = 52, skinTier = 3, need = { { "metal_lathe", 1, true }, { "assault_rifle_parts", 6, true }, { "steel", 35, true }, { "electro_motor", 1, true }, { "electricity", 10, true }, { "tools_tag", 1 } } },
-    { duration = 28800, needLevel = 65, skinTier = 4, need = { { "machine_gun_parts", 4, true }, { "advanced_part", 8, true }, { "steel", 50, true }, { "cable", 10, true }, { "electricity", 15, true }, { "tools_tag", 1 } } },
-    { duration = 43200, needLevel = 80, skinTier = 4, need = { { "machine_gun_parts", 8, true }, { "advanced_part", 15, true }, { "steel", 80, true }, { "electro_motor_big", 1, true }, { "electricity", 20, true }, { "tools_tag", 1 } } },
+    { duration = 300,   needLevel = 1, caps = 10,  skinTier = 1, free = true, need = { { "scrap_metal", 8, true }, { "stick", 6, true }, { "trapie", 4, true } } },
+    { duration = 300,   needLevel = 5, caps = 10,  skinTier = 1, free = true, need = { { "scrap_metal", 10, true }, { "screw", 6, true }, { "nail", 8, true }, { "tools_tag", 1 } } },
+    { duration = 600,   needLevel = 10, caps = 100, skinTier = 2, free = true, need = { { "weapons_parts", 3, true }, { "simple_part", 2, true }, { "plank", 6, true }, { "screw", 10, true }, { "tools_tag", 1 } } },
+    { duration = 1800,  needLevel = 16, caps = 500, skinTier = 2, need = { { "weapons_parts", 5, true }, { "iron", 15, true }, { "simple_part", 4, true }, { "metal_plate", 4, true }, { "tools_tag", 1 } } },
+    { duration = 3600,  needLevel = 22, caps = 900, skinTier = 2, need = { { "weapons_parts", 8, true }, { "steel", 10, true }, { "metal_plate", 6, true }, { "coil", 2, true }, { "tools_tag", 1 } } },
+    { duration = 7200,  needLevel = 30, caps = 1500, skinTier = 3, need = { { "drill_mill", 1, true }, { "weapons_parts", 10, true }, { "steel", 15, true }, { "complex_part", 4, true }, { "tools_tag", 1 } } },
+    { duration = 14400, needLevel = 40, caps = 1500, skinTier = 3, need = { { "assault_rifle_parts", 4, true }, { "steel", 25, true }, { "aluminium", 15, true }, { "complex_part", 8, true }, { "electricity", 5, true }, { "tools_tag", 1 } } },
+    { duration = 21600, needLevel = 52, caps = 2000, skinTier = 3, need = { { "metal_lathe", 1, true }, { "assault_rifle_parts", 6, true }, { "steel", 35, true }, { "electro_motor", 1, true }, { "electricity", 10, true }, { "tools_tag", 1 } } },
+    { duration = 28800, needLevel = 65, caps = 2500, skinTier = 4, need = { { "machine_gun_parts", 4, true }, { "advanced_part", 8, true }, { "steel", 50, true }, { "cable", 10, true }, { "electricity", 15, true }, { "tools_tag", 1 } } },
+    { duration = 43200, needLevel = 80, caps = 3000, skinTier = 4, need = { { "machine_gun_parts", 8, true }, { "advanced_part", 15, true }, { "steel", 80, true }, { "electro_motor_big", 1, true }, { "electricity", 20, true }, { "tools_tag", 1 } } },
 }
 
 local AMMO_UPGRADES = {
-    { duration = 300,   needLevel = 5,  skinTier = 1, free = true, need = { { "scrap_metal", 10, true }, { "gunpowder", 30, true }, { "nail", 8, true }, { "tools_tag", 1 } } },
-    { duration = 600,   needLevel = 10, skinTier = 2, free = true, need = { { "copper", 6, true }, { "lead", 20, true }, { "gunpowder", 50, true }, { "simple_part", 2, true }, { "tools_tag", 1 } } },
-    { duration = 1800,  needLevel = 16, skinTier = 2, need = { { "copper", 12, true }, { "lead", 40, true }, { "sulfur", 20, true }, { "metal_plate", 4, true }, { "tools_tag", 1 } } },
-    { duration = 3600,  needLevel = 22, skinTier = 2, need = { { "steel", 10, true }, { "copper", 16, true }, { "saltpeter", 30, true }, { "simple_part", 6, true }, { "tools_tag", 1 } } },
-    { duration = 7200,  needLevel = 30, skinTier = 3, need = { { "metal_lathe", 1, true }, { "steel", 15, true }, { "lead", 60, true }, { "complex_part", 4, true }, { "tools_tag", 1 } } },
-    { duration = 14400, needLevel = 40, skinTier = 3, need = { { "copper", 25, true }, { "steel", 25, true }, { "gunpowder", 120, true }, { "complex_part", 8, true }, { "electricity", 5, true }, { "tools_tag", 1 } } },
-    { duration = 21600, needLevel = 52, skinTier = 3, need = { { "drill_mill", 1, true }, { "copper", 35, true }, { "lead", 100, true }, { "electro_motor", 1, true }, { "electricity", 10, true }, { "tools_tag", 1 } } },
-    { duration = 28800, needLevel = 65, skinTier = 4, need = { { "advanced_part", 8, true }, { "steel", 45, true }, { "copper", 45, true }, { "cable", 10, true }, { "electricity", 15, true }, { "tools_tag", 1 } } },
-    { duration = 43200, needLevel = 80, skinTier = 4, need = { { "advanced_part", 15, true }, { "steel", 70, true }, { "copper", 60, true }, { "electro_motor_big", 1, true }, { "electricity", 20, true }, { "tools_tag", 1 } } },
+    { duration = 300,   needLevel = 1, caps = 10,  skinTier = 1, free = true, need = { { "scrap_metal", 8, true }, { "x_can", 2, true }, { "stick", 4, true } } },
+    { duration = 300,   needLevel = 5, caps = 10,  skinTier = 1, free = true, need = { { "scrap_metal", 10, true }, { "gunpowder", 30, true }, { "nail", 8, true }, { "tools_tag", 1 } } },
+    { duration = 600,   needLevel = 10, caps = 100, skinTier = 2, free = true, need = { { "copper", 6, true }, { "lead", 20, true }, { "gunpowder", 50, true }, { "simple_part", 2, true }, { "tools_tag", 1 } } },
+    { duration = 1800,  needLevel = 16, caps = 500, skinTier = 2, need = { { "copper", 12, true }, { "lead", 40, true }, { "sulfur", 20, true }, { "metal_plate", 4, true }, { "tools_tag", 1 } } },
+    { duration = 3600,  needLevel = 22, caps = 900, skinTier = 2, need = { { "steel", 10, true }, { "copper", 16, true }, { "saltpeter", 30, true }, { "simple_part", 6, true }, { "tools_tag", 1 } } },
+    { duration = 7200,  needLevel = 30, caps = 1500, skinTier = 3, need = { { "metal_lathe", 1, true }, { "steel", 15, true }, { "lead", 60, true }, { "complex_part", 4, true }, { "tools_tag", 1 } } },
+    { duration = 14400, needLevel = 40, caps = 1500, skinTier = 3, need = { { "copper", 25, true }, { "steel", 25, true }, { "gunpowder", 120, true }, { "complex_part", 8, true }, { "electricity", 5, true }, { "tools_tag", 1 } } },
+    { duration = 21600, needLevel = 52, caps = 2000, skinTier = 3, need = { { "drill_mill", 1, true }, { "copper", 35, true }, { "lead", 100, true }, { "electro_motor", 1, true }, { "electricity", 10, true }, { "tools_tag", 1 } } },
+    { duration = 28800, needLevel = 65, caps = 2500, skinTier = 4, need = { { "advanced_part", 8, true }, { "steel", 45, true }, { "copper", 45, true }, { "cable", 10, true }, { "electricity", 15, true }, { "tools_tag", 1 } } },
+    { duration = 43200, needLevel = 80, caps = 3000, skinTier = 4, need = { { "advanced_part", 15, true }, { "steel", 70, true }, { "copper", 60, true }, { "electro_motor_big", 1, true }, { "electricity", 20, true }, { "tools_tag", 1 } } },
 }
 
 local STR_EN = {
@@ -696,12 +813,53 @@ local function registerWithCampFramework()
     return false
 end
 
-local function syncAll()
-    registerWithCampFramework()
+local syncSignature = nil
+
+local function gameTables()
     local clsItem = ModAPI and ModAPI.getClass and ModAPI.getClass("item")
     local clsBw = ModAPI and ModAPI.getClass and ModAPI.getClass("battle_weapon")
-    local itemTable = clsItem and clsItem.table or nil
-    local bwTable = clsBw and clsBw.table or nil
+    return clsItem and clsItem.table or nil, clsBw and clsBw.table or nil
+end
+
+local function liveBench(id)
+    local camp = type(_G.main) == "table" and _G.main.camp or nil
+    local mgr = type(camp) == "table" and camp.bench or nil
+    if type(mgr) ~= "table" or type(mgr.get) ~= "function" then return nil end
+    local ok, bench = pcall(mgr.get, mgr, id)
+    if ok and type(bench) == "table" then return bench end
+    return nil
+end
+
+-- Changes whenever a late mod appends to the workbench or to recipe_list.
+local function benchSignature()
+    local wb = liveBench("workbench")
+    if not wb and type(cachedCampBenches) == "table" then
+        for _, b in ipairs(cachedCampBenches) do
+            if type(b) == "table" and b.id == "workbench" then wb = b end
+        end
+    end
+    local benchCount = wb and type(wb.recipeList) == "table" and #wb.recipeList or 0
+    local recipeCount = type(cachedRecipes) == "table" and #cachedRecipes or 0
+    return benchCount .. ":" .. recipeCount
+end
+
+local function syncBenches(wb, fBench, aBench, itemTable, bwTable)
+    if fBench then fBench.name = benchDisplayName(FIREARM_BENCH_ID) end
+    if aBench then aBench.name = benchDisplayName(AMMO_BENCH_ID) end
+    if not (wb and fBench and aBench) then return end
+    if type(fBench.recipeList) ~= "table" or type(aBench.recipeList) ~= "table" then return end
+    local firearms, ammos = collectBenchRecipes(wb, cachedRecipes, itemTable, bwTable)
+    upsertBenchRecipes(fBench.recipeList, firearms)
+    upsertBenchRecipes(aBench.recipeList, ammos)
+    sortRecipesByLevel(fBench.recipeList)
+    sortRecipesByLevel(aBench.recipeList)
+    stripFirearmsAndAmmoFromWorkbench(wb, cachedRecipes, itemTable, bwTable)
+end
+
+local function syncAll()
+    registerWithCampFramework()
+    ammoSetCache = setmetatable({}, { __mode = "k" })
+    local itemTable, bwTable = gameTables()
 
     -- Fallback item stubs if firearms_workbenches is loaded standalone without gunsmith_bench.
     if type(itemTable) == "table" then
@@ -725,27 +883,14 @@ local function syncAll()
     end
 
     if type(cachedCampBenches) == "table" then
-        local wb = nil
-        local fBench, aBench = nil, nil
+        local found = {}
         for _, b in ipairs(cachedCampBenches) do
-            if type(b) == "table" then
-                if b.id == "workbench" then wb = b
-                elseif b.id == FIREARM_BENCH_ID then fBench = b
-                elseif b.id == AMMO_BENCH_ID then aBench = b
-                end
-            end
+            if type(b) == "table" and b.id then found[b.id] = b end
         end
-        if fBench then fBench.name = benchDisplayName(FIREARM_BENCH_ID) end
-        if aBench then aBench.name = benchDisplayName(AMMO_BENCH_ID) end
-        if wb and fBench and aBench then
-            local firearms, ammos = collectBenchRecipes(wb, cachedRecipes, itemTable, bwTable)
-            upsertBenchRecipes(fBench.recipeList, firearms)
-            upsertBenchRecipes(aBench.recipeList, ammos)
-            sortRecipesByLevel(fBench.recipeList)
-            sortRecipesByLevel(aBench.recipeList)
-            stripFirearmsAndAmmoFromWorkbench(wb, cachedRecipes, itemTable, bwTable)
-        end
+        syncBenches(found.workbench, found[FIREARM_BENCH_ID], found[AMMO_BENCH_ID], itemTable, bwTable)
     end
+    -- Built bench objects can hold their own recipe tables; late mods patch those directly.
+    syncBenches(liveBench("workbench"), liveBench(FIREARM_BENCH_ID), liveBench(AMMO_BENCH_ID), itemTable, bwTable)
     local rc = _G.RealisticCalibers
     if type(rc) == "table" and type(rc.refresh) == "function" and not rc._fwRefreshWrapped then
         rc._fwRefreshWrapped = true
@@ -767,6 +912,52 @@ local function syncAll()
         end
     end
     injectBenchStringTable(_G.strings)
+    syncSignature = benchSignature()
+end
+
+local function syncIfChanged()
+    if benchSignature() ~= syncSignature then syncAll() end
+end
+
+-- Drop gun and ammo rows from a workbench recipe-data list, whichever mod or skin added them.
+local function filterWorkbenchList(res)
+    if type(res) ~= "table" then return res end
+    local itemTable, bwTable = gameTables()
+    local out = {}
+    for k, v in pairs(res) do
+        if type(k) ~= "number" then out[k] = v end
+    end
+    for i = 1, #res do
+        local e = res[i]
+        local obj = type(e) == "table" and e.recipeObj or nil
+        local data = type(e) == "table" and e.benchRecipeData or nil
+        local id = (type(obj) == "table" and obj.id) or (type(data) == "table" and data.id)
+            or (type(e) == "table" and e.id) or nil
+        local kind = id and classifyRecipe(id, itemTable, bwTable, obj) or nil
+        if kind ~= "firearm" and kind ~= "ammo" then out[#out + 1] = e end
+    end
+    return out
+end
+
+-- getRecipeDataList feeds the camp_bench UI: the last point before a recipe is shown.
+local function hookBenchMethods(methods)
+    if type(methods) ~= "table" or methods.__fwRecipeGuard or type(methods.getRecipeDataList) ~= "function" then
+        return methods
+    end
+    methods.__fwRecipeGuard = true
+    local orig = methods.getRecipeDataList
+    methods.getRecipeDataList = function(bench, params, ...)
+        local id = type(bench) == "table" and bench.id or nil
+        if id ~= "workbench" and id ~= FIREARM_BENCH_ID and id ~= AMMO_BENCH_ID then
+            return orig(bench, params, ...)
+        end
+        local ok, err = pcall(syncIfChanged)
+        if not ok then print("[" .. MOD_ID .. "] bench sync failed: " .. tostring(err)) end
+        local res = orig(bench, params, ...)
+        if id == "workbench" then return filterWorkbenchList(res) end
+        return res
+    end
+    return methods
 end
 
 if ModAPI and type(ModAPI.addLocalization) == "function" then
@@ -832,6 +1023,11 @@ if ModAPI and type(ModAPI.onModule) == "function" then
         return list
     end)
 
+    ModAPI.onModule("lib.camp.method.camp_bench_method", hookBenchMethods)
+    if type(package) == "table" and type(package.loaded) == "table" then
+        hookBenchMethods(package.loaded["lib.camp.method.camp_bench_method"])
+    end
+
     ModAPI.onModule("lib.language_strings.language_strings", function(tbl)
         injectBenchStringTable(tbl)
         return tbl
@@ -853,7 +1049,11 @@ end
 registerWithCampFramework()
 
 local API = {
-    version = "1.6.0",
+    version = "1.6.2",
+    isNonFirearmAmmoId = isNonFirearmAmmoId,
+    filterWorkbenchList = filterWorkbenchList,
+    hookBenchMethods = hookBenchMethods,
+    syncAll = syncAll,
     scaleBenchLevel = scaleBenchLevel,
     classifyRecipe = classifyRecipe,
     inferFallbackRawLevel = inferFallbackRawLevel,
