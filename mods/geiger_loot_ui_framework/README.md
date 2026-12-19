@@ -1,39 +1,48 @@
-# Geiger UI Framework 2.0.4 (`id: geiger_loot_ui_framework`)
+# Geiger UI Framework 2.1.0 (`id: geiger_loot_ui_framework`)
 
 Import and enable `geiger_loot_ui_framework.zip` in **Geiger Launcher** (PC) or **Geiger Mod Loader** (Android). The mod keeps ID `"geiger_loot_ui_framework"` for full compatibility with existing mods while expanding into the unified **Geiger UI Framework** for ModLoader 3.2+. Restart the game after changing enabled mods.
 
-## 2.0.4: Greenhouse construction fix
+## 2.1.0: Pure-native Camp screen, seamless ground, auto-tier
 
-If **Build** used to stop at **00:01** after a workbench mod was disabled, update this framework, restart the game, and load your save. On Android, sync the update before launching. No save editing or extra workbench mod is required.
+- **Zero extra HUD buttons.** The Camp screen stays pure vanilla Day R — no floating `BASE` / `ZOOM` toolbar, no extra overlay buttons. The old `showCampToolbar` API remains as a no-op so older add-ons keep working.
+- **Seamless camp ground.** On `camp_skin1`, the clearing renders the bundled `2048x1024` seamless backdrop across the full `56 x 28` footprint and hides the darkened vanilla `camp_land1..4.jpg` tiles plus border props. Other camp skins are extended with mirrored ground tiles and a warm-dirt seam veil instead of a black void.
+- **Live auto-tier sizing.** The effective base tier follows the number of active modded workbenches: `1–4` stays at Tier 0 (`36 x 18`), `5–16` unlocks Tier 1 (`46 x 23`), `17+` unlocks Tier 2 (`56 x 28`). Zero modded benches leaves the vanilla `28 x 14` camp and its bounds untouched.
+- **Invisible gesture zoom.** Two-finger pinch-to-zoom (focal-anchored, per-contact focus ownership) and mouse-wheel zoom over the Camp screen. Both coexist with the vanilla one-finger drag pan and bench taps; pinch never fires a bench tap, and wheel zoom is ignored while a camp modal is open.
+- **Plot manager modal.** `CF.openManager()` (also available from `GeigerCampFramework.openManager()`) opens a parchment/leather panel built from vanilla chrome (`bg_paper.jpg`, `edge_leather.png`, `leather_corner.png`, `name_bg.png`, `shop_button2.png`, `button_gray2.png`) and vanilla sounds. It shows a 56 x 28 top-down plot map with tier borders, muted vanilla bench markers, and 28 color-coded plots (free / occupied-selected / occupied-other / locked). Tap a free plot to move the selected modded bench there; `GO` focuses the camera on it. Text uses HiDPI oversampling and fits every layout (desktop, 2K landscape, 2K portrait), in English or Vietnamese following the game language setting.
+- **Collision-safe bench layout.** Registered mods keep `>= 3.4u` spacing from all ten vanilla benches, the survivor exclusion circle, and every other modded bench, inside the tier buildable bounds. Arms / firearms / gunsmith / ammo benches group West and North-West; crafting and other benches balance across East, South, and North. Player moves are remembered per save slot.
+- **Greenhouse construction fix (2.0.4).** Camp resource spending skips unavailable workbenches just as the resource counter does, so Build no longer stalls on a disabled workbench mod.
 
-Camp resource spending now skips unavailable workbenches just as the resource counter does. Their saved entries remain intact if the mod is enabled again. The original game still charges the usual power and materials.
+## Tiers and plots
 
-## Features
-- **Progressive Camp Base Expansion (`v2.0.0`):**
-  Adds **BASE** and **ZOOM** buttons directly onto the Day R Camp toolbar (`ui_camp_navigator`), styled with vanilla parchment/leather (`bg_paper.jpg`, `button_gray2.png`, `russo_one.ttf`):
-  - **Tier 0 — Standard Camp (`28 × 14`)**: 4 collision-free inner mod plots (`I1..I4`).
-  - **Tier 1 — Expanded Compound (`42 × 21`)**: 16 unlocked mod plots (`I1..I4`, `W1..W4`, `E1..E4`, `N1..N2`, `S1..S2`), upgradeable with camp materials (`15` Plank, `30` Nail, `40` Scrap Metal) or free in Sandbox.
-  - **Tier 2 — Fortified Base (`56 × 28`)**: 28 unlocked mod plots, upgradeable with (`12` Metal Plate, `20` Steel, `30` Screw, `8` Simple Part) or free in Sandbox.
-  - Uses seamless mirrored perimeter tiles from your currently equipped camp skin (standard, premium, or seasonal) plus dynamic panning bounds and `1.0x / 0.72x / 0.52x` camera zoom.
-  - Lists all modded workbenches with **GO** (pan camera to bench) and **MOVE** (re-assign live to the next open unlocked plot), saved per save slot.
-- **Scrollable Loot & Peek Grids:** Clipped, scrollable 4-column location & building peek previews above Search/flashlight with bronze scrollbar track & thumb.
-- **Caps Shop Auto-Reflow & Shared Localization:** `FW.computeShopStatLayout`, `FW.registerLocalization`, `FW.resolveStringRef`, and `FW.addLocationLoot`.
+| Tier | Size | Unlocked plots | Notes |
+| --- | --- | --- | --- |
+| Tier 0 | `36 x 18` | 4 (`I1..I4`) | Auto at 1–4 modded benches; buildable perimeter cue (ochre dashed line + soft dimming) |
+| Tier 1 | `46 x 23` | 16 (`I1..I4`, `W1..W4`, `E1..E4`, `N1..N2`, `S1..S2`) | Auto at 5–16 modded benches; manual cost `15` Plank, `30` Nail, `40` Scrap Metal |
+| Tier 2 | `56 x 28` | 28 (`+ FW1..FW4`, `FE1..FE4`, `FN1..FN2`, `FS1..FS2`) | Auto at 17+ modded benches; manual cost `12` Metal Plate, `20` Steel, `30` Screw, `8` Simple Part |
+
+Manual expansion APIs (`CF.expandFree`, `CF.expandWithCost`, `CF.setTier`) still work and raise the tier floor; the effective tier is the higher of manual and auto tier.
+
+## Public API
+
+- `_G.GeigerUIFramework` / `_G.GeigerCampFramework` and ModLoader provides `geiger_camp_framework` + `geiger_ui_framework`.
+- Camp: `registerBench`, `assignBenchCoords`, `listModdedBenches`, `moveBench`, `cycleNextPlot`, `setTier`, `expandFree`, `expandWithCost`, `openManager`, `showCampToolbar` (no-op), `hideCampToolbar`, `TIERS`, `PLOTS`.
+- Loot/shop/localization: `FW.registerLocalization`, `FW.resolveStringRef`, `FW.addLocationLoot`, `FW.computeShopStatLayout`, `hookCampResourceSpend`.
 
 ## For Mod Authors
 
 Declare dependency cleanly (ID stays `geiger_loot_ui_framework` for backwards compatibility):
 ```json
-"dependencies": [{ "id": "geiger_loot_ui_framework", "min_version": "2.0.0", "optional": true }]
+"dependencies": [{ "id": "geiger_loot_ui_framework", "min_version": "2.1.0", "optional": true }]
 ```
 
 ### Registering a Modded Camp Workbench (`GeigerCampFramework.registerBench`)
 ```lua
-local camp = _G.GeigerCampFramework or (ModAPI.getFramework and ModAPI.getFramework("geiger_camp_framework", "2.0.0"))
+local camp = _G.GeigerCampFramework or (ModAPI.getFramework and ModAPI.getFramework("geiger_camp_framework", "2.1.0"))
 if camp and type(camp.registerBench) == "function" then
     camp.registerBench({
         id = "my_custom_bench",
         name = "My Custom Bench",
-        preferredPlot = "W1",      -- optional plot id ("I1".."I4", "W1".."W4", etc.)
+        preferredPlot = "I1",      -- optional plot id ("I1".."I4", "W1".."W4", etc.)
         preferredZone = "west",    -- optional zone ("west", "east", "north", "south", "far_*")
         defaultX = -4.2,           -- standalone fallback x if framework not installed
         defaultY = -2.95,          -- standalone fallback y if framework not installed
@@ -41,4 +50,4 @@ if camp and type(camp.registerBench) == "function" then
 end
 ```
 
-When `geiger_loot_ui_framework` is enabled, `camp_framework.lua` assigns your bench a collision-free unlocked plot (honoring player moves in the Camp Expansion UI across saves).
+When `geiger_loot_ui_framework` is enabled, `camp_framework.lua` assigns your bench a collision-free unlocked plot. Preferred plots and zones are honored when free; arms benches stay in West/North-West, and player moves through the plot manager are pinned per save slot.

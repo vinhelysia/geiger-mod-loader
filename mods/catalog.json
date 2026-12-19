@@ -15220,31 +15220,31 @@
     {
       "id": "geiger_loot_ui_framework",
       "name": "Geiger UI Framework",
-      "version": "2.0.4",
+      "version": "2.1.0",
       "author": "VinhElysia",
-      "description": "Shared Day R UI framework: progressive Camp Base Expansion & Modded Workbench Plot Manager (36x18 -> 46x23 -> 56x28 with >=3.3u plot spacing and camera zoom/pan), clipped scrollable loot & peek grids, Caps Shop card reflow, and shared item/disease localization helpers for ModLoader 3.2+.",
+      "description": "Shared Day R UI framework: seamless camp ground backed by a live modded-workbench auto-tier (36x18 / 46x23 / 56x28), collision-safe bench plots, native pinch/wheel camera zoom, native-chrome plot manager with EN/VI text, clipped scrollable loot & peek grids, Caps Shop card reflow, and shared item/disease localization helpers for ModLoader 3.2+.",
       "kind": "folder",
       "entry": "init.lua",
       "dependencies": [],
-      "total_bytes": 438210,
+      "total_bytes": 834376,
       "zip_path": "mod_packages/geiger_loot_ui_framework.zip",
-      "zip_size": 353339,
-      "zip_sha256": "2f85c656569073926dba22c2b80514f9a83abc15cc7bea1ccce9d48517d788a5",
+      "zip_size": 694906,
+      "zip_sha256": "b1a5823143493af0f7abe9eaddf5dc3b4b3ba8a2e0275675dc87bd8b7ef1c2eb",
       "files": [
         {
           "path": "README.md",
           "repo_path": "mods/geiger_loot_ui_framework/README.md",
-          "size": 3385
+          "size": 5302
         },
         {
           "path": "bg/camp_bg_expanded.jpg",
           "repo_path": "mods/geiger_loot_ui_framework/bg/camp_bg_expanded.jpg",
-          "size": 322212
+          "size": 646178
         },
         {
           "path": "camp_framework.lua",
           "repo_path": "mods/geiger_loot_ui_framework/camp_framework.lua",
-          "size": 50716
+          "size": 120728
         },
         {
           "path": "icon.png",
@@ -15254,12 +15254,12 @@
         {
           "path": "init.lua",
           "repo_path": "mods/geiger_loot_ui_framework/init.lua",
-          "size": 57685
+          "size": 57897
         },
         {
           "path": "mod.json",
           "repo_path": "mods/geiger_loot_ui_framework/mod.json",
-          "size": 505
+          "size": 564
         }
       ],
       "game_version": "1.920.1.2+",

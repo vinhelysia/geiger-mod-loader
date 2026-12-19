@@ -1,5 +1,5 @@
 local ModAPI = ...
-local ID, VERSION = "geiger_loot_ui_framework", "2.0.4"
+local ID, VERSION = "geiger_loot_ui_framework", "2.1.0"
 if not ModAPI or not ModAPI.provide then
     if ModAPI and ModAPI.log then ModAPI.log(ID .. ": requires ModLoader 3.2+") end
     return
@@ -454,12 +454,16 @@ local function applyLootScroll(screen)
 end
 
 local function suppressNativeMouse(event)
+    if type(FW._campWheelAccept) == "function" and FW._campWheelAccept(event) then return true end
     if not activeSurface or event.type ~= "scroll" or type(event.scrollY) ~= "number" or event.scrollY == 0
         or type(event.x) ~= "number" or type(event.y) ~= "number" or not isSurfaceInteractive(activeSurface) then return false end
     local x, y = activeSurface.viewport:contentToLocal(event.x, event.y)
     return inViewport(activeSurface, x, y, activeSurface.shk * 0.025)
 end
 local function onMouse(event)
+    if type(FW._campWheelHandler) == "function" and FW._campWheelHandler(event) then
+        return true
+    end
     if suppressNativeMouse(event) then
         local step = activeSurface.metrics.cardH * 0.65
         setScroll(activeSurface, activeSurface.scrollY + (event.scrollY > 0 and -step or step))

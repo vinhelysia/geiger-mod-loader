@@ -1,10 +1,10 @@
 {
   "id": "geiger_loot_ui_framework",
   "name": "Geiger UI Framework",
-  "version": "2.0.4",
+  "version": "2.1.0",
   "author": "VinhElysia",
   "game_version": "1.920.1.2+",
-  "description": "Shared Day R UI framework: progressive Camp Base Expansion & Modded Workbench Plot Manager (36x18 -> 46x23 -> 56x28 with >=3.3u plot spacing and camera zoom/pan), clipped scrollable loot & peek grids, Caps Shop card reflow, and shared item/disease localization helpers for ModLoader 3.2+.",
+  "description": "Shared Day R UI framework: seamless camp ground backed by a live modded-workbench auto-tier (36x18 / 46x23 / 56x28), collision-safe bench plots, native pinch/wheel camera zoom, native-chrome plot manager with EN/VI text, clipped scrollable loot & peek grids, Caps Shop card reflow, and shared item/disease localization helpers for ModLoader 3.2+.",
   "icon": "icon.png",
   "entry": "init.lua"
 }
