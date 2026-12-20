@@ -96,6 +96,15 @@ cd android-mod-manager
 
 Tính từ thư mục gốc của kho mã nguồn, tệp APK nằm ở `android-mod-manager/app/build/outputs/apk/debug/app-debug.apk`. Android yêu cầu dùng cùng khóa ký để cập nhật đè lên ứng dụng đã cài.
 
+## Ủng hộ dự án
+
+Geiger và mọi mod chính thức của VinhElysia luôn **miễn phí**. Ủng hộ là tự nguyện và không mở khóa thêm bất cứ thứ gì.
+
+- **Trong nước:** quét mã VietQR bên dưới bằng ứng dụng ngân hàng bất kỳ (Vietcombank, Napas 247).
+- **Quốc tế:** [Ủng hộ qua Ko-fi](https://ko-fi.com/vinhelysia)
+
+<img src="docs/donate/vietqr.png" alt="Mã VietQR Vietcombank để ủng hộ (PHAM THE VINH)" width="280">
+
 ## Giấy phép
 
 Phân phối theo giấy phép **[PolyForm Noncommercial License 1.0.0](LICENSE)** (`PolyForm-Noncommercial-1.0.0`) — xem thêm [NOTICE](NOTICE).

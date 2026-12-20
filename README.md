@@ -97,6 +97,15 @@ cd android-mod-manager
 
 The APK is written to `android-mod-manager/app/build/outputs/apk/debug/app-debug.apk`, relative to the repository root. Android requires the same signing key to update an existing installation.
 
+## Support the project
+
+Geiger and every official VinhElysia mod stay **free**. Donations are voluntary and unlock nothing.
+
+- **International:** [Buy me a coffee on Ko-fi](https://ko-fi.com/vinhelysia)
+- **Vietnam:** scan the VietQR code below with any banking app (Vietcombank, Napas 247).
+
+<img src="docs/donate/vietqr.png" alt="Vietcombank VietQR donation code (PHAM THE VINH)" width="280">
+
 ## License
 
 Licensed under the **[PolyForm Noncommercial License 1.0.0](LICENSE)** (`PolyForm-Noncommercial-1.0.0`) — see also [NOTICE](NOTICE).
