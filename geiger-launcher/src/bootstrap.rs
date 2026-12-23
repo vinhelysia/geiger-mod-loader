@@ -454,7 +454,7 @@ local unpack = table.unpack or unpack
 
 local ModAPI = {
     version = "4.0",
-    loaderRevision = "1.8.1",
+    loaderRevision = "1.8.2",
     platform = (system and system.getInfo and system.getInfo("platform")) or "unknown",
     gameVersion = "unknown",
     loadedMods = {},
@@ -8794,6 +8794,59 @@ do
     installOfflineCharacterNameHooks()
     installShopV2PerformanceHooks()
     installSandboxHooks()
+end
+
+-- profile.txt holds Caps, premium time, purchases and account stats.
+do
+    -- Only profile:continue() sets installDate, so its absence means the saved
+    -- profile has not been read yet and the table in memory is an empty stub.
+    local function isLoaded(prof)
+        return type(prof.table) == "table" and prof.table.installDate ~= nil
+    end
+
+    local function guardProfileSaves(prof)
+        if type(prof) ~= "table" or prof.__geigerProfileGuard then
+            return prof
+        end
+        prof.__geigerProfileGuard = true
+
+        -- PC desktop mode runs the map keyboard loop from boot, and that loop can
+        -- save the profile before the loading screen has read it, replacing the
+        -- player's file with the empty stub on every launch.
+        for _, name in ipairs({ "save", "backup" }) do
+            local orig = prof[name]
+            if type(orig) == "function" then
+                prof[name] = function(selfObj, ...)
+                    if not isLoaded(prof) then
+                        return
+                    end
+                    return orig(selfObj, ...)
+                end
+            end
+        end
+
+        -- Vanilla writes a Caps change to disk only on a later timer or purchase,
+        -- so closing the game soon after earning Caps lost them.
+        local origSetCaps = prof.setCaps
+        if type(origSetCaps) == "function" then
+            prof.setCaps = function(selfObj, ...)
+                local res = origSetCaps(selfObj, ...)
+                if type(prof.save) == "function" then
+                    local ok, err = pcall(prof.save, prof)
+                    if not ok then
+                        ModAPI.log("profile_guard: save after Caps change failed: " .. tostring(err))
+                    end
+                end
+                return res
+            end
+        end
+        return prof
+    end
+
+    ModAPI.onModule("lib.profile", guardProfileSaves)
+    if type(_G.main) == "table" then
+        guardProfileSaves(_G.main.profile)
+    end
 end
 
 _G.ModAPI = ModAPI
