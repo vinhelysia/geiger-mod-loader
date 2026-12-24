@@ -35,16 +35,22 @@ local ASSET_MAP = {
     ["image/items/sr3m_vikhr.png"] = "mods/arsenal_9x39/assets/sr3m_vikhr.png",
     ["image/items/kbp_9a91.png"] = "mods/arsenal_9x39/assets/kbp_9a91.png",
     ["image/items/kbp_vsk94.png"] = "mods/arsenal_9x39/assets/kbp_vsk94.png",
+    ["image/items/ots14_groza4.png"] = "mods/arsenal_9x39/assets/ots14_groza4.png",
+    ["image/items/ots14_groza4_spec.png"] = "mods/arsenal_9x39/assets/ots14_groza4_spec.png",
     ["image/battle/weapon_icon/as_val_mod4_battle.png"] = "mods/arsenal_9x39/assets/as_val_mod4_battle.png",
     ["image/battle/weapon_icon/as_val_battle.png"] = "mods/arsenal_9x39/assets/as_val_battle.png",
     ["image/battle/weapon_icon/sr3m_vikhr_battle.png"] = "mods/arsenal_9x39/assets/sr3m_vikhr_battle.png",
     ["image/battle/weapon_icon/kbp_9a91_battle.png"] = "mods/arsenal_9x39/assets/kbp_9a91_battle.png",
     ["image/battle/weapon_icon/kbp_vsk94_battle.png"] = "mods/arsenal_9x39/assets/kbp_vsk94_battle.png",
+    ["image/battle/weapon_icon/ots14_groza4_battle.png"] = "mods/arsenal_9x39/assets/ots14_groza4_battle.png",
+    ["image/battle/weapon_icon/ots14_groza4_spec_battle.png"] = "mods/arsenal_9x39/assets/ots14_groza4_spec_battle.png",
     ["sound/android/weapon/val_mod4_9x39_shot.ogg"] = "mods/arsenal_9x39/sounds/val_mod4_9x39_shot.ogg",
     ["sound/android/weapon/val_9x39_shot.ogg"] = "mods/arsenal_9x39/sounds/val_9x39_shot.ogg",
     ["sound/android/weapon/sr3m_9x39_shot.ogg"] = "mods/arsenal_9x39/sounds/sr3m_9x39_shot.ogg",
     ["sound/android/weapon/9a91_9x39_shot.ogg"] = "mods/arsenal_9x39/sounds/9a91_9x39_shot.ogg",
     ["sound/android/weapon/vsk94_9x39_shot.ogg"] = "mods/arsenal_9x39/sounds/vsk94_9x39_shot.ogg",
+    ["sound/android/weapon/groza4_9x39_shot.ogg"] = "mods/arsenal_9x39/sounds/groza4_9x39_shot.ogg",
+    ["sound/android/weapon/groza4_spec_9x39_shot.ogg"] = "mods/arsenal_9x39/sounds/groza4_spec_9x39_shot.ogg",
 }
 
 local function normalizeAssetPath(p)
@@ -370,6 +376,40 @@ local WEAPON_ENTRIES = {
             },
         },
     },
+    {
+        id = "ots14_groza4",
+        template = "firearm_template",
+        imageFile = "ots14_groza4",
+        rank = 5,
+        weight = 2700,
+        durabilityMax = 92,
+        level = { "weapon", 89 },
+        addTags = { "light_weapon", "not_package", "assault_rifle_tag" },
+        ammo = { "ammo_9x39", 3 },
+        events = {
+            usedInBattle = {
+                depreciation = 1,
+                give = { { "shell_9x39", { 0, 3 } } },
+            },
+        },
+    },
+    {
+        id = "ots14_groza4_spec",
+        template = "firearm_template",
+        imageFile = "ots14_groza4_spec",
+        rank = 5,
+        weight = 3200,
+        durabilityMax = 105,
+        level = { "weapon", 93 },
+        addTags = { "light_weapon", "not_package", "assault_rifle_tag" },
+        ammo = { "ammo_9x39", 3 },
+        events = {
+            usedInBattle = {
+                depreciation = 1,
+                give = { { "shell_9x39", { 0, 3 } } },
+            },
+        },
+    },
 }
 
 -- 4. Battle Combat Definitions
@@ -497,6 +537,46 @@ local BATTLE_WEAPON_ENTRIES = {
             onAttack = { id = "projectile_attack", shotNum = 1, type = "rifle", soundId = "vsk94_9x39_shot" },
         },
     },
+    {
+        id = "ots14_groza4",
+        ap = 2,
+        damage = { 540, 680 },
+        isArmorPiercing = true,
+        isCounterAttack = true,
+        chanceCrit = 0.20,
+        damageCrit = { 740, 930 },
+        range = 5,
+        destroyDurability = 3,
+        iconFile = "ots14_groza4_battle",
+        traumaGroupId = "firearm",
+        tagList = { "range_tag", "firearm_tag", "assault_rifle_tag" },
+        effectList = {
+            { id = "bleeding", chance = 0.35 },
+        },
+        animTable = {
+            onAttack = { id = "projectile_attack", shotNum = 3, type = "assaultRifle", soundId = "groza4_9x39_shot" },
+        },
+    },
+    {
+        id = "ots14_groza4_spec",
+        ap = 2,
+        damage = { 640, 800 },
+        isArmorPiercing = true,
+        isIgnoreCounterAttack = true,
+        chanceCrit = 0.25,
+        damageCrit = { 860, 1080 },
+        range = 6,
+        destroyDurability = 3,
+        iconFile = "ots14_groza4_spec_battle",
+        traumaGroupId = "firearm",
+        tagList = { "range_tag", "firearm_tag", "assault_rifle_tag" },
+        effectList = {
+            { id = "bleeding", chance = 0.40 },
+        },
+        animTable = {
+            onAttack = { id = "projectile_attack", shotNum = 3, type = "assaultRifle", soundId = "groza4_spec_9x39_shot" },
+        },
+    },
 }
 
 -- 4b. Audio Sound Definitions (resolved via custom asset overlay)
@@ -520,6 +600,14 @@ local SOUND_ENTRIES = {
     {
         id = "vsk94_9x39_shot",
         pathFile = "sound/android/weapon/vsk94_9x39_shot.ogg",
+    },
+    {
+        id = "groza4_9x39_shot",
+        pathFile = "sound/android/weapon/groza4_9x39_shot.ogg",
+    },
+    {
+        id = "groza4_spec_9x39_shot",
+        pathFile = "sound/android/weapon/groza4_spec_9x39_shot.ogg",
     },
 }
 
@@ -682,6 +770,45 @@ local RECIPE_ENTRIES = {
             },
         },
     },
+    {
+        id = "ots14_groza4",
+        tagList = { "weapon", "workbench_tag" },
+        craft = {
+            exp = 860,
+            sound = "carbuild",
+            spendTime = 55,
+            give = { { "ots14_groza4", 1, 0 } },
+            need = {
+                { "steel", 3, true },
+                { "aluminium", 3, true },
+                { "titan", 1, true },
+                { "screw", 4, true },
+                { "coil", 3, true },
+                { "weapons_parts", 3, true },
+                { "tools_tag", 1 },
+            },
+        },
+    },
+    {
+        id = "ots14_groza4_spec",
+        tagList = { "weapon", "workbench_tag" },
+        craft = {
+            exp = 1050,
+            sound = "carbuild",
+            spendTime = 65,
+            give = { { "ots14_groza4_spec", 1, 0 } },
+            need = {
+                { "steel", 4, true },
+                { "titan", 2, true },
+                { "aluminium", 3, true },
+                { "screw", 5, true },
+                { "coil", 4, true },
+                { "weapons_parts", 4, true },
+                { "electricity", 2, true },
+                { "tools_tag", 1 },
+            },
+        },
+    },
 }
 
 local WORKBENCH_UNLOCKS = {
@@ -690,8 +817,10 @@ local WORKBENCH_UNLOCKS = {
     { id = "kbp_9a91", benchLevel = 10, isNeedUnlock = true, isBuyBaseNpc = true },
     { id = "kbp_vsk94", benchLevel = 12, isNeedUnlock = true, isBuyBaseNpc = true },
     { id = "sr3m_vikhr", benchLevel = 13, isNeedUnlock = true, isBuyBaseNpc = true },
+    { id = "ots14_groza4", benchLevel = 14, isNeedUnlock = true, isBuyBaseNpc = true },
     { id = "as_val", benchLevel = 15, isNeedUnlock = true, isBuyBaseNpc = true },
     { id = "vss_9x39", benchLevel = 15, isNeedUnlock = true, isBuyBaseNpc = true },
+    { id = "ots14_groza4_spec", benchLevel = 16, isNeedUnlock = true, isBuyBaseNpc = true },
     { id = "as_val_mod4", benchLevel = 18, isNeedUnlock = true, isBuyBaseNpc = true },
 }
 
@@ -703,6 +832,8 @@ local REPAIR_ENTRIES = {
     { id = "sr3m_vikhr", itemWorth = 7500 },
     { id = "kbp_9a91", itemWorth = 6200 },
     { id = "kbp_vsk94", itemWorth = 8800 },
+    { id = "ots14_groza4", itemWorth = 8400 },
+    { id = "ots14_groza4_spec", itemWorth = 10400 },
 }
 
 -- 6b. In-Game Caps Shop & Settlement Trader Shop Stock
@@ -713,6 +844,8 @@ local SHOP_ENTRIES = {
     { id = "sr3m_vikhr", item = { "sr3m_vikhr", 1 }, textId = { "sr3m_vikhr", "description" }, needCaps = 600 },
     { id = "kbp_9a91", item = { "kbp_9a91", 1 }, textId = { "kbp_9a91", "description" }, needCaps = 450 },
     { id = "kbp_vsk94", item = { "kbp_vsk94", 1 }, textId = { "kbp_vsk94", "description" }, needCaps = 700 },
+    { id = "ots14_groza4", item = { "ots14_groza4", 1 }, textId = { "ots14_groza4", "description" }, needCaps = 680 },
+    { id = "ots14_groza4_spec", item = { "ots14_groza4_spec", 1 }, textId = { "ots14_groza4_spec", "description" }, needCaps = 920 },
     { id = "ammo_9x39", item = { "ammo_9x39", 40 }, textId = { "ammo_9x39", "description" }, needCaps = 50 },
 }
 
@@ -723,6 +856,8 @@ local SHOP_CARD_TEMPLATES = {
     sr3m_vikhr = { cardId = "ui_shop_medium_card" },
     kbp_9a91 = { cardId = "ui_shop_medium_card" },
     kbp_vsk94 = { cardId = "ui_shop_medium_card" },
+    ots14_groza4 = { cardId = "ui_shop_medium_card" },
+    ots14_groza4_spec = { cardId = "ui_shop_medium_card" },
     ammo_9x39 = { cardId = "ui_shop_small_card" },
 }
 
@@ -733,10 +868,12 @@ local SHOP_WEIGHTS = {
     sr3m_vikhr = 84,
     kbp_9a91 = 80,
     kbp_vsk94 = 82,
+    ots14_groza4 = 85,
+    ots14_groza4_spec = 89,
     ammo_9x39 = 25,
 }
 
-local SHOP_BATTLE_IDS = { "as_val_mod4", "as_val", "vss_9x39", "sr3m_vikhr", "kbp_9a91", "kbp_vsk94", "ammo_9x39" }
+local SHOP_BATTLE_IDS = { "as_val_mod4", "as_val", "vss_9x39", "sr3m_vikhr", "kbp_9a91", "kbp_vsk94", "ots14_groza4", "ots14_groza4_spec", "ammo_9x39" }
 
 local TRADER_BUY_ENTRIES = {
     { id = "ammo_9x39", quantity = 300, traderBuyMult = 3 },
@@ -746,23 +883,29 @@ local TRADER_BUY_ENTRIES = {
     { id = "as_val_mod4", quantity = 1, itemWorth = 7500, reputationLevel = 1, traderBuyMult = 2 },
     { id = "kbp_9a91", quantity = 1, itemWorth = 3800, reputationLevel = 1, traderBuyMult = 2 },
     { id = "kbp_vsk94", quantity = 1, itemWorth = 5300, reputationLevel = 1, traderBuyMult = 2 },
+    { id = "ots14_groza4", quantity = 1, itemWorth = 5100, reputationLevel = 1, traderBuyMult = 2 },
+    { id = "ots14_groza4_spec", quantity = 1, itemWorth = 6600, reputationLevel = 1, traderBuyMult = 2 },
     { id = "recipe_kbp_9a91", item = { "kbp_9a91", 1 }, recipe = { "kbp_9a91" }, quantity = 1, itemWorth = 1850, reputationLevel = 2, traderBuyMult = 2 },
     { id = "recipe_kbp_vsk94", item = { "kbp_vsk94", 1 }, recipe = { "kbp_vsk94" }, quantity = 1, itemWorth = 2600, reputationLevel = 2, traderBuyMult = 2 },
+    { id = "recipe_ots14_groza4", item = { "ots14_groza4", 1 }, recipe = { "ots14_groza4" }, quantity = 1, itemWorth = 2500, reputationLevel = 2, traderBuyMult = 2 },
     { id = "recipe_sr3m_vikhr", item = { "sr3m_vikhr", 1 }, recipe = { "sr3m_vikhr" }, quantity = 1, itemWorth = 2750, reputationLevel = 2, traderBuyMult = 2 },
     { id = "recipe_as_val", item = { "as_val", 1 }, recipe = { "as_val" }, quantity = 1, itemWorth = 2600, reputationLevel = 2, traderBuyMult = 2 },
     { id = "recipe_vss_9x39", item = { "vss_9x39", 1 }, recipe = { "vss_9x39" }, quantity = 1, itemWorth = 2600, reputationLevel = 2, traderBuyMult = 2 },
+    { id = "recipe_ots14_groza4_spec", item = { "ots14_groza4_spec", 1 }, recipe = { "ots14_groza4_spec" }, quantity = 1, itemWorth = 3000, reputationLevel = 2, traderBuyMult = 2 },
     { id = "recipe_as_val_mod4", item = { "as_val_mod4", 1 }, recipe = { "as_val_mod4" }, quantity = 1, itemWorth = 3400, reputationLevel = 2, traderBuyMult = 2 },
 }
 
 local TRADER_PRODUCT_IDS = {
-    "ammo_9x39", "sr3m_vikhr", "as_val", "vss_9x39", "as_val_mod4", "kbp_9a91", "kbp_vsk94",
-    "recipe_kbp_9a91", "recipe_kbp_vsk94", "recipe_sr3m_vikhr", "recipe_as_val", "recipe_vss_9x39", "recipe_as_val_mod4",
+    "ammo_9x39", "sr3m_vikhr", "as_val", "vss_9x39", "as_val_mod4", "kbp_9a91", "kbp_vsk94", "ots14_groza4", "ots14_groza4_spec",
+    "recipe_kbp_9a91", "recipe_kbp_vsk94", "recipe_ots14_groza4", "recipe_sr3m_vikhr", "recipe_as_val", "recipe_vss_9x39", "recipe_ots14_groza4_spec", "recipe_as_val_mod4",
 }
 
 -- 7. Localization Pairs (game localization modules return {{key, val}, ...})
 local SP6_DESCRIPTION = "Subsonic armor-piercing cartridges for rifles chambered in 9x39mm."
 local KBP_9A91_DESCRIPTION = "A compact 9x39mm carbine with a folding stock. Fires a two-round armor-piercing burst."
 local KBP_VSK94_DESCRIPTION = "A 9x39mm marksman rifle fitted with a suppressor. Fires one armor-piercing round without triggering counterattacks."
+local GROZA4_DESCRIPTION = "Compact 9x39mm bullpup assault rifle built on a shortened AKS-74U receiver with carry-handle sights and vertical foregrip. Supports overwatch counterattacks, shreds armor, deals 20% critical hits, inflicts 35% bleeding, and fires 3-round AP bursts."
+local GROZA4_SPEC_DESCRIPTION = "Suppressed 9x39mm Spetsnaz bullpup carbine fitted with a detachable silencer and PO 4x34 carry-handle optic. Silent (ignores counterattacks), shreds heavy armor, deals 25% critical hits, inflicts 40% bleeding, and fires 3-round AP bursts."
 
 local AS_VAL_MOD4_DESCRIPTION = "Modernized 900 RPM 9x39mm special-operations assault rifle with a free-floated M-LOK suppressor shroud, holographic sight, ergonomic foregrip, and 30-round magazine. Silent (ignores counterattacks), shreds heavy armor, deals 25% critical hits, inflicts 45% bleeding, and fires 4-round AP bursts."
 
@@ -784,6 +927,10 @@ local STR_EN = {
     { "kbp_9a91.description", KBP_9A91_DESCRIPTION },
     { "kbp_vsk94.name", "KBP VSK-94" },
     { "kbp_vsk94.description", KBP_VSK94_DESCRIPTION },
+    { "ots14_groza4.name", "OTs-14-4A Groza-4" },
+    { "ots14_groza4.description", GROZA4_DESCRIPTION },
+    { "ots14_groza4_spec.name", "OTs-14-4A-03 Groza-4 Spec-Ops" },
+    { "ots14_groza4_spec.description", GROZA4_SPEC_DESCRIPTION },
 }
 
 local STR_RU = {
@@ -804,6 +951,10 @@ local STR_RU = {
     { "kbp_9a91.description", "Компактный автомат калибра 9x39 мм со складным прикладом. Стреляет очередями по два бронебойных патрона." },
     { "kbp_vsk94.name", "КБП ВСК-94" },
     { "kbp_vsk94.description", "Снайперская винтовка калибра 9x39 мм с установленным глушителем. Одиночные бронебойные выстрелы не вызывают контратак." },
+    { "ots14_groza4.name", "ОЦ-14-4А «Гроза-4»" },
+    { "ots14_groza4.description", "Компактный автомат булл-пап калибра 9x39 мм на базе АКС-74У с рукояткой для переноски и передней рукоятью. Выполняет контратаки, пробивает броню, 20% шанс крита, 35% шанс кровотечения (очередь из 3 выстрелов)." },
+    { "ots14_groza4_spec.name", "ОЦ-14-4А-03 «Гроза-4» Спецназ" },
+    { "ots14_groza4_spec.description", "Бесшумный автомат булл-пап калибра 9x39 мм со съёмным глушителем и оптическим прицелом ПО 4х34. Игнорирует контратаки, пробивает броню, 25% шанс крита и 40% шанс кровотечения (очередь из 3 выстрелов)." },
 }
 
 ModAPI.onModule("lib.items.obj_list.ammo", function(list)
@@ -1141,6 +1292,8 @@ ModAPI.onGameBoot(function()
         { id = "sr3m_vikhr", name = "SR-3M Vikhr", desc = "Compact 9x39mm special-forces carbine built for aggressive CQB. Supports overwatch counterattacks, shreds armor, and inflicts 35% bleeding." },
         { id = "kbp_9a91", name = "KBP 9A-91", desc = KBP_9A91_DESCRIPTION },
         { id = "kbp_vsk94", name = "KBP VSK-94", desc = KBP_VSK94_DESCRIPTION },
+        { id = "ots14_groza4", name = "OTs-14-4A Groza-4", desc = GROZA4_DESCRIPTION },
+        { id = "ots14_groza4_spec", name = "OTs-14-4A-03 Groza-4 Spec-Ops", desc = GROZA4_SPEC_DESCRIPTION },
     }
     for _, item in ipairs(itemsMeta) do
         if type(_G.strings[item.id]) == "table" then
@@ -1152,4 +1305,4 @@ ModAPI.onGameBoot(function()
     end
 end)
 
-ModAPI.log("arsenal_9x39: initialized SP-6 ammo and six 9x39mm rifles")
+ModAPI.log("arsenal_9x39: initialized SP-6 ammo and eight 9x39mm rifles")

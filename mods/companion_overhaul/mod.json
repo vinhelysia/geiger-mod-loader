@@ -1,0 +1,12 @@
+{
+  "id": "companion_overhaul",
+  "name": "Companion Overhaul",
+  "version": "1.3.0",
+  "author": "VinhElysia",
+  "game_version": "1.922.3.5",
+  "entry": "init.lua",
+  "icon": "portraits/boris.jpg",
+  "enabled": true,
+  "dependencies": [],
+  "description": "Recruit Boris, Nina and Viktor from Attendants or press J in single player. Plan supply runs, equip your escort and train the party. Branching EN/VI training trees for all three recruits and the vanilla companions, alongside their native perks."
+}
