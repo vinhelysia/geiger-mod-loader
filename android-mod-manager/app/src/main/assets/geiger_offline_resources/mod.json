@@ -1,0 +1,7 @@
+{
+  "id": "geiger_offline_resources",
+  "name": "Geiger Offline Resources",
+  "version": "1.0.0",
+  "description": "Restores downloaded art and sound effects after cache eviction. Keep enabled for offline play.",
+  "entry": "init.lua"
+}

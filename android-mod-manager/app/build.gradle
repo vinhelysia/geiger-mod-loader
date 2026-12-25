@@ -14,8 +14,8 @@ android {
         applicationId "com.rebase.dayrmodloader"
         minSdk 26
         targetSdk 34
-        versionCode 38
-        versionName "1.8.2"
+        versionCode 39
+        versionName "1.8.3"
     }
 
     signingConfigs {

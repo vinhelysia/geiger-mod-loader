@@ -875,6 +875,11 @@ public final class MainActivity extends Activity {
         setButtonIcon(launchBtn, R.drawable.ic_play, 14, Color.parseColor("#14130F"));
         launchBtn.setOnClickListener(v -> onLaunchModsClicked());
         modsBottom.addView(launchBtn, new LinearLayout.LayoutParams(0, dp(48), 1.15f));
+        Button offline = makeActionButton(Strings.isVi(lang) ? "Tải tài nguyên ngoại tuyến"
+                : "Download Offline Resources", Color.parseColor("#2A2822"), COL_BONE);
+        offline.setOnClickListener(v -> requestOfflineResources());
+        modsTabContainer.addView(offline, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(42)));
         modsTabContainer.addView(modsBottom);
         contentWrap.addView(modsTabContainer, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
@@ -2288,6 +2293,41 @@ public final class MainActivity extends Activity {
             return false;
         }
         return true;
+    }
+
+    private void requestOfflineResources() {
+        if (!ensureOfflineTargetReady()) return;
+        boolean vi = Strings.isVi(lang);
+        new AlertDialog.Builder(this)
+                .setTitle(vi ? "Tài nguyên ngoại tuyến" : "Offline resources")
+                .setMessage(vi
+                        ? "Đóng hẳn Day R trước khi bắt đầu. Geiger sẽ cài hoặc cập nhật Geiger Offline Resources và mở game để tải hình ảnh và hiệu ứng âm thanh. Nên dùng Wi-Fi. Giữ game mở. Game lưu cả bản gốc và bản sao dự phòng."
+                        : "Close Day R completely before starting. Geiger will install or update Geiger Offline Resources and launch the game to download artwork and sound effects. Use Wi-Fi and keep the game open. Storage includes both the game cache and a persistent copy.")
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(vi ? "Tải và mở game" : "Download & launch", (dialog, which) -> {
+                    try {
+                        // A fresh request ID starts one pass, even when the previous pass was stopped.
+                        java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+                        try (java.util.zip.ZipOutputStream zip = new java.util.zip.ZipOutputStream(bytes)) {
+                            for (String name : new String[]{"mod.json", "init.lua"}) {
+                                zip.putNextEntry(new java.util.zip.ZipEntry(name));
+                                if ("init.lua".equals(name)) {
+                                    String header = "local offlineRequest = '" + java.util.UUID.randomUUID()
+                                            + "'\nlocal offlineVi = " + vi + "\n";
+                                    zip.write(header.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                                }
+                                zip.write(readAssetBytes("geiger_offline_resources/" + name));
+                                zip.closeEntry();
+                            }
+                        }
+                        modStore.importModStream("geiger_offline_resources.zip",
+                                new java.io.ByteArrayInputStream(bytes.toByteArray()));
+                        refreshAll();
+                        onLaunchModsClicked();
+                    } catch (Exception e) {
+                        showErrorDialog(vi ? "Lỗi cài tài nguyên" : "Offline helper installation failed", e.getMessage());
+                    }
+                }).show();
     }
 
     private void onLaunchModsClicked() {
