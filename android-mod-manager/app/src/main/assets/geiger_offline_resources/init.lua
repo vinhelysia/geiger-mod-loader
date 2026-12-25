@@ -89,6 +89,20 @@ local function restore(item)
     return n
 end
 
+-- Copying every evicted file back inside a catalog require stalls the loading bar,
+-- so restore in short slices. fetch() restores anything the game asks for sooner.
+local nextRestore, restoring = 1, false
+local function restoreSlice()
+    local deadline = system.getTimer() + 6
+    repeat
+        local item = queue[nextRestore]
+        if not item then restoring = false; return end
+        nextRestore = nextRestore + 1
+        pcall(restore, item)
+    until system.getTimer() >= deadline
+    timer.performWithDelay(1, restoreSlice)
+end
+
 local function register(list)
     if type(list) ~= "table" then return end
     for _, obj in ipairs(list) do
@@ -98,8 +112,11 @@ local function register(list)
             local item = {remote = remote, name = name}
             files[name] = item
             queue[#queue+1] = item
-            restore(item)
         end
+    end
+    if not restoring and queue[nextRestore] then
+        restoring = true
+        timer.performWithDelay(1, restoreSlice)
     end
 end
 for _, module in ipairs(catalogs) do api.onModule(module, register) end
@@ -221,8 +238,9 @@ local function progress()
 end
 
 local function start(attempt)
-    if not offlineRequest or not prepare(root .. "request", docs) then return end
-    local marker = path(root .. "request", docs)
+    -- 1.0.0 wrote "request" for passes that never saw image_list, so that marker is ignored.
+    if not offlineRequest or not prepare(root .. "request2", docs) then return end
+    local marker = path(root .. "request2", docs)
     local f = io.open(marker, "r")
     if f then
         local previous = f:read("*l")
@@ -266,10 +284,14 @@ local function start(attempt)
     step()
 end
 
+-- onGameBoot fires before the loading steps create main.config. Requiring a catalog here
+-- fails, and Lua 5.1 then keeps the failed module, which stops the game at 33%.
+-- Let the game load its own catalogs and start once loading has finished.
 api.onGameBoot(function()
-    for _, module in ipairs(catalogs) do
-        local ok, list = pcall(require, module)
-        if ok then register(list) end
+    if not offlineRequest then return end
+    local function wait()
+        if main and main.loading and main.loading.isFinish then return start(1) end
+        timer.performWithDelay(1000, wait)
     end
-    timer.performWithDelay(1000, function() start(1) end)
+    timer.performWithDelay(1000, wait)
 end)

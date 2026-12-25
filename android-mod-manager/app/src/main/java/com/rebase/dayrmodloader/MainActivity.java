@@ -204,6 +204,7 @@ public final class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         lang = Strings.getLang(this);
         modStore = new ModStore(this);
+        updateInstalledOfflineHelper();
         saveStore = new SaveStore(this);
         AppUpdater.cleanupStaleUpdateFiles(LocalApkProvider.getSelfUpdateApkFile(this));
         GitHubModCatalog.CatalogResult cachedCatalog = GitHubModCatalog.loadCachedCatalog(getCacheDir());
@@ -2307,27 +2308,56 @@ public final class MainActivity extends Activity {
                 .setPositiveButton(vi ? "Tải và mở game" : "Download & launch", (dialog, which) -> {
                     try {
                         // A fresh request ID starts one pass, even when the previous pass was stopped.
-                        java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
-                        try (java.util.zip.ZipOutputStream zip = new java.util.zip.ZipOutputStream(bytes)) {
-                            for (String name : new String[]{"mod.json", "init.lua"}) {
-                                zip.putNextEntry(new java.util.zip.ZipEntry(name));
-                                if ("init.lua".equals(name)) {
-                                    String header = "local offlineRequest = '" + java.util.UUID.randomUUID()
-                                            + "'\nlocal offlineVi = " + vi + "\n";
-                                    zip.write(header.getBytes(java.nio.charset.StandardCharsets.UTF_8));
-                                }
-                                zip.write(readAssetBytes("geiger_offline_resources/" + name));
-                                zip.closeEntry();
-                            }
-                        }
-                        modStore.importModStream("geiger_offline_resources.zip",
-                                new java.io.ByteArrayInputStream(bytes.toByteArray()));
+                        installOfflineHelper("local offlineRequest = '" + java.util.UUID.randomUUID()
+                                + "'\nlocal offlineVi = " + vi + "\n");
                         refreshAll();
                         onLaunchModsClicked();
                     } catch (Exception e) {
                         showErrorDialog(vi ? "Lỗi cài tài nguyên" : "Offline helper installation failed", e.getMessage());
                     }
                 }).show();
+    }
+
+    private void installOfflineHelper(String header) throws IOException {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (java.util.zip.ZipOutputStream zip = new java.util.zip.ZipOutputStream(bytes)) {
+            for (String name : new String[]{"mod.json", "init.lua"}) {
+                zip.putNextEntry(new java.util.zip.ZipEntry(name));
+                if ("init.lua".equals(name)) {
+                    zip.write(header.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                }
+                zip.write(readAssetBytes("geiger_offline_resources/" + name));
+                zip.closeEntry();
+            }
+        }
+        modStore.importModStream("geiger_offline_resources.zip",
+                new java.io.ByteArrayInputStream(bytes.toByteArray()));
+    }
+
+    /** The installed helper is a copy, so an app update must replace it. Version 1.0.0 stops Day R at 33%. */
+    private void updateInstalledOfflineHelper() {
+        File script = new File(modStore.getModsRoot(), "geiger_offline_resources/init.lua");
+        if (!script.isFile()) {
+            return;
+        }
+        try {
+            java.nio.charset.Charset utf8 = java.nio.charset.StandardCharsets.UTF_8;
+            String installed = new String(java.nio.file.Files.readAllBytes(script.toPath()), utf8);
+            int headerEnd = installed.indexOf('\n', installed.indexOf('\n') + 1) + 1;
+            if (!installed.startsWith("local offlineRequest = ") || headerEnd <= 0
+                    || installed.substring(headerEnd).equals(
+                            new String(readAssetBytes("geiger_offline_resources/init.lua"), utf8))) {
+                return;
+            }
+            boolean enabled = true;
+            for (ModEntry mod : modStore.listMods()) {
+                if ("geiger_offline_resources".equals(mod.id)) enabled = mod.enabled;
+            }
+            installOfflineHelper(installed.substring(0, headerEnd));
+            modStore.setEnabled("geiger_offline_resources", enabled);
+        } catch (IOException e) {
+            android.util.Log.w("GeigerOffline", "Could not update the offline helper", e);
+        }
     }
 
     private void onLaunchModsClicked() {
