@@ -1,0 +1,16 @@
+{
+  "id": "sealed_bunker",
+  "name": "Sealed Bunker",
+  "version": "0.4.0",
+  "author": "VinhElysia",
+  "icon": "icon.png",
+  "game_version": "1.920.1.2+",
+  "description": "An endgame dive into sealed deep bunkers, with nine entrances scattered between the endgame cities from Tyumen to Vladivostok. Only your worn armor, three weapons, their ammunition and one companion go down. Clear a sector, search it before the alarm fills, then pick the next door by what stands behind it. Every third floor has a lift: bank the crate or go deeper. The bottom floors belong to the Unknown Operatives, with their own voices and suppressed gunshots. Needs Geiger UI Framework 2.2.0.",
+  "dependencies": [
+    {
+      "id": "geiger_loot_ui_framework",
+      "min_version": "2.2.0"
+    }
+  ],
+  "entry": "init.lua"
+}

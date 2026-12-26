@@ -1,5 +1,5 @@
 local ModAPI = ...
-local ID, VERSION = "geiger_loot_ui_framework", "2.1.1"
+local ID, VERSION = "geiger_loot_ui_framework", "2.2.0"
 if not ModAPI or not ModAPI.provide then
     if ModAPI and ModAPI.log then ModAPI.log(ID .. ": requires ModLoader 3.2+") end
     return
@@ -454,6 +454,7 @@ local function applyLootScroll(screen)
 end
 
 local function suppressNativeMouse(event)
+    if type(FW._kitWheelAccept) == "function" and FW._kitWheelAccept(event) then return true end
     if type(FW._campWheelAccept) == "function" and FW._campWheelAccept(event) then return true end
     if not activeSurface or event.type ~= "scroll" or type(event.scrollY) ~= "number" or event.scrollY == 0
         or type(event.x) ~= "number" or type(event.y) ~= "number" or not isSurfaceInteractive(activeSurface) then return false end
@@ -461,6 +462,7 @@ local function suppressNativeMouse(event)
     return inViewport(activeSurface, x, y, activeSurface.shk * 0.025)
 end
 local function onMouse(event)
+    if type(FW._kitWheelHandler) == "function" and FW._kitWheelHandler(event) then return true end
     if type(FW._campWheelHandler) == "function" and FW._campWheelHandler(event) then
         return true
     end
@@ -1264,6 +1266,13 @@ do
         FW.camp = campMod
         pcall(ModAPI.provide, "geiger_camp_framework", VERSION, campMod)
         _G.GeigerCampFramework = campMod
+        local okKit, kit = pcall(loadModSibling, "ui_kit.lua", { ModAPI = ModAPI, FW = FW, camp = campMod })
+        if okKit and type(kit) == "table" then
+            FW.ui = kit
+            pcall(ModAPI.provide, "geiger_ui_kit", VERSION, kit)
+        elseif ModAPI and ModAPI.log then
+            ModAPI.log(ID .. ": ui_kit load failed: " .. tostring(kit))
+        end
     else
         if ModAPI and ModAPI.log then
             ModAPI.log(ID .. ": camp_framework load failed: " .. tostring(campMod))

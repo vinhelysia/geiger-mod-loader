@@ -15323,21 +15323,21 @@
     {
       "id": "geiger_loot_ui_framework",
       "name": "Geiger UI Framework",
-      "version": "2.1.1",
+      "version": "2.2.0",
       "author": "VinhElysia",
-      "description": "Shared Day R UI framework: seamless camp ground backed by a live modded-workbench auto-tier (36x18 / 46x23 / 56x28), collision-safe bench plots, native pinch/wheel camera zoom, free 6-slot Crack and read, native-chrome plot manager with EN/VI text, clipped scrollable loot & peek grids, Caps Shop card reflow, and shared item/disease localization helpers for ModLoader 3.2+.",
+      "description": "Shared Day R UI framework: seamless camp ground backed by a live modded-workbench auto-tier (36x18 / 46x23 / 56x28), collision-safe bench plots, native pinch/wheel camera zoom, free 6-slot Crack and read, native-chrome plot manager with EN/VI text, clipped scrollable loot & peek grids, Caps Shop card reflow, a window kit for other mods, and shared item/disease localization helpers for ModLoader 3.2+.",
       "kind": "folder",
       "entry": "init.lua",
       "dependencies": [],
-      "total_bytes": 3246054,
+      "total_bytes": 3262568,
       "zip_path": "mod_packages/geiger_loot_ui_framework.zip",
-      "zip_size": 3101910,
-      "zip_sha256": "8cfc763ee74be99ac17cfde68a2f4a8e40a591943faf97c8a3c37199120ac079",
+      "zip_size": 3107950,
+      "zip_sha256": "e9e511b073b2af5579210a609aa32174cf643ed09e52dd634458cf869e8f1911",
       "files": [
         {
           "path": "README.md",
           "repo_path": "mods/geiger_loot_ui_framework/README.md",
-          "size": 6208
+          "size": 7879
         },
         {
           "path": "bg/camp_bg_expanded.jpg",
@@ -15367,7 +15367,7 @@
         {
           "path": "camp_framework.lua",
           "repo_path": "mods/geiger_loot_ui_framework/camp_framework.lua",
-          "size": 127617
+          "size": 128132
         },
         {
           "path": "icon.png",
@@ -15377,12 +15377,17 @@
         {
           "path": "init.lua",
           "repo_path": "mods/geiger_loot_ui_framework/init.lua",
-          "size": 58102
+          "size": 58669
         },
         {
           "path": "mod.json",
           "repo_path": "mods/geiger_loot_ui_framework/mod.json",
-          "size": 592
+          "size": 621
+        },
+        {
+          "path": "ui_kit.lua",
+          "repo_path": "mods/geiger_loot_ui_framework/ui_kit.lua",
+          "size": 13732
         }
       ],
       "game_version": "1.920.1.2+",
@@ -18001,6 +18006,1614 @@
       ],
       "game_version": "1.920.1.2+",
       "icon": "assets/earth_lot.png"
+    },
+    {
+      "id": "sealed_bunker",
+      "name": "Sealed Bunker",
+      "version": "0.4.0",
+      "author": "VinhElysia",
+      "description": "An endgame dive into sealed deep bunkers, with nine entrances scattered between the endgame cities from Tyumen to Vladivostok. Only your worn armor, three weapons, their ammunition and one companion go down. Clear a sector, search it before the alarm fills, then pick the next door by what stands behind it. Every third floor has a lift: bank the crate or go deeper. The bottom floors belong to the Unknown Operatives, with their own voices and suppressed gunshots. Needs Geiger UI Framework 2.2.0.",
+      "kind": "folder",
+      "entry": "init.lua",
+      "dependencies": [
+        {
+          "id": "geiger_loot_ui_framework",
+          "min_version": "2.2.0"
+        }
+      ],
+      "total_bytes": 7101967,
+      "zip_path": "mod_packages/sealed_bunker.zip",
+      "zip_size": 7075999,
+      "zip_sha256": "586c5fba6f1863fc368db6423d5b9e9e9455ceb27bd2437b220aecf965f32785",
+      "files": [
+        {
+          "path": "README.md",
+          "repo_path": "mods/sealed_bunker/README.md",
+          "size": 3282
+        },
+        {
+          "path": "assets/entrance.png",
+          "repo_path": "mods/sealed_bunker/assets/entrance.png",
+          "size": 96795
+        },
+        {
+          "path": "assets/glow.png",
+          "repo_path": "mods/sealed_bunker/assets/glow.png",
+          "size": 3802
+        },
+        {
+          "path": "assets/gun_aug_a3.png",
+          "repo_path": "mods/sealed_bunker/assets/gun_aug_a3.png",
+          "size": 23616
+        },
+        {
+          "path": "assets/gun_hk416a5.png",
+          "repo_path": "mods/sealed_bunker/assets/gun_hk416a5.png",
+          "size": 25709
+        },
+        {
+          "path": "assets/gun_m4a1.png",
+          "repo_path": "mods/sealed_bunker/assets/gun_m4a1.png",
+          "size": 28768
+        },
+        {
+          "path": "assets/gun_mcx.png",
+          "repo_path": "mods/sealed_bunker/assets/gun_mcx.png",
+          "size": 22824
+        },
+        {
+          "path": "assets/gun_mk16.png",
+          "repo_path": "mods/sealed_bunker/assets/gun_mk16.png",
+          "size": 26100
+        },
+        {
+          "path": "assets/gun_mp5.png",
+          "repo_path": "mods/sealed_bunker/assets/gun_mp5.png",
+          "size": 24069
+        },
+        {
+          "path": "assets/gun_mp7a1.png",
+          "repo_path": "mods/sealed_bunker/assets/gun_mp7a1.png",
+          "size": 19514
+        },
+        {
+          "path": "assets/gun_mp9n.png",
+          "repo_path": "mods/sealed_bunker/assets/gun_mp9n.png",
+          "size": 18390
+        },
+        {
+          "path": "assets/gun_mpx.png",
+          "repo_path": "mods/sealed_bunker/assets/gun_mpx.png",
+          "size": 24785
+        },
+        {
+          "path": "assets/gun_p90.png",
+          "repo_path": "mods/sealed_bunker/assets/gun_p90.png",
+          "size": 30063
+        },
+        {
+          "path": "assets/gun_type20.png",
+          "repo_path": "mods/sealed_bunker/assets/gun_type20.png",
+          "size": 25612
+        },
+        {
+          "path": "assets/gun_ump45.png",
+          "repo_path": "mods/sealed_bunker/assets/gun_ump45.png",
+          "size": 21395
+        },
+        {
+          "path": "assets/ic_alarm.png",
+          "repo_path": "mods/sealed_bunker/assets/ic_alarm.png",
+          "size": 3234
+        },
+        {
+          "path": "assets/ic_armory.png",
+          "repo_path": "mods/sealed_bunker/assets/ic_armory.png",
+          "size": 4656
+        },
+        {
+          "path": "assets/ic_barracks.png",
+          "repo_path": "mods/sealed_bunker/assets/ic_barracks.png",
+          "size": 3676
+        },
+        {
+          "path": "assets/ic_crate.png",
+          "repo_path": "mods/sealed_bunker/assets/ic_crate.png",
+          "size": 5355
+        },
+        {
+          "path": "assets/ic_door.png",
+          "repo_path": "mods/sealed_bunker/assets/ic_door.png",
+          "size": 4931
+        },
+        {
+          "path": "assets/ic_lift.png",
+          "repo_path": "mods/sealed_bunker/assets/ic_lift.png",
+          "size": 1979
+        },
+        {
+          "path": "assets/ic_medical.png",
+          "repo_path": "mods/sealed_bunker/assets/ic_medical.png",
+          "size": 3517
+        },
+        {
+          "path": "assets/ic_nvg.png",
+          "repo_path": "mods/sealed_bunker/assets/ic_nvg.png",
+          "size": 3797
+        },
+        {
+          "path": "assets/ic_stairs.png",
+          "repo_path": "mods/sealed_bunker/assets/ic_stairs.png",
+          "size": 2270
+        },
+        {
+          "path": "assets/ic_storage.png",
+          "repo_path": "mods/sealed_bunker/assets/ic_storage.png",
+          "size": 3273
+        },
+        {
+          "path": "assets/ic_unknown.png",
+          "repo_path": "mods/sealed_bunker/assets/ic_unknown.png",
+          "size": 2988
+        },
+        {
+          "path": "assets/ic_workshop.png",
+          "repo_path": "mods/sealed_bunker/assets/ic_workshop.png",
+          "size": 4022
+        },
+        {
+          "path": "assets/lift_station.png",
+          "repo_path": "mods/sealed_bunker/assets/lift_station.png",
+          "size": 486784
+        },
+        {
+          "path": "assets/map_badge.png",
+          "repo_path": "mods/sealed_bunker/assets/map_badge.png",
+          "size": 17209
+        },
+        {
+          "path": "assets/op_commander.png",
+          "repo_path": "mods/sealed_bunker/assets/op_commander.png",
+          "size": 11621
+        },
+        {
+          "path": "assets/op_cqb.png",
+          "repo_path": "mods/sealed_bunker/assets/op_cqb.png",
+          "size": 10038
+        },
+        {
+          "path": "assets/op_heavy.png",
+          "repo_path": "mods/sealed_bunker/assets/op_heavy.png",
+          "size": 7269
+        },
+        {
+          "path": "assets/op_marksman.png",
+          "repo_path": "mods/sealed_bunker/assets/op_marksman.png",
+          "size": 9698
+        },
+        {
+          "path": "assets/op_medic.png",
+          "repo_path": "mods/sealed_bunker/assets/op_medic.png",
+          "size": 9690
+        },
+        {
+          "path": "assets/op_rifle.png",
+          "repo_path": "mods/sealed_bunker/assets/op_rifle.png",
+          "size": 10424
+        },
+        {
+          "path": "assets/prop_ammo.png",
+          "repo_path": "mods/sealed_bunker/assets/prop_ammo.png",
+          "size": 41819
+        },
+        {
+          "path": "assets/prop_ammo_open.png",
+          "repo_path": "mods/sealed_bunker/assets/prop_ammo_open.png",
+          "size": 43463
+        },
+        {
+          "path": "assets/prop_bed_2.png",
+          "repo_path": "mods/sealed_bunker/assets/prop_bed_2.png",
+          "size": 43425
+        },
+        {
+          "path": "assets/prop_bed_3.png",
+          "repo_path": "mods/sealed_bunker/assets/prop_bed_3.png",
+          "size": 43037
+        },
+        {
+          "path": "assets/prop_bed_4.png",
+          "repo_path": "mods/sealed_bunker/assets/prop_bed_4.png",
+          "size": 24461
+        },
+        {
+          "path": "assets/prop_bench.png",
+          "repo_path": "mods/sealed_bunker/assets/prop_bench.png",
+          "size": 43104
+        },
+        {
+          "path": "assets/prop_blank.png",
+          "repo_path": "mods/sealed_bunker/assets/prop_blank.png",
+          "size": 71
+        },
+        {
+          "path": "assets/prop_cap_1.png",
+          "repo_path": "mods/sealed_bunker/assets/prop_cap_1.png",
+          "size": 44608
+        },
+        {
+          "path": "assets/prop_cap_2.png",
+          "repo_path": "mods/sealed_bunker/assets/prop_cap_2.png",
+          "size": 42462
+        },
+        {
+          "path": "assets/prop_cap_3.png",
+          "repo_path": "mods/sealed_bunker/assets/prop_cap_3.png",
+          "size": 45507
+        },
+        {
+          "path": "assets/prop_cap_4.png",
+          "repo_path": "mods/sealed_bunker/assets/prop_cap_4.png",
+          "size": 42239
+        },
+        {
+          "path": "assets/prop_crates_1.png",
+          "repo_path": "mods/sealed_bunker/assets/prop_crates_1.png",
+          "size": 40897
+        },
+        {
+          "path": "assets/prop_crates_1_open.png",
+          "repo_path": "mods/sealed_bunker/assets/prop_crates_1_open.png",
+          "size": 39904
+        },
+        {
+          "path": "assets/prop_crates_2.png",
+          "repo_path": "mods/sealed_bunker/assets/prop_crates_2.png",
+          "size": 40471
+        },
+        {
+          "path": "assets/prop_crates_2_open.png",
+          "repo_path": "mods/sealed_bunker/assets/prop_crates_2_open.png",
+          "size": 39519
+        },
+        {
+          "path": "assets/prop_crates_3.png",
+          "repo_path": "mods/sealed_bunker/assets/prop_crates_3.png",
+          "size": 41751
+        },
+        {
+          "path": "assets/prop_crates_3_open.png",
+          "repo_path": "mods/sealed_bunker/assets/prop_crates_3_open.png",
+          "size": 40990
+        },
+        {
+          "path": "assets/prop_crates_4.png",
+          "repo_path": "mods/sealed_bunker/assets/prop_crates_4.png",
+          "size": 40149
+        },
+        {
+          "path": "assets/prop_crates_4_open.png",
+          "repo_path": "mods/sealed_bunker/assets/prop_crates_4_open.png",
+          "size": 38635
+        },
+        {
+          "path": "assets/prop_door.png",
+          "repo_path": "mods/sealed_bunker/assets/prop_door.png",
+          "size": 72224
+        },
+        {
+          "path": "assets/prop_door_open.png",
+          "repo_path": "mods/sealed_bunker/assets/prop_door_open.png",
+          "size": 45591
+        },
+        {
+          "path": "assets/prop_gear_4.png",
+          "repo_path": "mods/sealed_bunker/assets/prop_gear_4.png",
+          "size": 34304
+        },
+        {
+          "path": "assets/prop_generator.png",
+          "repo_path": "mods/sealed_bunker/assets/prop_generator.png",
+          "size": 41509
+        },
+        {
+          "path": "assets/prop_lift.png",
+          "repo_path": "mods/sealed_bunker/assets/prop_lift.png",
+          "size": 97120
+        },
+        {
+          "path": "assets/prop_lift_open.png",
+          "repo_path": "mods/sealed_bunker/assets/prop_lift_open.png",
+          "size": 43394
+        },
+        {
+          "path": "assets/prop_locker.png",
+          "repo_path": "mods/sealed_bunker/assets/prop_locker.png",
+          "size": 28679
+        },
+        {
+          "path": "assets/prop_locker_open.png",
+          "repo_path": "mods/sealed_bunker/assets/prop_locker_open.png",
+          "size": 33440
+        },
+        {
+          "path": "assets/prop_low_1.png",
+          "repo_path": "mods/sealed_bunker/assets/prop_low_1.png",
+          "size": 38682
+        },
+        {
+          "path": "assets/prop_low_2.png",
+          "repo_path": "mods/sealed_bunker/assets/prop_low_2.png",
+          "size": 38457
+        },
+        {
+          "path": "assets/prop_low_3.png",
+          "repo_path": "mods/sealed_bunker/assets/prop_low_3.png",
+          "size": 38617
+        },
+        {
+          "path": "assets/prop_low_4.png",
+          "repo_path": "mods/sealed_bunker/assets/prop_low_4.png",
+          "size": 39036
+        },
+        {
+          "path": "assets/prop_med.png",
+          "repo_path": "mods/sealed_bunker/assets/prop_med.png",
+          "size": 34203
+        },
+        {
+          "path": "assets/prop_med_open.png",
+          "repo_path": "mods/sealed_bunker/assets/prop_med_open.png",
+          "size": 38810
+        },
+        {
+          "path": "assets/prop_part_1.png",
+          "repo_path": "mods/sealed_bunker/assets/prop_part_1.png",
+          "size": 41887
+        },
+        {
+          "path": "assets/prop_part_2.png",
+          "repo_path": "mods/sealed_bunker/assets/prop_part_2.png",
+          "size": 34977
+        },
+        {
+          "path": "assets/prop_part_3.png",
+          "repo_path": "mods/sealed_bunker/assets/prop_part_3.png",
+          "size": 41469
+        },
+        {
+          "path": "assets/prop_part_4.png",
+          "repo_path": "mods/sealed_bunker/assets/prop_part_4.png",
+          "size": 41344
+        },
+        {
+          "path": "assets/prop_safe.png",
+          "repo_path": "mods/sealed_bunker/assets/prop_safe.png",
+          "size": 36178
+        },
+        {
+          "path": "assets/prop_safe_open.png",
+          "repo_path": "mods/sealed_bunker/assets/prop_safe_open.png",
+          "size": 39743
+        },
+        {
+          "path": "assets/prop_tall_1.png",
+          "repo_path": "mods/sealed_bunker/assets/prop_tall_1.png",
+          "size": 32044
+        },
+        {
+          "path": "assets/prop_tall_2.png",
+          "repo_path": "mods/sealed_bunker/assets/prop_tall_2.png",
+          "size": 32067
+        },
+        {
+          "path": "assets/prop_tall_3.png",
+          "repo_path": "mods/sealed_bunker/assets/prop_tall_3.png",
+          "size": 31910
+        },
+        {
+          "path": "assets/prop_tall_4.png",
+          "repo_path": "mods/sealed_bunker/assets/prop_tall_4.png",
+          "size": 31222
+        },
+        {
+          "path": "assets/room_1.jpg",
+          "repo_path": "mods/sealed_bunker/assets/room_1.jpg",
+          "size": 286551
+        },
+        {
+          "path": "assets/room_2.jpg",
+          "repo_path": "mods/sealed_bunker/assets/room_2.jpg",
+          "size": 283501
+        },
+        {
+          "path": "assets/room_3.jpg",
+          "repo_path": "mods/sealed_bunker/assets/room_3.jpg",
+          "size": 315270
+        },
+        {
+          "path": "assets/room_4.jpg",
+          "repo_path": "mods/sealed_bunker/assets/room_4.jpg",
+          "size": 247661
+        },
+        {
+          "path": "assets/room_lift.jpg",
+          "repo_path": "mods/sealed_bunker/assets/room_lift.jpg",
+          "size": 244562
+        },
+        {
+          "path": "assets/sil_aug_a3.png",
+          "repo_path": "mods/sealed_bunker/assets/sil_aug_a3.png",
+          "size": 2018
+        },
+        {
+          "path": "assets/sil_hk416a5.png",
+          "repo_path": "mods/sealed_bunker/assets/sil_hk416a5.png",
+          "size": 2152
+        },
+        {
+          "path": "assets/sil_m4a1.png",
+          "repo_path": "mods/sealed_bunker/assets/sil_m4a1.png",
+          "size": 2615
+        },
+        {
+          "path": "assets/sil_mcx.png",
+          "repo_path": "mods/sealed_bunker/assets/sil_mcx.png",
+          "size": 2124
+        },
+        {
+          "path": "assets/sil_mk16.png",
+          "repo_path": "mods/sealed_bunker/assets/sil_mk16.png",
+          "size": 1973
+        },
+        {
+          "path": "assets/sil_mp5.png",
+          "repo_path": "mods/sealed_bunker/assets/sil_mp5.png",
+          "size": 1904
+        },
+        {
+          "path": "assets/sil_mp7a1.png",
+          "repo_path": "mods/sealed_bunker/assets/sil_mp7a1.png",
+          "size": 1724
+        },
+        {
+          "path": "assets/sil_mp9n.png",
+          "repo_path": "mods/sealed_bunker/assets/sil_mp9n.png",
+          "size": 1600
+        },
+        {
+          "path": "assets/sil_mpx.png",
+          "repo_path": "mods/sealed_bunker/assets/sil_mpx.png",
+          "size": 1935
+        },
+        {
+          "path": "assets/sil_p90.png",
+          "repo_path": "mods/sealed_bunker/assets/sil_p90.png",
+          "size": 1848
+        },
+        {
+          "path": "assets/sil_type20.png",
+          "repo_path": "mods/sealed_bunker/assets/sil_type20.png",
+          "size": 2172
+        },
+        {
+          "path": "assets/sil_ump45.png",
+          "repo_path": "mods/sealed_bunker/assets/sil_ump45.png",
+          "size": 2063
+        },
+        {
+          "path": "icon.png",
+          "repo_path": "mods/sealed_bunker/icon.png",
+          "size": 60749
+        },
+        {
+          "path": "init.lua",
+          "repo_path": "mods/sealed_bunker/init.lua",
+          "size": 5264
+        },
+        {
+          "path": "mod.json",
+          "repo_path": "mods/sealed_bunker/mod.json",
+          "size": 805
+        },
+        {
+          "path": "sb_battle.lua",
+          "repo_path": "mods/sealed_bunker/sb_battle.lua",
+          "size": 26235
+        },
+        {
+          "path": "sb_board.lua",
+          "repo_path": "mods/sealed_bunker/sb_board.lua",
+          "size": 10513
+        },
+        {
+          "path": "sb_data.lua",
+          "repo_path": "mods/sealed_bunker/sb_data.lua",
+          "size": 31417
+        },
+        {
+          "path": "sb_run.lua",
+          "repo_path": "mods/sealed_bunker/sb_run.lua",
+          "size": 10623
+        },
+        {
+          "path": "sb_ui.lua",
+          "repo_path": "mods/sealed_bunker/sb_ui.lua",
+          "size": 14449
+        },
+        {
+          "path": "sb_voice.lua",
+          "repo_path": "mods/sealed_bunker/sb_voice.lua",
+          "size": 4578
+        },
+        {
+          "path": "sounds/shot_aug_a3_1.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/shot_aug_a3_1.ogg",
+          "size": 18664
+        },
+        {
+          "path": "sounds/shot_aug_a3_2.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/shot_aug_a3_2.ogg",
+          "size": 18735
+        },
+        {
+          "path": "sounds/shot_aug_a3_3.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/shot_aug_a3_3.ogg",
+          "size": 18304
+        },
+        {
+          "path": "sounds/shot_aug_a3_4.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/shot_aug_a3_4.ogg",
+          "size": 18691
+        },
+        {
+          "path": "sounds/shot_hk416a5_1.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/shot_hk416a5_1.ogg",
+          "size": 14250
+        },
+        {
+          "path": "sounds/shot_hk416a5_2.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/shot_hk416a5_2.ogg",
+          "size": 17369
+        },
+        {
+          "path": "sounds/shot_hk416a5_3.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/shot_hk416a5_3.ogg",
+          "size": 16576
+        },
+        {
+          "path": "sounds/shot_hk416a5_4.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/shot_hk416a5_4.ogg",
+          "size": 12509
+        },
+        {
+          "path": "sounds/shot_m4a1_1.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/shot_m4a1_1.ogg",
+          "size": 18181
+        },
+        {
+          "path": "sounds/shot_m4a1_2.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/shot_m4a1_2.ogg",
+          "size": 18226
+        },
+        {
+          "path": "sounds/shot_m4a1_3.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/shot_m4a1_3.ogg",
+          "size": 17919
+        },
+        {
+          "path": "sounds/shot_m4a1_4.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/shot_m4a1_4.ogg",
+          "size": 18150
+        },
+        {
+          "path": "sounds/shot_mcx_1.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/shot_mcx_1.ogg",
+          "size": 18123
+        },
+        {
+          "path": "sounds/shot_mcx_2.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/shot_mcx_2.ogg",
+          "size": 18214
+        },
+        {
+          "path": "sounds/shot_mcx_3.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/shot_mcx_3.ogg",
+          "size": 18128
+        },
+        {
+          "path": "sounds/shot_mcx_4.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/shot_mcx_4.ogg",
+          "size": 18370
+        },
+        {
+          "path": "sounds/shot_mk16_1.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/shot_mk16_1.ogg",
+          "size": 19178
+        },
+        {
+          "path": "sounds/shot_mk16_2.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/shot_mk16_2.ogg",
+          "size": 18744
+        },
+        {
+          "path": "sounds/shot_mk16_3.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/shot_mk16_3.ogg",
+          "size": 19379
+        },
+        {
+          "path": "sounds/shot_mk16_4.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/shot_mk16_4.ogg",
+          "size": 18921
+        },
+        {
+          "path": "sounds/shot_mp5_1.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/shot_mp5_1.ogg",
+          "size": 11675
+        },
+        {
+          "path": "sounds/shot_mp5_2.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/shot_mp5_2.ogg",
+          "size": 11090
+        },
+        {
+          "path": "sounds/shot_mp5_3.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/shot_mp5_3.ogg",
+          "size": 11907
+        },
+        {
+          "path": "sounds/shot_mp5_4.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/shot_mp5_4.ogg",
+          "size": 10793
+        },
+        {
+          "path": "sounds/shot_mp7a1_1.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/shot_mp7a1_1.ogg",
+          "size": 11793
+        },
+        {
+          "path": "sounds/shot_mp7a1_2.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/shot_mp7a1_2.ogg",
+          "size": 11190
+        },
+        {
+          "path": "sounds/shot_mp7a1_3.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/shot_mp7a1_3.ogg",
+          "size": 12229
+        },
+        {
+          "path": "sounds/shot_mp7a1_4.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/shot_mp7a1_4.ogg",
+          "size": 12714
+        },
+        {
+          "path": "sounds/shot_mp9n_1.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/shot_mp9n_1.ogg",
+          "size": 11997
+        },
+        {
+          "path": "sounds/shot_mp9n_2.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/shot_mp9n_2.ogg",
+          "size": 11929
+        },
+        {
+          "path": "sounds/shot_mp9n_3.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/shot_mp9n_3.ogg",
+          "size": 11227
+        },
+        {
+          "path": "sounds/shot_mp9n_4.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/shot_mp9n_4.ogg",
+          "size": 11126
+        },
+        {
+          "path": "sounds/shot_mpx_1.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/shot_mpx_1.ogg",
+          "size": 17986
+        },
+        {
+          "path": "sounds/shot_mpx_2.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/shot_mpx_2.ogg",
+          "size": 17809
+        },
+        {
+          "path": "sounds/shot_mpx_3.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/shot_mpx_3.ogg",
+          "size": 17853
+        },
+        {
+          "path": "sounds/shot_mpx_4.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/shot_mpx_4.ogg",
+          "size": 17622
+        },
+        {
+          "path": "sounds/shot_p90_1.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/shot_p90_1.ogg",
+          "size": 12940
+        },
+        {
+          "path": "sounds/shot_p90_2.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/shot_p90_2.ogg",
+          "size": 12466
+        },
+        {
+          "path": "sounds/shot_p90_3.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/shot_p90_3.ogg",
+          "size": 12145
+        },
+        {
+          "path": "sounds/shot_p90_4.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/shot_p90_4.ogg",
+          "size": 11602
+        },
+        {
+          "path": "sounds/shot_type20_1.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/shot_type20_1.ogg",
+          "size": 16517
+        },
+        {
+          "path": "sounds/shot_type20_2.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/shot_type20_2.ogg",
+          "size": 16634
+        },
+        {
+          "path": "sounds/shot_type20_3.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/shot_type20_3.ogg",
+          "size": 16270
+        },
+        {
+          "path": "sounds/shot_type20_4.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/shot_type20_4.ogg",
+          "size": 16636
+        },
+        {
+          "path": "sounds/shot_ump45_1.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/shot_ump45_1.ogg",
+          "size": 18215
+        },
+        {
+          "path": "sounds/shot_ump45_2.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/shot_ump45_2.ogg",
+          "size": 18211
+        },
+        {
+          "path": "sounds/shot_ump45_3.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/shot_ump45_3.ogg",
+          "size": 17363
+        },
+        {
+          "path": "sounds/shot_ump45_4.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/shot_ump45_4.ogg",
+          "size": 17776
+        },
+        {
+          "path": "sounds/v1_attack_1.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v1_attack_1.ogg",
+          "size": 17779
+        },
+        {
+          "path": "sounds/v1_attack_2.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v1_attack_2.ogg",
+          "size": 10486
+        },
+        {
+          "path": "sounds/v1_attack_3.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v1_attack_3.ogg",
+          "size": 15847
+        },
+        {
+          "path": "sounds/v1_attack_4.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v1_attack_4.ogg",
+          "size": 11878
+        },
+        {
+          "path": "sounds/v1_attack_5.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v1_attack_5.ogg",
+          "size": 17235
+        },
+        {
+          "path": "sounds/v1_attack_6.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v1_attack_6.ogg",
+          "size": 17081
+        },
+        {
+          "path": "sounds/v1_attack_7.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v1_attack_7.ogg",
+          "size": 9791
+        },
+        {
+          "path": "sounds/v1_attack_8.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v1_attack_8.ogg",
+          "size": 15359
+        },
+        {
+          "path": "sounds/v1_contact_1.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v1_contact_1.ogg",
+          "size": 10211
+        },
+        {
+          "path": "sounds/v1_contact_2.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v1_contact_2.ogg",
+          "size": 9366
+        },
+        {
+          "path": "sounds/v1_contact_3.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v1_contact_3.ogg",
+          "size": 11244
+        },
+        {
+          "path": "sounds/v1_contact_4.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v1_contact_4.ogg",
+          "size": 14628
+        },
+        {
+          "path": "sounds/v1_contact_5.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v1_contact_5.ogg",
+          "size": 16881
+        },
+        {
+          "path": "sounds/v1_death_1.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v1_death_1.ogg",
+          "size": 19431
+        },
+        {
+          "path": "sounds/v1_death_2.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v1_death_2.ogg",
+          "size": 9102
+        },
+        {
+          "path": "sounds/v1_death_3.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v1_death_3.ogg",
+          "size": 7309
+        },
+        {
+          "path": "sounds/v1_death_4.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v1_death_4.ogg",
+          "size": 6919
+        },
+        {
+          "path": "sounds/v1_death_5.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v1_death_5.ogg",
+          "size": 10441
+        },
+        {
+          "path": "sounds/v1_grenade_1.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v1_grenade_1.ogg",
+          "size": 10358
+        },
+        {
+          "path": "sounds/v1_grenade_2.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v1_grenade_2.ogg",
+          "size": 11399
+        },
+        {
+          "path": "sounds/v1_grenade_3.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v1_grenade_3.ogg",
+          "size": 12518
+        },
+        {
+          "path": "sounds/v1_hit_1.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v1_hit_1.ogg",
+          "size": 8189
+        },
+        {
+          "path": "sounds/v1_hit_2.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v1_hit_2.ogg",
+          "size": 11003
+        },
+        {
+          "path": "sounds/v1_hit_3.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v1_hit_3.ogg",
+          "size": 11340
+        },
+        {
+          "path": "sounds/v1_hit_4.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v1_hit_4.ogg",
+          "size": 15809
+        },
+        {
+          "path": "sounds/v1_kill_1.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v1_kill_1.ogg",
+          "size": 16615
+        },
+        {
+          "path": "sounds/v1_kill_2.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v1_kill_2.ogg",
+          "size": 16448
+        },
+        {
+          "path": "sounds/v1_kill_3.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v1_kill_3.ogg",
+          "size": 13787
+        },
+        {
+          "path": "sounds/v1_kill_4.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v1_kill_4.ogg",
+          "size": 12722
+        },
+        {
+          "path": "sounds/v1_mandown_1.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v1_mandown_1.ogg",
+          "size": 12040
+        },
+        {
+          "path": "sounds/v1_mandown_2.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v1_mandown_2.ogg",
+          "size": 11827
+        },
+        {
+          "path": "sounds/v1_mandown_3.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v1_mandown_3.ogg",
+          "size": 14806
+        },
+        {
+          "path": "sounds/v1_mandown_4.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v1_mandown_4.ogg",
+          "size": 15236
+        },
+        {
+          "path": "sounds/v1_mandown_5.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v1_mandown_5.ogg",
+          "size": 15154
+        },
+        {
+          "path": "sounds/v1_mandown_6.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v1_mandown_6.ogg",
+          "size": 16251
+        },
+        {
+          "path": "sounds/v1_pain_1.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v1_pain_1.ogg",
+          "size": 6887
+        },
+        {
+          "path": "sounds/v1_pain_2.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v1_pain_2.ogg",
+          "size": 6562
+        },
+        {
+          "path": "sounds/v1_pain_3.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v1_pain_3.ogg",
+          "size": 7269
+        },
+        {
+          "path": "sounds/v1_pain_4.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v1_pain_4.ogg",
+          "size": 7641
+        },
+        {
+          "path": "sounds/v1_pain_5.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v1_pain_5.ogg",
+          "size": 9731
+        },
+        {
+          "path": "sounds/v1_pain_6.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v1_pain_6.ogg",
+          "size": 7417
+        },
+        {
+          "path": "sounds/v1_push_1.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v1_push_1.ogg",
+          "size": 13543
+        },
+        {
+          "path": "sounds/v1_push_2.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v1_push_2.ogg",
+          "size": 12063
+        },
+        {
+          "path": "sounds/v1_push_3.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v1_push_3.ogg",
+          "size": 11936
+        },
+        {
+          "path": "sounds/v1_push_4.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v1_push_4.ogg",
+          "size": 13957
+        },
+        {
+          "path": "sounds/v1_push_5.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v1_push_5.ogg",
+          "size": 9350
+        },
+        {
+          "path": "sounds/v1_reload_1.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v1_reload_1.ogg",
+          "size": 9192
+        },
+        {
+          "path": "sounds/v1_reload_2.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v1_reload_2.ogg",
+          "size": 14200
+        },
+        {
+          "path": "sounds/v1_reload_3.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v1_reload_3.ogg",
+          "size": 8331
+        },
+        {
+          "path": "sounds/v1_wave_1.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v1_wave_1.ogg",
+          "size": 11849
+        },
+        {
+          "path": "sounds/v1_wave_2.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v1_wave_2.ogg",
+          "size": 13580
+        },
+        {
+          "path": "sounds/v1_wave_3.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v1_wave_3.ogg",
+          "size": 17631
+        },
+        {
+          "path": "sounds/v1_wave_4.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v1_wave_4.ogg",
+          "size": 12564
+        },
+        {
+          "path": "sounds/v2_attack_1.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v2_attack_1.ogg",
+          "size": 17993
+        },
+        {
+          "path": "sounds/v2_attack_2.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v2_attack_2.ogg",
+          "size": 12050
+        },
+        {
+          "path": "sounds/v2_attack_3.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v2_attack_3.ogg",
+          "size": 10820
+        },
+        {
+          "path": "sounds/v2_attack_4.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v2_attack_4.ogg",
+          "size": 11728
+        },
+        {
+          "path": "sounds/v2_attack_5.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v2_attack_5.ogg",
+          "size": 15812
+        },
+        {
+          "path": "sounds/v2_attack_6.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v2_attack_6.ogg",
+          "size": 12253
+        },
+        {
+          "path": "sounds/v2_attack_7.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v2_attack_7.ogg",
+          "size": 18835
+        },
+        {
+          "path": "sounds/v2_attack_8.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v2_attack_8.ogg",
+          "size": 10478
+        },
+        {
+          "path": "sounds/v2_contact_1.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v2_contact_1.ogg",
+          "size": 9688
+        },
+        {
+          "path": "sounds/v2_contact_2.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v2_contact_2.ogg",
+          "size": 12912
+        },
+        {
+          "path": "sounds/v2_contact_3.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v2_contact_3.ogg",
+          "size": 12428
+        },
+        {
+          "path": "sounds/v2_contact_4.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v2_contact_4.ogg",
+          "size": 10768
+        },
+        {
+          "path": "sounds/v2_contact_5.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v2_contact_5.ogg",
+          "size": 17545
+        },
+        {
+          "path": "sounds/v2_death_1.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v2_death_1.ogg",
+          "size": 19694
+        },
+        {
+          "path": "sounds/v2_death_2.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v2_death_2.ogg",
+          "size": 19347
+        },
+        {
+          "path": "sounds/v2_death_3.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v2_death_3.ogg",
+          "size": 20220
+        },
+        {
+          "path": "sounds/v2_death_4.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v2_death_4.ogg",
+          "size": 20246
+        },
+        {
+          "path": "sounds/v2_death_5.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v2_death_5.ogg",
+          "size": 20337
+        },
+        {
+          "path": "sounds/v2_grenade_1.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v2_grenade_1.ogg",
+          "size": 8926
+        },
+        {
+          "path": "sounds/v2_grenade_2.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v2_grenade_2.ogg",
+          "size": 12812
+        },
+        {
+          "path": "sounds/v2_grenade_3.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v2_grenade_3.ogg",
+          "size": 15177
+        },
+        {
+          "path": "sounds/v2_hit_1.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v2_hit_1.ogg",
+          "size": 10303
+        },
+        {
+          "path": "sounds/v2_hit_2.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v2_hit_2.ogg",
+          "size": 7862
+        },
+        {
+          "path": "sounds/v2_hit_3.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v2_hit_3.ogg",
+          "size": 10616
+        },
+        {
+          "path": "sounds/v2_hit_4.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v2_hit_4.ogg",
+          "size": 16275
+        },
+        {
+          "path": "sounds/v2_kill_1.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v2_kill_1.ogg",
+          "size": 11798
+        },
+        {
+          "path": "sounds/v2_kill_2.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v2_kill_2.ogg",
+          "size": 15062
+        },
+        {
+          "path": "sounds/v2_kill_3.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v2_kill_3.ogg",
+          "size": 14326
+        },
+        {
+          "path": "sounds/v2_kill_4.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v2_kill_4.ogg",
+          "size": 12604
+        },
+        {
+          "path": "sounds/v2_mandown_1.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v2_mandown_1.ogg",
+          "size": 12176
+        },
+        {
+          "path": "sounds/v2_mandown_2.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v2_mandown_2.ogg",
+          "size": 11528
+        },
+        {
+          "path": "sounds/v2_mandown_3.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v2_mandown_3.ogg",
+          "size": 15702
+        },
+        {
+          "path": "sounds/v2_mandown_4.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v2_mandown_4.ogg",
+          "size": 14744
+        },
+        {
+          "path": "sounds/v2_mandown_5.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v2_mandown_5.ogg",
+          "size": 15637
+        },
+        {
+          "path": "sounds/v2_mandown_6.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v2_mandown_6.ogg",
+          "size": 13996
+        },
+        {
+          "path": "sounds/v2_pain_1.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v2_pain_1.ogg",
+          "size": 7613
+        },
+        {
+          "path": "sounds/v2_pain_2.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v2_pain_2.ogg",
+          "size": 9796
+        },
+        {
+          "path": "sounds/v2_pain_3.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v2_pain_3.ogg",
+          "size": 6964
+        },
+        {
+          "path": "sounds/v2_pain_4.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v2_pain_4.ogg",
+          "size": 6532
+        },
+        {
+          "path": "sounds/v2_pain_5.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v2_pain_5.ogg",
+          "size": 5886
+        },
+        {
+          "path": "sounds/v2_pain_6.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v2_pain_6.ogg",
+          "size": 8218
+        },
+        {
+          "path": "sounds/v2_push_1.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v2_push_1.ogg",
+          "size": 9420
+        },
+        {
+          "path": "sounds/v2_push_2.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v2_push_2.ogg",
+          "size": 12404
+        },
+        {
+          "path": "sounds/v2_push_3.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v2_push_3.ogg",
+          "size": 11362
+        },
+        {
+          "path": "sounds/v2_push_4.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v2_push_4.ogg",
+          "size": 13349
+        },
+        {
+          "path": "sounds/v2_push_5.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v2_push_5.ogg",
+          "size": 11467
+        },
+        {
+          "path": "sounds/v2_push_6.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v2_push_6.ogg",
+          "size": 10067
+        },
+        {
+          "path": "sounds/v2_reload_1.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v2_reload_1.ogg",
+          "size": 10896
+        },
+        {
+          "path": "sounds/v2_reload_2.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v2_reload_2.ogg",
+          "size": 10932
+        },
+        {
+          "path": "sounds/v2_reload_3.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v2_reload_3.ogg",
+          "size": 14292
+        },
+        {
+          "path": "sounds/v2_reload_4.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v2_reload_4.ogg",
+          "size": 15825
+        },
+        {
+          "path": "sounds/v2_wave_1.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v2_wave_1.ogg",
+          "size": 11729
+        },
+        {
+          "path": "sounds/v2_wave_2.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v2_wave_2.ogg",
+          "size": 13971
+        },
+        {
+          "path": "sounds/v2_wave_3.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v2_wave_3.ogg",
+          "size": 16933
+        },
+        {
+          "path": "sounds/v2_wave_4.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v2_wave_4.ogg",
+          "size": 13057
+        },
+        {
+          "path": "sounds/v3_attack_1.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v3_attack_1.ogg",
+          "size": 11715
+        },
+        {
+          "path": "sounds/v3_attack_10.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v3_attack_10.ogg",
+          "size": 23863
+        },
+        {
+          "path": "sounds/v3_attack_11.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v3_attack_11.ogg",
+          "size": 20435
+        },
+        {
+          "path": "sounds/v3_attack_2.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v3_attack_2.ogg",
+          "size": 19413
+        },
+        {
+          "path": "sounds/v3_attack_3.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v3_attack_3.ogg",
+          "size": 11135
+        },
+        {
+          "path": "sounds/v3_attack_4.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v3_attack_4.ogg",
+          "size": 12094
+        },
+        {
+          "path": "sounds/v3_attack_5.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v3_attack_5.ogg",
+          "size": 8318
+        },
+        {
+          "path": "sounds/v3_attack_6.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v3_attack_6.ogg",
+          "size": 14198
+        },
+        {
+          "path": "sounds/v3_attack_7.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v3_attack_7.ogg",
+          "size": 13202
+        },
+        {
+          "path": "sounds/v3_attack_8.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v3_attack_8.ogg",
+          "size": 15279
+        },
+        {
+          "path": "sounds/v3_attack_9.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v3_attack_9.ogg",
+          "size": 14597
+        },
+        {
+          "path": "sounds/v3_contact_1.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v3_contact_1.ogg",
+          "size": 7982
+        },
+        {
+          "path": "sounds/v3_contact_2.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v3_contact_2.ogg",
+          "size": 10519
+        },
+        {
+          "path": "sounds/v3_contact_3.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v3_contact_3.ogg",
+          "size": 11123
+        },
+        {
+          "path": "sounds/v3_contact_4.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v3_contact_4.ogg",
+          "size": 11266
+        },
+        {
+          "path": "sounds/v3_contact_5.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v3_contact_5.ogg",
+          "size": 10261
+        },
+        {
+          "path": "sounds/v3_death_1.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v3_death_1.ogg",
+          "size": 14156
+        },
+        {
+          "path": "sounds/v3_death_2.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v3_death_2.ogg",
+          "size": 9042
+        },
+        {
+          "path": "sounds/v3_death_3.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v3_death_3.ogg",
+          "size": 8299
+        },
+        {
+          "path": "sounds/v3_death_4.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v3_death_4.ogg",
+          "size": 12448
+        },
+        {
+          "path": "sounds/v3_death_5.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v3_death_5.ogg",
+          "size": 11852
+        },
+        {
+          "path": "sounds/v3_grenade_1.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v3_grenade_1.ogg",
+          "size": 8118
+        },
+        {
+          "path": "sounds/v3_grenade_2.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v3_grenade_2.ogg",
+          "size": 14256
+        },
+        {
+          "path": "sounds/v3_grenade_3.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v3_grenade_3.ogg",
+          "size": 11706
+        },
+        {
+          "path": "sounds/v3_hit_1.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v3_hit_1.ogg",
+          "size": 7600
+        },
+        {
+          "path": "sounds/v3_hit_2.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v3_hit_2.ogg",
+          "size": 9240
+        },
+        {
+          "path": "sounds/v3_hit_3.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v3_hit_3.ogg",
+          "size": 16185
+        },
+        {
+          "path": "sounds/v3_hit_4.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v3_hit_4.ogg",
+          "size": 7264
+        },
+        {
+          "path": "sounds/v3_hit_5.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v3_hit_5.ogg",
+          "size": 16551
+        },
+        {
+          "path": "sounds/v3_kill_1.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v3_kill_1.ogg",
+          "size": 9657
+        },
+        {
+          "path": "sounds/v3_kill_2.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v3_kill_2.ogg",
+          "size": 8977
+        },
+        {
+          "path": "sounds/v3_kill_3.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v3_kill_3.ogg",
+          "size": 14543
+        },
+        {
+          "path": "sounds/v3_kill_4.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v3_kill_4.ogg",
+          "size": 10767
+        },
+        {
+          "path": "sounds/v3_mandown_1.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v3_mandown_1.ogg",
+          "size": 13416
+        },
+        {
+          "path": "sounds/v3_mandown_2.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v3_mandown_2.ogg",
+          "size": 8604
+        },
+        {
+          "path": "sounds/v3_mandown_3.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v3_mandown_3.ogg",
+          "size": 18397
+        },
+        {
+          "path": "sounds/v3_mandown_4.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v3_mandown_4.ogg",
+          "size": 18837
+        },
+        {
+          "path": "sounds/v3_mandown_5.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v3_mandown_5.ogg",
+          "size": 18905
+        },
+        {
+          "path": "sounds/v3_pain_1.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v3_pain_1.ogg",
+          "size": 6902
+        },
+        {
+          "path": "sounds/v3_pain_2.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v3_pain_2.ogg",
+          "size": 6417
+        },
+        {
+          "path": "sounds/v3_pain_3.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v3_pain_3.ogg",
+          "size": 6561
+        },
+        {
+          "path": "sounds/v3_pain_4.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v3_pain_4.ogg",
+          "size": 6572
+        },
+        {
+          "path": "sounds/v3_pain_5.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v3_pain_5.ogg",
+          "size": 6665
+        },
+        {
+          "path": "sounds/v3_pain_6.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v3_pain_6.ogg",
+          "size": 6347
+        },
+        {
+          "path": "sounds/v3_push_1.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v3_push_1.ogg",
+          "size": 10639
+        },
+        {
+          "path": "sounds/v3_push_2.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v3_push_2.ogg",
+          "size": 13530
+        },
+        {
+          "path": "sounds/v3_push_3.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v3_push_3.ogg",
+          "size": 14961
+        },
+        {
+          "path": "sounds/v3_push_4.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v3_push_4.ogg",
+          "size": 15405
+        },
+        {
+          "path": "sounds/v3_push_5.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v3_push_5.ogg",
+          "size": 11963
+        },
+        {
+          "path": "sounds/v3_reload_1.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v3_reload_1.ogg",
+          "size": 8369
+        },
+        {
+          "path": "sounds/v3_reload_2.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v3_reload_2.ogg",
+          "size": 11121
+        },
+        {
+          "path": "sounds/v3_reload_3.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v3_reload_3.ogg",
+          "size": 12378
+        },
+        {
+          "path": "sounds/v3_reload_4.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v3_reload_4.ogg",
+          "size": 13402
+        },
+        {
+          "path": "sounds/v3_wave_1.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v3_wave_1.ogg",
+          "size": 12260
+        },
+        {
+          "path": "sounds/v3_wave_2.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v3_wave_2.ogg",
+          "size": 11544
+        },
+        {
+          "path": "sounds/v3_wave_3.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v3_wave_3.ogg",
+          "size": 21520
+        },
+        {
+          "path": "sounds/v3_wave_4.ogg",
+          "repo_path": "mods/sealed_bunker/sounds/v3_wave_4.ogg",
+          "size": 12361
+        }
+      ],
+      "game_version": "1.920.1.2+",
+      "icon": "icon.png"
     }
   ]
 }

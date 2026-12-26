@@ -2180,7 +2180,7 @@ local function drawChrome(g, m, U, mx, my, mw, mh, lang, T, fTitle, onClose)
     addText(g, T.title, mx + 22 * U, hdrY - 5 * U, 21 * U, {
         font = fTitle, color = CREAM, ax = 0, ay = 0.5, maxW = mw - 150 * U, m = m,
     })
-    addText(g, T.subtitle .. "  •  " .. T.tier .. " " .. state.tier .. "/2", mx + 22 * U, hdrY + 13 * U, 10.5 * U, {
+    addText(g, T.line or (T.subtitle .. "  •  " .. T.tier .. " " .. state.tier .. "/2"), mx + 22 * U, hdrY + 13 * U, 10.5 * U, {
         font = fTitle, color = { 0.86, 0.74, 0.52 }, ax = 0, ay = 0.5, maxW = mw - 150 * U, m = m,
     })
 
@@ -3207,6 +3207,14 @@ local function installCampHooks()
         hookInterfaceLifecycle(_G.main.interface)
     end
 end
+
+-- The building blocks of the manager window, shared with ui_kit.lua.
+CF.widgets = {
+    metrics = getViewportMetrics, safeFont = safeFont, playSound = playSound, addText = addText, drawRect = drawRect, drawImg = drawImg,
+    addButton = addButton, drawChrome = drawChrome, own = own, drop = drop, release = releaseControls,
+    shield = function() spawnMgrShield(mgrLastTouch) end,
+    colors = { ink = INK, cream = CREAM, mute = MUTE, good = GOOD, bad = BAD, leather = LEATHER, panel = PANEL_BG },
+}
 
 installCampHooks()
 return CF

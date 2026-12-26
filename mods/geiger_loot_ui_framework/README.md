@@ -1,6 +1,13 @@
-# Geiger UI Framework 2.1.1 (`id: geiger_loot_ui_framework`)
+# Geiger UI Framework 2.2.0 (`id: geiger_loot_ui_framework`)
 
 Import and enable `geiger_loot_ui_framework.zip` in **Geiger Launcher** (PC) or **Geiger Mod Loader** (Android). The mod keeps ID `"geiger_loot_ui_framework"` for full compatibility with existing mods while expanding into the unified **Geiger UI Framework** for ModLoader 3.2+. Restart the game after changing enabled mods.
+
+## 2.2.0: windows for other mods (`FW.ui`)
+
+- New `ui_kit.lua`: paper windows, buttons, item cards and scrolling grids in the look of the camp plot manager.
+- Grids scroll by drag, bar or mouse wheel, draw rows only when they come near, and keep their place when a window is redrawn.
+- While a kit window is open, the wheel does not zoom the map behind it.
+- Nothing changes for mods that already use the framework.
 
 ## 2.1.1: Android touch fix, full-size camp, free Crack and read slots
 
@@ -41,6 +48,24 @@ Declare dependency cleanly (ID stays `geiger_loot_ui_framework` for backwards co
 ```json
 "dependencies": [{ "id": "geiger_loot_ui_framework", "min_version": "2.1.0", "optional": true }]
 ```
+
+### Drawing a window with the kit (`geiger_ui_kit`)
+
+```lua
+local ui = ModAPI.getFramework("geiger_ui_kit", "2.2.0")
+local win = ui.open({ id = "my_window", w = 860, h = 560, title = "Supplies", line = "What is left", onClose = function() end })
+local b, U = win.body, win.U -- the free area in pixels; one unit is 1/720 of the short screen side
+ui.text(win, "Pick one", b.x, b.y + 10 * U, 18, { max = b.w })
+ui.grid(win, { key = "items", x = b.x, y = b.y + 30 * U, w = b.w, h = b.h - 100 * U, count = #items, cols = 6, cellH = 110 * U,
+    draw = function(parent, i, cx, cy, w, h)
+        ui.card(win, { parent = parent, cx = cx, cy = cy, w = w, h = h, image = items[i].image, name = items[i].name, qty = "x3" })
+    end,
+    onTap = function(i) choose(items[i]) end })
+ui.button(win, b.x + b.w / 2, b.y + b.h - 28 * U, 300 * U, 52 * U, "TAKE", "green", function() ui.close(win) end)
+```
+
+Positions and sizes are pixels, font sizes are units. Opening the same `id` again redraws the window in place. Also there: `ui.layer(id)` for a strip without a frame,
+`ui.section`, `ui.box`, `ui.image`, `ui.isOpen(id)`, `ui.metrics()`, `ui.font("title" | "mono" | "body")`, `ui.COLORS` and `ui.setWheel(id, fn)` for a mod's own wheel use while no window is open.
 
 ### Registering a Modded Camp Workbench (`GeigerCampFramework.registerBench`)
 ```lua
