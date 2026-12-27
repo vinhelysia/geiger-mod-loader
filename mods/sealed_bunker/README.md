@@ -1,4 +1,4 @@
-# Sealed Bunker (`sealed_bunker` v0.6.0)
+# Sealed Bunker (`sealed_bunker` v0.7.0)
 
 An endgame dive into sealed Soviet bunkers in the far east of the map, for Day R Survival `1.920.1.2+` with ModLoader v4.0 (PC and Android). Needs **Geiger UI Framework 2.2.0** or newer.
 
@@ -57,11 +57,30 @@ From B10 down, the operatives throw grenades instead of shooting. A room's team 
 
 Gas alone never kills you and always leaves 1 AP for a step. The range penalty is for firearms. A companion in the cloud aims worse but is not hurt. The entry window shows what your mask is good for before you go down.
 
+## Gear of the fallen
+When a room on B10-B12 is clear, every operative who fell there leaves his gear on the floor where he dropped. Tap it to pick it up. It makes little noise (5% of the alarm bar).
+
+- **Rounds:** always, enough for three to five attacks with his gun, and never fewer than four. If one of the guns you brought fires them, they go straight into your ammo pack. If not, they go into the crate.
+- **Guns:** 15 of 100 still work, and the commander's Mk 16 always does. They go into the crate, already 30 to 65% worn, and are yours once you ride up. The extraction bonus does not multiply guns.
+
+| Rounds | Guns |
+|---|---|
+| 5.56x45mm NATO | Mk 16, HK 416A5, Type 20, AUG A3, M4A1, MCX |
+| 7.62x51mm NATO | SR-25, RSASS, M1A, M60E6 |
+| 9x19mm NATO | MP9-N, MP5, MPX |
+| .45 ACP | UMP 45 |
+| 5.7x28mm | P90 |
+| 4.6x30mm | MP7A1 |
+
+All 16 are ordinary weapons that work anywhere on the map, need 76 to 96 weapon skill and can be repaired or sold. They cannot be crafted or bought. The suppressed ones give the target no counterattack.
+
+The rounds are the same items as in the NATO & US Arsenal and the caliber mods. With one of those installed you can also craft and buy them, and the guns drop spent cases. Without them, the bunker is the only source, and 4.6x30mm comes only from here in any case.
+
 ## Save safety
-The mod adds no inventory items, so removing it leaves nothing broken in the save. Only the deepest cleared lift is stored. A run in progress is not saved: closing the game mid-run loses the crate and keeps the gear.
+Looted guns and rounds are inventory items of this mod: sell or drop them before you remove it. Only the deepest cleared lift is stored. A run in progress is not saved: closing the game mid-run loses the crate and keeps the gear.
 
 ## Files
-`sb_data.lua` tables and texts (English, Vietnamese), `sb_run.lua` run rules, `sb_battle.lua` battle hooks, `sb_board.lua` room picture and camera, `sb_ui.lua` windows and status strip, `sb_voice.lua` gunshots and radio calls, `sb_gas.lua` frag grenades, flashbangs and tear gas.
+`sb_data.lua` tables and texts (English, Vietnamese), `sb_run.lua` run rules, `sb_battle.lua` battle hooks, `sb_board.lua` room picture and camera, `sb_ui.lua` windows and status strip, `sb_voice.lua` gunshots and radio calls, `sb_loot.lua` guns and rounds of the fallen, `sb_gas.lua` frag grenades, flashbangs and tear gas.
 
 ## Credits
 Operative voices, gunshots, coughs and grenade sounds (`sounds/`; the gas hiss and the ringing are made for this mod): Escape from Tarkov, © Battlestate Games, used with permission.

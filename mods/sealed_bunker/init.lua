@@ -42,6 +42,7 @@ ctx.run = loadPart("sb_run.lua", ctx)
 ctx.battle = loadPart("sb_battle.lua", ctx)
 ctx.voice = loadPart("sb_voice.lua", ctx)
 ctx.gas = loadPart("sb_gas.lua", ctx)
+ctx.loot = loadPart("sb_loot.lua", ctx)
 ctx.board = loadPart("sb_board.lua", ctx)
 ctx.ui = loadPart("sb_ui.lua", ctx)
 local B, UI = ctx.battle, ctx.ui
@@ -53,6 +54,7 @@ ModAPI.appendUniqueById("lib.battle.obj_list.terrain_list", D.newTerrain(1))
 ModAPI.appendUniqueById("lib.battle.obj_list.effect_list", D.newEffects())
 ModAPI.appendUniqueById("lib.battle.obj_list.weapon_human_list", D.newGuns())
 ModAPI.appendUniqueById("lib.battle.obj_list.unit_gen_human_list", D.newUnits())
+ctx.loot.register(MOD_ID)
 
 local blank = {}
 for x = 1, D.COLS do
@@ -123,4 +125,4 @@ ModAPI.onModule("lib.random_event.random_event_logic", function(module)
     end
 end)
 
-if type(ModAPI.provide) == "function" then ModAPI.provide(MOD_ID, "0.6.0", ctx) end
+if type(ModAPI.provide) == "function" then ModAPI.provide(MOD_ID, "0.7.0", ctx) end

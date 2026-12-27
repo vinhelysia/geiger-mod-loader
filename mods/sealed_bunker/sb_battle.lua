@@ -144,6 +144,7 @@ local function swap(cell) -- replaces a prop with its "used" version, on the boa
     end
     return new
 end
+B.swap = swap
 
 local function refresh(h)
     local b = main.battle
@@ -201,7 +202,7 @@ local function walk(h, cell, fn) -- any distance, no AP, at double pace; only us
 end
 
 local function goTo(h, cell, fn)
-    if near(h, cell) then return fn() end
+    if near(h, cell) or h.x == cell.x and h.y == cell.y then return fn() end
     local best, cost
     for _, d in ipairs({ { 0, 1 }, { -1, 0 }, { 1, 0 }, { 0, -1 } }) do
         local c = main.battle:getCell(cell.x + d[1], cell.y + d[2])
@@ -266,8 +267,14 @@ function B.search(h, cell)
     local run, box = B.run, D.boxOf(cell.objId)
     if not run or run.phase ~= "loot" or not box then return end
     sound("search")
+    local gear = cell.sbGear
     swap(cell)
-    if box == "ammo" then
+    if box == "drop" then
+        local got, round, n = ctx.loot.take(run, gear)
+        if round then addAmmo(round, n) end
+        local text = got[1] and T("got", lootText(got))
+        say(round and (text and text .. ". " or "") .. T("ammo_got", n) or text)
+    elseif box == "ammo" then
         local id, n = R.rollAmmo(run)
         if id then
             addAmmo(id, n)
@@ -494,7 +501,14 @@ function B.finish(how)
     B.busy = true
     local res = { how = how, floor = run.floor, bonus = R.streak(run), items = R.payout(run), lost = R.crateCount(run) }
     if how == "banked" then
-        for _, it in ipairs(res.items) do main.inventory.add({ id = it[1], quantity = it[2], notDrop = true }) end
+        for _, it in ipairs(res.items) do
+            local worn = run.worn[it[1]]
+            if worn then
+                for _, wear in ipairs(worn) do main.inventory.add({ id = it[1], quantity = 1, notDrop = true, depreciation = wear }) end
+            else
+                main.inventory.add({ id = it[1], quantity = it[2], notDrop = true })
+            end
+        end
     else
         guard("return ammo", returnFoundAmmo)
     end
@@ -546,6 +560,7 @@ local function onClear()
         if not (B.run == run and run.phase == "loot" and h) then return end
         ctx.board.redLight(false)
         ctx.gas.calm()
+        guard("fallen gear", ctx.loot.scatter)
         freeTurn(h)
         say(T(run.kind == "lift" and "lift_clear" or "clear"))
         if opened then after(1800, "entry text", function() if inRoom() then say(T("unlocked", opened)) end end) end
@@ -636,7 +651,7 @@ function B.install()
             local h, cell = b:getCurrentUnitObj(), b:getCell(args.cellX, args.cellY)
             if B.leaving or ctx.ui.isBlocking() then return end
             local free = B.run.phase == "loot" -- then a tap walks in every mode, also with a weapon in hand
-            if h and h.isHero and h.isControlPlayer and (free or h.isMove) and not h.isDead and cell and not cell.unitId and tapped(h, cell) then return end
+            if h and h.isHero and h.isControlPlayer and (free or h.isMove) and not h.isDead and cell and (not cell.unitId or free and cell.unitId == h.id and cell.sbGear) and tapped(h, cell) then return end
         end
         local res = orig(self, args)
         if inRoom() then ctx.ui.updateHud() end

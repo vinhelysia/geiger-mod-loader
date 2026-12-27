@@ -35,7 +35,7 @@ end
 function R.new(a)
     local run = {
         floor = a.floor or 1, startFloor = a.floor or 1, sector = 0, kind = nil, phase = "enter", alarm = 0, waves = 0,
-        crate = {}, crateOrder = {}, weapons = a.weapons or {}, ammo = a.ammo or {}, ammoUse = a.ammoUse or {}, found = {}, allyId = a.allyId,
+        crate = {}, crateOrder = {}, weapons = a.weapons or {}, ammo = a.ammo or {}, ammoUse = a.ammoUse or {}, found = {}, worn = {}, allyId = a.allyId,
         cleared = 0, lastLayout = 0,
     }
     R.enter(run, "storage")
@@ -271,7 +271,7 @@ function R.payout(run) -- { {id, quantity}, ... } with the bonus for floors clea
     local out, k = {}, 1 + R.streak(run)
     for _, id in ipairs(run.crateOrder) do
         local q = run.crate[id]
-        out[#out + 1] = { id, math.max(q, math.floor(q * k + 0.5)) }
+        out[#out + 1] = { id, run.worn[id] and q or math.max(q, math.floor(q * k + 0.5)) } -- no bonus guns: each one is a real find
     end
     return out
 end

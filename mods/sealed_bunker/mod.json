@@ -1,11 +1,11 @@
 {
   "id": "sealed_bunker",
   "name": "Sealed Bunker",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "author": "VinhElysia",
   "icon": "icon.png",
   "game_version": "1.920.1.2+",
-  "description": "An endgame dive into sealed deep bunkers, with nine entrances scattered between the endgame cities from Tyumen to Vladivostok. Only your worn armor, three weapons, their ammunition and one companion go down. Clear a sector, search it before the alarm fills, then pick the next door by what stands behind it. Every third floor has a lift: bank the crate or go deeper. The bottom floors belong to the Unknown Operatives, with their own voices, 16 modern guns, M67 frag grenades, M7290 flashbangs that stun and CS gas that only a full-face gas mask stops. Needs Geiger UI Framework 2.2.0.",
+  "description": "An endgame dive into sealed deep bunkers, with nine entrances scattered between the endgame cities from Tyumen to Vladivostok. Only your worn armor, three weapons, their ammunition and one companion go down. Clear a sector, search it before the alarm fills, then pick the next door by what stands behind it. Every third floor has a lift: bank the crate or go deeper. The bottom floors belong to the Unknown Operatives, with their own voices, 16 modern guns you can loot along with their ammunition, M67 frag grenades, M7290 flashbangs that stun and CS gas that only a full-face gas mask stops. Needs Geiger UI Framework 2.2.0.",
   "dependencies": [
     {
       "id": "geiger_loot_ui_framework",

@@ -18010,9 +18010,9 @@
     {
       "id": "sealed_bunker",
       "name": "Sealed Bunker",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "author": "VinhElysia",
-      "description": "An endgame dive into sealed deep bunkers, with nine entrances scattered between the endgame cities from Tyumen to Vladivostok. Only your worn armor, three weapons, their ammunition and one companion go down. Clear a sector, search it before the alarm fills, then pick the next door by what stands behind it. Every third floor has a lift: bank the crate or go deeper. The bottom floors belong to the Unknown Operatives, with their own voices, 16 modern guns, M67 frag grenades, M7290 flashbangs that stun and CS gas that only a full-face gas mask stops. Needs Geiger UI Framework 2.2.0.",
+      "description": "An endgame dive into sealed deep bunkers, with nine entrances scattered between the endgame cities from Tyumen to Vladivostok. Only your worn armor, three weapons, their ammunition and one companion go down. Clear a sector, search it before the alarm fills, then pick the next door by what stands behind it. Every third floor has a lift: bank the crate or go deeper. The bottom floors belong to the Unknown Operatives, with their own voices, 16 modern guns you can loot along with their ammunition, M67 frag grenades, M7290 flashbangs that stun and CS gas that only a full-face gas mask stops. Needs Geiger UI Framework 2.2.0.",
       "kind": "folder",
       "entry": "init.lua",
       "dependencies": [
@@ -18021,15 +18021,155 @@
           "min_version": "2.2.0"
         }
       ],
-      "total_bytes": 8086545,
+      "total_bytes": 9006431,
       "zip_path": "mod_packages/sealed_bunker.zip",
-      "zip_size": 8052368,
-      "zip_sha256": "7326323928bdb713347dc91f7c5b48e388ab4b1d829c218d115dffcff2a6523e",
+      "zip_size": 8969746,
+      "zip_sha256": "a2e22c408c880e2e3d79dee8ae45b1cf68829c5e4d816bf600f5b33f4bb6bf1a",
       "files": [
         {
           "path": "README.md",
           "repo_path": "mods/sealed_bunker/README.md",
-          "size": 5522
+          "size": 6893
+        },
+        {
+          "path": "assets/ammo_45.png",
+          "repo_path": "mods/sealed_bunker/assets/ammo_45.png",
+          "size": 26079
+        },
+        {
+          "path": "assets/ammo_46.png",
+          "repo_path": "mods/sealed_bunker/assets/ammo_46.png",
+          "size": 18701
+        },
+        {
+          "path": "assets/ammo_556.png",
+          "repo_path": "mods/sealed_bunker/assets/ammo_556.png",
+          "size": 16664
+        },
+        {
+          "path": "assets/ammo_57.png",
+          "repo_path": "mods/sealed_bunker/assets/ammo_57.png",
+          "size": 18010
+        },
+        {
+          "path": "assets/ammo_762.png",
+          "repo_path": "mods/sealed_bunker/assets/ammo_762.png",
+          "size": 16826
+        },
+        {
+          "path": "assets/ammo_9x19.png",
+          "repo_path": "mods/sealed_bunker/assets/ammo_9x19.png",
+          "size": 24165
+        },
+        {
+          "path": "assets/drop_a45.png",
+          "repo_path": "mods/sealed_bunker/assets/drop_a45.png",
+          "size": 17714
+        },
+        {
+          "path": "assets/drop_a46.png",
+          "repo_path": "mods/sealed_bunker/assets/drop_a46.png",
+          "size": 13843
+        },
+        {
+          "path": "assets/drop_a556.png",
+          "repo_path": "mods/sealed_bunker/assets/drop_a556.png",
+          "size": 14452
+        },
+        {
+          "path": "assets/drop_a57.png",
+          "repo_path": "mods/sealed_bunker/assets/drop_a57.png",
+          "size": 14522
+        },
+        {
+          "path": "assets/drop_a762.png",
+          "repo_path": "mods/sealed_bunker/assets/drop_a762.png",
+          "size": 14694
+        },
+        {
+          "path": "assets/drop_a9x19.png",
+          "repo_path": "mods/sealed_bunker/assets/drop_a9x19.png",
+          "size": 16519
+        },
+        {
+          "path": "assets/drop_aug_a3.png",
+          "repo_path": "mods/sealed_bunker/assets/drop_aug_a3.png",
+          "size": 22619
+        },
+        {
+          "path": "assets/drop_hk416a5.png",
+          "repo_path": "mods/sealed_bunker/assets/drop_hk416a5.png",
+          "size": 22981
+        },
+        {
+          "path": "assets/drop_m1a.png",
+          "repo_path": "mods/sealed_bunker/assets/drop_m1a.png",
+          "size": 19399
+        },
+        {
+          "path": "assets/drop_m4a1.png",
+          "repo_path": "mods/sealed_bunker/assets/drop_m4a1.png",
+          "size": 24920
+        },
+        {
+          "path": "assets/drop_m60e6.png",
+          "repo_path": "mods/sealed_bunker/assets/drop_m60e6.png",
+          "size": 20869
+        },
+        {
+          "path": "assets/drop_mcx.png",
+          "repo_path": "mods/sealed_bunker/assets/drop_mcx.png",
+          "size": 21687
+        },
+        {
+          "path": "assets/drop_mk16.png",
+          "repo_path": "mods/sealed_bunker/assets/drop_mk16.png",
+          "size": 23830
+        },
+        {
+          "path": "assets/drop_mp5.png",
+          "repo_path": "mods/sealed_bunker/assets/drop_mp5.png",
+          "size": 25038
+        },
+        {
+          "path": "assets/drop_mp7a1.png",
+          "repo_path": "mods/sealed_bunker/assets/drop_mp7a1.png",
+          "size": 20519
+        },
+        {
+          "path": "assets/drop_mp9n.png",
+          "repo_path": "mods/sealed_bunker/assets/drop_mp9n.png",
+          "size": 21004
+        },
+        {
+          "path": "assets/drop_mpx.png",
+          "repo_path": "mods/sealed_bunker/assets/drop_mpx.png",
+          "size": 23478
+        },
+        {
+          "path": "assets/drop_p90.png",
+          "repo_path": "mods/sealed_bunker/assets/drop_p90.png",
+          "size": 25320
+        },
+        {
+          "path": "assets/drop_rsass.png",
+          "repo_path": "mods/sealed_bunker/assets/drop_rsass.png",
+          "size": 19230
+        },
+        {
+          "path": "assets/drop_sr25.png",
+          "repo_path": "mods/sealed_bunker/assets/drop_sr25.png",
+          "size": 20930
+        },
+        {
+          "path": "assets/drop_type20.png",
+          "repo_path": "mods/sealed_bunker/assets/drop_type20.png",
+          "size": 23069
+        },
+        {
+          "path": "assets/drop_ump45.png",
+          "repo_path": "mods/sealed_bunker/assets/drop_ump45.png",
+          "size": 24005
         },
         {
           "path": "assets/entrance.png",
@@ -18197,6 +18337,86 @@
           "size": 4022
         },
         {
+          "path": "assets/item_aug_a3.png",
+          "repo_path": "mods/sealed_bunker/assets/item_aug_a3.png",
+          "size": 20548
+        },
+        {
+          "path": "assets/item_hk416a5.png",
+          "repo_path": "mods/sealed_bunker/assets/item_hk416a5.png",
+          "size": 22153
+        },
+        {
+          "path": "assets/item_m1a.png",
+          "repo_path": "mods/sealed_bunker/assets/item_m1a.png",
+          "size": 16803
+        },
+        {
+          "path": "assets/item_m4a1.png",
+          "repo_path": "mods/sealed_bunker/assets/item_m4a1.png",
+          "size": 24732
+        },
+        {
+          "path": "assets/item_m60e6.png",
+          "repo_path": "mods/sealed_bunker/assets/item_m60e6.png",
+          "size": 20372
+        },
+        {
+          "path": "assets/item_mcx.png",
+          "repo_path": "mods/sealed_bunker/assets/item_mcx.png",
+          "size": 20497
+        },
+        {
+          "path": "assets/item_mk16.png",
+          "repo_path": "mods/sealed_bunker/assets/item_mk16.png",
+          "size": 22254
+        },
+        {
+          "path": "assets/item_mp5.png",
+          "repo_path": "mods/sealed_bunker/assets/item_mp5.png",
+          "size": 24328
+        },
+        {
+          "path": "assets/item_mp7a1.png",
+          "repo_path": "mods/sealed_bunker/assets/item_mp7a1.png",
+          "size": 19692
+        },
+        {
+          "path": "assets/item_mp9n.png",
+          "repo_path": "mods/sealed_bunker/assets/item_mp9n.png",
+          "size": 16354
+        },
+        {
+          "path": "assets/item_mpx.png",
+          "repo_path": "mods/sealed_bunker/assets/item_mpx.png",
+          "size": 20930
+        },
+        {
+          "path": "assets/item_p90.png",
+          "repo_path": "mods/sealed_bunker/assets/item_p90.png",
+          "size": 26630
+        },
+        {
+          "path": "assets/item_rsass.png",
+          "repo_path": "mods/sealed_bunker/assets/item_rsass.png",
+          "size": 17593
+        },
+        {
+          "path": "assets/item_sr25.png",
+          "repo_path": "mods/sealed_bunker/assets/item_sr25.png",
+          "size": 19784
+        },
+        {
+          "path": "assets/item_type20.png",
+          "repo_path": "mods/sealed_bunker/assets/item_type20.png",
+          "size": 22655
+        },
+        {
+          "path": "assets/item_ump45.png",
+          "repo_path": "mods/sealed_bunker/assets/item_ump45.png",
+          "size": 21736
+        },
+        {
           "path": "assets/lift_station.png",
           "repo_path": "mods/sealed_bunker/assets/lift_station.png",
           "size": 486784
@@ -18209,12 +18429,12 @@
         {
           "path": "assets/nade_flash.png",
           "repo_path": "mods/sealed_bunker/assets/nade_flash.png",
-          "size": 25351
+          "size": 25202
         },
         {
           "path": "assets/nade_gas.png",
           "repo_path": "mods/sealed_bunker/assets/nade_gas.png",
-          "size": 27592
+          "size": 25749
         },
         {
           "path": "assets/nade_m67.png",
@@ -18579,17 +18799,17 @@
         {
           "path": "init.lua",
           "repo_path": "mods/sealed_bunker/init.lua",
-          "size": 5377
+          "size": 5443
         },
         {
           "path": "mod.json",
           "repo_path": "mods/sealed_bunker/mod.json",
-          "size": 892
+          "size": 933
         },
         {
           "path": "sb_battle.lua",
           "repo_path": "mods/sealed_bunker/sb_battle.lua",
-          "size": 26959
+          "size": 27660
         },
         {
           "path": "sb_board.lua",
@@ -18599,7 +18819,7 @@
         {
           "path": "sb_data.lua",
           "repo_path": "mods/sealed_bunker/sb_data.lua",
-          "size": 37383
+          "size": 37917
         },
         {
           "path": "sb_gas.lua",
@@ -18607,9 +18827,14 @@
           "size": 15184
         },
         {
+          "path": "sb_loot.lua",
+          "repo_path": "mods/sealed_bunker/sb_loot.lua",
+          "size": 10942
+        },
+        {
           "path": "sb_run.lua",
           "repo_path": "mods/sealed_bunker/sb_run.lua",
-          "size": 11045
+          "size": 11120
         },
         {
           "path": "sb_ui.lua",

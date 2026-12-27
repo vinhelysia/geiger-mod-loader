@@ -64,6 +64,8 @@ local EN = {
     fx_sb_stunned = "Stunned", fx_sb_dazzled = "Dazzled", fx_sb_gas_eyes = "Burning eyes", fx_sb_gas_full = "Choking on tear gas",
     face0 = "No mask. Tear gas will hurt you.", face1 = "%s: lungs covered, eyes are not. Tear gas will slow you.",
     face2 = "%s: tear gas cannot touch you.",
+    gun_quiet = "Taken from an Unknown Operative. Suppressed: the target cannot strike back. Each attack fires %d x %s.",
+    gun_loud = "Taken from an Unknown Operative. Not suppressed. Each attack fires %d x %s.",
     need_kit = "The sealed bunker needs Geiger UI Framework 2.2.0 or newer.",
     k_barracks = "Barracks", k_armory = "Armory", k_medical = "Medical bay", k_workshop = "Workshop", k_storage = "Storage",
     k_unknown = "Unknown", k_lift = "Lift",
@@ -101,6 +103,8 @@ local VI = {
     fx_sb_stunned = "Choáng", fx_sb_dazzled = "Lóa mắt", fx_sb_gas_eyes = "Cay mắt", fx_sb_gas_full = "Ngạt hơi cay",
     face0 = "Không có mặt nạ. Hơi cay sẽ gây sát thương.", face1 = "%s: che được phổi, không che mắt. Hơi cay sẽ làm bạn chậm lại.",
     face2 = "%s: hơi cay không làm gì được bạn.",
+    gun_quiet = "Lấy từ Đặc vụ Vô danh. Có giảm thanh: mục tiêu không phản công được. Mỗi lần bắn tốn %d viên %s.",
+    gun_loud = "Lấy từ Đặc vụ Vô danh. Không giảm thanh. Mỗi lần bắn tốn %d viên %s.",
     need_kit = "Hầm ngầm niêm phong cần Geiger UI Framework 2.2.0 trở lên.",
     k_barracks = "Trại lính", k_armory = "Kho vũ khí", k_medical = "Phòng y tế", k_workshop = "Xưởng", k_storage = "Kho",
     k_unknown = "Không rõ", k_lift = "Thang máy",
@@ -328,6 +332,7 @@ end
 -- Terrain ------------------------------------------------------------------------------------------------------
 D.containers = {
     ammo = { noise = 20 }, med = { noise = 15 }, locker = { noise = 20 }, crates = { noise = 25 }, bench = { noise = 30 }, safe = { noise = 45 },
+    drop = { noise = 5 }, -- the gear of a fallen operative
 }
 function D.boxOf(id) -- "sb_crates_3" -> "crates"; nil for a searched container and for anything else
     local box = type(id) == "string" and not id:find("_used$") and id:match("^sb_(%a+)")
