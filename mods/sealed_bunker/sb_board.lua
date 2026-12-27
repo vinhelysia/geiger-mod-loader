@@ -154,6 +154,7 @@ end
 local alarmLight
 function Board.stop() -- before the board goes away: transitions must not outlive their pictures
     transition.cancel("sb_light")
+    ctx.gas.forget()
     Cam.stop()
     alarmLight = nil
 end

@@ -57,6 +57,13 @@ local EN = {
     abandon_text = "You left B%d without the crate.", lost_items = "%d items left behind", ok = "BACK TO THE SURFACE",
     crate_empty = "The crate is empty.", unlocked = "New entry floor: B%d", loading = "Moving on",
     entry_note = "Deeper entries start without a bonus.",
+    stunned = "Flashbang! You lose this turn.", dazzled = "Flashbang! You can barely see.",
+    frag_out = "M67! Cover does not stop it.",
+    gas_out = "Tear gas! Get out of the cloud.", gas_gone = "The gas has thinned out.", gas_safe = "Your gas mask holds.",
+    gas_eyes = "Your eyes burn: less AP, shorter range.", gas_full = "You are choking! You need a gas mask.",
+    fx_sb_stunned = "Stunned", fx_sb_dazzled = "Dazzled", fx_sb_gas_eyes = "Burning eyes", fx_sb_gas_full = "Choking on tear gas",
+    face0 = "No mask. Tear gas will hurt you.", face1 = "%s: lungs covered, eyes are not. Tear gas will slow you.",
+    face2 = "%s: tear gas cannot touch you.",
     need_kit = "The sealed bunker needs Geiger UI Framework 2.2.0 or newer.",
     k_barracks = "Barracks", k_armory = "Armory", k_medical = "Medical bay", k_workshop = "Workshop", k_storage = "Storage",
     k_unknown = "Unknown", k_lift = "Lift",
@@ -87,6 +94,13 @@ local VI = {
     abandon_text = "Bạn rời B%d mà không có thùng đồ.", lost_items = "%d món bị bỏ lại", ok = "TRỞ LÊN MẶT ĐẤT",
     crate_empty = "Thùng trống.", unlocked = "Mở tầng bắt đầu: B%d", loading = "Đang di chuyển",
     entry_note = "Bắt đầu ở tầng sâu thì không có thưởng sẵn.",
+    stunned = "Lựu đạn choáng! Bạn mất lượt này.", dazzled = "Lựu đạn choáng! Bạn gần như không thấy gì.",
+    frag_out = "M67! Vật cản không đỡ được.",
+    gas_out = "Hơi cay! Ra khỏi đám khói ngay.", gas_gone = "Hơi cay đã tan.", gas_safe = "Mặt nạ phòng độc vẫn kín.",
+    gas_eyes = "Mắt cay xè: ít AP hơn, tầm bắn ngắn hơn.", gas_full = "Bạn đang ngạt thở! Cần mặt nạ phòng độc.",
+    fx_sb_stunned = "Choáng", fx_sb_dazzled = "Lóa mắt", fx_sb_gas_eyes = "Cay mắt", fx_sb_gas_full = "Ngạt hơi cay",
+    face0 = "Không có mặt nạ. Hơi cay sẽ gây sát thương.", face1 = "%s: che được phổi, không che mắt. Hơi cay sẽ làm bạn chậm lại.",
+    face2 = "%s: hơi cay không làm gì được bạn.",
     need_kit = "Hầm ngầm niêm phong cần Geiger UI Framework 2.2.0 trở lên.",
     k_barracks = "Trại lính", k_armory = "Kho vũ khí", k_medical = "Phòng y tế", k_workshop = "Xưởng", k_storage = "Kho",
     k_unknown = "Không rõ", k_lift = "Thang máy",
@@ -111,7 +125,7 @@ D.unitNames = {
     op_marksman = "Unknown Operative: marksman", op_medic = "Unknown Operative: medic", op_commander = "Unknown Operative: commander",
 }
 
--- Guns of the Unknown Operatives. All are suppressed: the target gets no counterattack. ------------------------
+-- Guns of the Unknown Operatives. A suppressed shot leaves the target no counterattack; a loud one does. ---------
 D.guns = {
     { id = "mk16", name = "Mk 16", dmg = 1.10, range = 5, shots = 3, type = "assaultRifle", crit = 0.10 },
     { id = "hk416a5", name = "HK 416A5", dmg = 1.05, range = 5, shots = 4, type = "assaultRifle", crit = 0.10 },
@@ -125,7 +139,12 @@ D.guns = {
     { id = "ump45", name = "UMP 45", dmg = 0.92, range = 4, shots = 3, type = "smg", crit = 0.10 },
     { id = "mp7a1", name = "MP7A1", dmg = 0.86, range = 4, shots = 5, type = "smg", crit = 0.12, ap = true },
     { id = "p90", name = "P90", dmg = 0.94, range = 4, shots = 7, type = "smg", crit = 0.10, ap = true },
+    { id = "sr25", name = "SR-25", dmg = 1.10, range = 7, shots = 1, type = "rifle", crit = 0.18 },
+    { id = "rsass", name = "RSASS", dmg = 1.20, range = 7, shots = 1, type = "rifle", crit = 0.16, loud = true },
+    { id = "m1a", name = "M1A", dmg = 1.14, range = 7, shots = 1, type = "rifle", crit = 0.14 },
+    { id = "m60e6", name = "M60E6", dmg = 1.12, range = 5, shots = 6, type = "machineGun", crit = 0.06, loud = true },
 }
+local gunTag = { smg = "pistol_tag", assaultRifle = "assault_rifle_tag", rifle = "rifle_tag", machineGun = "machine_gun_tag" }
 
 -- Sounds of the Unknown Operatives: several takes per gun, and the number of lines per event for three voices
 -- (1 and 2 are operators, 3 is the commander). -------------------------------------------------------------------
@@ -133,12 +152,16 @@ D.SHOT_TAKES = 4
 D.voiceLines = {
     contact = { 5, 5, 5 }, attack = { 8, 8, 11 }, push = { 5, 6, 5 }, hit = { 4, 4, 5 }, pain = { 6, 6, 6 }, death = { 5, 5, 5 },
     mandown = { 6, 6, 5 }, reload = { 3, 4, 4 }, grenade = { 3, 3, 3 }, kill = { 4, 4, 4 }, wave = { 4, 4, 4 },
+    flash = { 1, 1, 2 }, gas = { 1, 1, 5 }, frag = { 2, 2, 5 },
 }
 function D.shotId(gun, take) return "sb_shot_" .. gun .. (take and take > 1 and "_" .. take or "") end
 function D.voiceId(who, event, i) return "sb_v" .. who .. "_" .. event .. "_" .. i end
 D.shotGun = {} -- "sb_shot_mk16" -> "mk16"
 for _, g in ipairs(D.guns) do D.shotGun[D.shotId(g.id)] = g.id end
+D.burst = { sb_fx_bang = true, sb_fx_gas = true, sb_fx_frag = true } -- the sounds of a grenade going off
+D.fx = { "pin", "bang", "frag", "ring", "gas", "cough_1", "cough_2", "cough_3" }
 local function eachSound(fn) -- fn(sound id, file name)
+    for _, n in ipairs(D.fx) do fn("sb_fx_" .. n, "fx_" .. n .. ".ogg") end
     for _, g in ipairs(D.guns) do
         for i = 1, D.SHOT_TAKES do fn(D.shotId(g.id, i), "shot_" .. g.id .. "_" .. i .. ".ogg") end
     end
@@ -152,6 +175,36 @@ function D.newSounds()
     local out = {}
     eachSound(function(id, file) out[#out + 1] = { id = id, pathFile = "sound/android/sb/" .. file } end)
     return out
+end
+
+-- Grenades of the Unknown Operatives. Turns are the hero's turns; distances are cells. ---------------------------
+D.nade = {
+    RANGE = 5, FIRST_TURN = 2, GAP = 2, BRACED = 3, CHANCE = 60, CLOUD_TURNS = 3, COUGHS = 3,
+    roles = { -- who throws what
+        rifle = { flash = true, gas = true, frag = true }, cqb = { flash = true, gas = true, frag = true },
+        heavy = { flash = true, gas = true, frag = true }, commander = { flash = true, gas = true, frag = true },
+        marksman = { frag = true },
+    },
+    stock = { [10] = { 1, 1, 1 }, [11] = { 2, 1, 1 }, [12] = { 2, 2, 2 } }, -- flashbangs, canisters, M67s
+    frag = { id = "sb_m67", dmg = 1.25, onTarget = 60 }, -- against a rifle shot of that floor; half of it one cell away
+    flash = { id = "sb_m7290", near = 65 }, -- lands within one cell of the hero in 65 of 100 throws
+    gas = {
+        id = "sb_cs8230",
+        [0] = { effect = "sb_gas_full", ap = 2, damage = 0.08 }, -- nothing over the face
+        [1] = { effect = "sb_gas_eyes", ap = 1 }, -- a respirator: lungs safe, eyes open
+    },
+    effects = { sb_stunned = 1, sb_dazzled = 2, sb_gas_eyes = 1, sb_gas_full = 2 }, -- how many turns each one lasts
+}
+function D.newEffects()
+    local ranged = { { "weapon", "tagList", "range_tag" } }
+    local last = D.nade.effects
+    return {
+        -- heroes are immune to the game's own "stuned"; the tag still lets items and perks that block stuns do so
+        { id = "sb_stunned", name = EN.fx_sb_stunned, iconFile = "stuned", durationInRound = last.sb_stunned, effect = { isStun = true }, tagList = { "debuff", "stun_tag" } },
+        { id = "sb_dazzled", name = EN.fx_sb_dazzled, iconFile = "blindness", durationInRound = last.sb_dazzled, effect = { missChance = 0.35 }, tagList = { "debuff" } },
+        { id = "sb_gas_eyes", name = EN.fx_sb_gas_eyes, iconFile = "blindness", durationInRound = last.sb_gas_eyes, effect = { missChance = 0.15, apMax = -1 }, effectWeapon = { range = -1 }, need = ranged, tagList = { "debuff" } },
+        { id = "sb_gas_full", name = EN.fx_sb_gas_full, iconFile = "poison", durationInRound = last.sb_gas_full, effect = { missChance = 0.30, apMax = -2 }, effectWeapon = { range = -2 }, need = ranged, tagList = { "debuff" } },
+    }
 end
 
 -- Enemy roles. hp / ar / dmg are multipliers on the floor curve. ------------------------------------------------
@@ -184,8 +237,8 @@ local function op(id, icon, guns, t)
 end
 op("op_rifle", "op_rifle", { "mk16", "hk416a5", "type20", "aug_a3", "m4a1" }, { hp = 1, ar = 1, dmg = 1 })
 op("op_cqb", "op_cqb", { "mp9n", "mp5", "mpx", "mp7a1" }, { hp = 1, ar = 0.9, dmg = 1, speed = 3 })
-op("op_heavy", "op_heavy", { "p90" }, { hp = 1.3, ar = 1.6, dmg = 1 })
-op("op_marksman", "op_marksman", { "mcx" }, { hp = 0.8, ar = 0.8, dmg = 1.2, range = 7 })
+op("op_heavy", "op_heavy", { "p90", "m60e6" }, { hp = 1.3, ar = 1.6, dmg = 1 })
+op("op_marksman", "op_marksman", { "mcx", "sr25", "rsass", "m1a" }, { hp = 0.8, ar = 0.8, dmg = 1.2, range = 7 })
 op("op_medic", "op_medic", { "ump45" }, { hp = 1, ar = 0.85, dmg = 0.85, heal = true, archetype = "bandit_healer" })
 op("op_commander", "op_commander", { "mk16" }, { hp = 2.2, ar = 2.3, dmg = 1.3, boss = true })
 
@@ -208,6 +261,7 @@ function D.loopMult(floor) -- floors past B12 repeat the bunker, stronger than B
 end
 function D.unitId(kindId, floor) return "sb_" .. kindId .. "_" .. D.baseFloor(floor) end
 
+D.power = {} -- how hard a unit hits next to the plain damage of its floor
 function D.newUnits()
     local out, gunById = {}, {}
     for _, g in ipairs(D.guns) do gunById[g.id] = g end
@@ -227,6 +281,7 @@ function D.newUnits()
                 exp = math.floor((6 + f * 5) * (k.boss and 4 or 1)), iconLayer = { imageFile = k.icon },
                 weaponList = { weapon }, loot = {}, tagList = { "sb_unit" },
             }
+            D.power[u.id] = d / c.dmg
             if k.traits then
                 u.traitList = {}
                 for t = 1, #k.traits do u.traitList[t] = k.traits[t] end
@@ -248,12 +303,25 @@ function D.newGuns()
     for _, g in ipairs(D.guns) do
         out[#out + 1] = {
             id = "sb_" .. g.id, name = g.name, ap = 1, range = g.range, damage = { 100, 120 }, chanceCrit = g.crit,
-            destroyDurability = 2, isIgnoreCounterAttack = true, isArmorPiercing = g.ap or nil, traumaGroupId = "firearm",
+            destroyDurability = 2, isIgnoreCounterAttack = not g.loud or nil, isArmorPiercing = g.ap or nil, traumaGroupId = "firearm",
             iconFile = "sb_" .. g.id, imageFile = "sb_" .. g.id,
-            tagList = { "range_tag", "firearm_tag", g.type == "smg" and "pistol_tag" or "assault_rifle_tag" },
+            tagList = { "range_tag", "firearm_tag", gunTag[g.type] },
             animTable = { onAttack = { id = "projectile_attack", shotNum = g.shots, type = g.type, soundId = D.shotId(g.id) } },
         }
     end
+    local function nade(id, name, file, anim, more)
+        anim.id, anim.imagePath, anim.grenadeSize, anim.soundId = "grenade_attack", "image/battle/sb/" .. file .. ".png", 0.8, "sb_fx_pin"
+        local w = {
+            id = id, name = name, ap = 1, range = D.nade.RANGE, damage = { 1, 1 }, explosionForce = 1, isTargetExplosion = true, isIgnoreWall = true,
+            iconFile = "sb_mk16", imageFile = "sb_mk16", tagList = { "grenade_tag" }, animTable = { onAttack = anim },
+        }
+        for key, value in pairs(more or {}) do w[key] = value end
+        out[#out + 1] = w
+    end
+    nade(D.nade.flash.id, "M7290", "nade_flash", { type = "flash", explosionSoundId = "sb_fx_bang" })
+    nade(D.nade.gas.id, "8230 CS", "nade_gas", { type = "ch_grenade_cloud", explosionSoundId = "sb_fx_gas" })
+    nade(D.nade.frag.id, "M67", "nade_m67", { type = "f_1", explosionSoundId = "sb_fx_frag" },
+        { isHalfDamage = true, destroyDurability = 3, destroyDurabilityAOE = 3, traumaGroupId = "firearm", tagList = { "explosive_tag", "grenade_tag" } })
     return out
 end
 
@@ -397,6 +465,7 @@ function D.assets()
     for _, n in ipairs({ "barracks", "armory", "medical", "workshop", "storage", "lift", "alarm", "door", "nvg", "unknown", "stairs", "crate" }) do
         a["image/battle/sb/ic_" .. n .. ".png"] = "assets/ic_" .. n .. ".png"
     end
+    for _, n in ipairs({ "nade_flash", "nade_gas", "nade_m67", "gas_1", "gas_2", "gas_3" }) do a["image/battle/sb/" .. n .. ".png"] = "assets/" .. n .. ".png" end
     a["image/battle/sb/lift_station.png"] = "assets/lift_station.png"
     a["image/location/sb_entrance.png"] = "assets/entrance.png"
     a["image/location/sb_map_badge.png"] = "assets/map_badge.png"

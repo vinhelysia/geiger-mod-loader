@@ -545,6 +545,7 @@ local function onClear()
         local h = hero()
         if not (B.run == run and run.phase == "loot" and h) then return end
         ctx.board.redLight(false)
+        ctx.gas.calm()
         freeTurn(h)
         say(T(run.kind == "lift" and "lift_clear" or "clear"))
         if opened then after(1800, "entry text", function() if inRoom() then say(T("unlocked", opened)) end end) end
@@ -588,6 +589,21 @@ function B.install()
         if inRoom() then
             syncAmmo()
             if B.run.phase == "loot" and not B.leaving then return end
+        end
+        return orig(self, u, ...)
+    end)
+    wrap(b.unit, "beginRound", function(orig, self, u, ...)
+        if inRoom() then guard("gas turn", ctx.gas.beginTurn, u) end
+        return orig(self, u, ...)
+    end)
+    wrap(b.unit, "endingRound", function(orig, self, u, ...)
+        if inRoom() then guard("gas turn end", ctx.gas.endTurn, u) end
+        return orig(self, u, ...)
+    end)
+    wrap(b.ai, "start", function(orig, self, u, ...)
+        if inRoom() then
+            local ok, thrown = guard("grenade", ctx.gas.act, u)
+            if ok and thrown then return end
         end
         return orig(self, u, ...)
     end)
@@ -666,7 +682,10 @@ function B.install()
         return orig(self, data, ...)
     end)
     wrap(main.sound, "run", function(orig, self, args, ...)
-        if type(args) == "table" and D.shotGun[args.id] then args.id = ctx.voice.shot(args.id) end
+        if type(args) == "table" then
+            if D.shotGun[args.id] then args.id = ctx.voice.shot(args.id) end
+            if D.burst[args.id] and inRoom() then guard("burst", ctx.gas.burst) end
+        end
         return orig(self, args, ...)
     end)
     wrap(main.interface, "open", function(orig, self, args, ...)

@@ -55,12 +55,22 @@ function R.kindsOf(stratum, boss)
     return out
 end
 
+local function onePerRole(pool) -- a marksman or breacher brings one of several guns; more guns must not mean more of them
+    local seen, out = {}, {}
+    for _, k in ipairs(pool) do
+        local single = k.name == "op_heavy" or k.name == "op_marksman"
+        if not (single and seen[k.name]) then out[#out + 1] = k end
+        if single then seen[k.name] = true end
+    end
+    return out
+end
+
 function R.rollEnemies(floor, kind)
     local s = D.stratum(floor)
     local step = (floor - 1) % 3
     local n = math.min(7, 3 + (step > 0 and 1 or 0) + D.sectors[kind].extra + (floor > D.BASE_FLOORS and 1 or 0))
     if kind == "lift" then n = 3 + (floor > D.BASE_FLOORS and 1 or 0) end
-    local pool, out, count = shuffle(R.kindsOf(s)), {}, {}
+    local pool, out, count = onePerRole(shuffle(R.kindsOf(s))), {}, {}
     local i = 0
     while #out < n do
         i = i + 1
@@ -78,7 +88,7 @@ end
 
 function R.rollWave(run)
     local n = math.min(4, 2 + math.floor(run.floor / 4))
-    local pool, out = shuffle(R.kindsOf(D.stratum(run.floor))), {}
+    local pool, out = onePerRole(shuffle(R.kindsOf(D.stratum(run.floor)))), {}
     for i = 1, n do out[i] = D.unitId(pool[(i - 1) % #pool + 1].id, run.floor) end
     return out
 end

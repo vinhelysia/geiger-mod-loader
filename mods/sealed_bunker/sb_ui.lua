@@ -44,6 +44,8 @@ local function drawSite(K, win, x, y, w, h) -- left: the station, the rules and 
     local _, used = K.text(win, T("prep_rules"), x, ly, 16, { width = w })
     ly = ly + used + 18 * U
     K.text(win, best > 0 and T("best", best) or T("best0"), x, ly, 15, { color = c.mute, max = w })
+    local level, mask = ctx.gas.worn() -- what the hero's face cover does against tear gas
+    K.text(win, T("face" .. level, mask), x, ly + 16 * U, 15, { color = level == 0 and c.bad or level == 2 and c.good or nil, width = w })
 
     local floors = R.entryFloors(best)
     local per = math.max(4, math.min(6, #floors))

@@ -1,4 +1,4 @@
-# Sealed Bunker (`sealed_bunker` v0.4.0)
+# Sealed Bunker (`sealed_bunker` v0.6.0)
 
 An endgame dive into sealed Soviet bunkers in the far east of the map, for Day R Survival `1.920.1.2+` with ModLoader v4.0 (PC and Android). Needs **Geiger UI Framework 2.2.0** or newer.
 
@@ -33,18 +33,35 @@ All nine stand between the endgame cities, where the game's own danger level is 
 | B1-B3 | Raiders in the looted stores |
 | B4-B6 | Raider veterans, better armed and armored |
 | B7-B9 | The sealed ward and its infected |
-| B10-B12 | **Unknown Operatives**: heavy armor, night vision, suppressed Mk 16, HK 416A5, Type 20, AUG A3, M4A1, MCX, MP9-N, MP5, MPX, UMP 45, MP7A1 and P90 |
+| B10-B12 | **Unknown Operatives**: heavy armor, night vision, Mk 16, HK 416A5, Type 20, AUG A3, M4A1, MP9-N, MP5, MPX, UMP 45 and MP7A1; marksmen with an MCX, SR-25, RSASS or M1A; breachers with a P90 or M60E6 |
 | B13+ | The same four again, stronger each time |
 
 Some sectors are dark: start the generator to see. The operatives do not need the light.
 
-The operatives talk: they call out contact, reloads, grenades, hits and fallen comrades, and the commander has his own voice. Each of their 12 guns has its own suppressed shot. The game's sound setting turns both off.
+The operatives talk: they call out contact, reloads, grenades, hits and fallen comrades, and the commander has his own voice. Each of their 16 guns has its own sound. All are suppressed except the RSASS and the M60E6: those two are loud, so they leave you a counterattack if your character has one. The game's sound setting turns both off.
+
+## Grenades
+From B10 down, the operatives throw grenades instead of shooting. A room's team carries one or two of each, throws from up to 5 cells away, never on your first turn, and waits at least two turns between throws. Marksmen carry only the M67; medics do not throw.
+
+**M67 frag grenade.** Thrown when you stay in one spot, use cover, or stand next to your companion. On your cell it does a quarter more than a plain rifle shot of that floor; one cell away it does half of that. It hits everyone in 3 x 3 cells, never misses, ignores cover and breaks low cover. Containers, doors and walls survive it. They never throw one at a stunned target, into gas, or next to their own men.
+
+**M7290 flashbang.** Within 1 cell you are stunned and lose your next turn, and your aim suffers (+35% miss chance) for the turn after it. At 2 cells only your aim suffers, for two turns. A wall in between takes the flash; a mask does not help. After a stun they hold their flashbangs for three turns.
+
+**Model 8230 CS gas.** Thrown at you when you stay in one spot or behind cover. The cloud covers up to 3 x 3 cells, does not pass through walls and stays for three turns. It counts at the start of your turn, so walk out of it:
+
+| What you wear on your face | Tear gas does |
+|---|---|
+| Gas mask with eyepieces (GP-4, GP-5, GP-7, PMG, MM-1, GP-2000, Ionica and so on) | nothing |
+| Respirator, dust mask or charged scarf: lungs covered, eyes open | -1 AP, -1 AP limit, -1 range, +15% miss chance, no damage |
+| Nothing, or a mask without a filter (carnival masks, a beard, a spent gas mask) | 8% of your maximum health per turn, -2 AP, -2 AP limit, -2 range, +30% miss chance, and one more turn of coughing after you leave |
+
+Gas alone never kills you and always leaves 1 AP for a step. The range penalty is for firearms. A companion in the cloud aims worse but is not hurt. The entry window shows what your mask is good for before you go down.
 
 ## Save safety
 The mod adds no inventory items, so removing it leaves nothing broken in the save. Only the deepest cleared lift is stored. A run in progress is not saved: closing the game mid-run loses the crate and keeps the gear.
 
 ## Files
-`sb_data.lua` tables and texts (English, Vietnamese), `sb_run.lua` run rules, `sb_battle.lua` battle hooks, `sb_board.lua` room picture and camera, `sb_ui.lua` windows and status strip, `sb_voice.lua` gunshots and radio calls.
+`sb_data.lua` tables and texts (English, Vietnamese), `sb_run.lua` run rules, `sb_battle.lua` battle hooks, `sb_board.lua` room picture and camera, `sb_ui.lua` windows and status strip, `sb_voice.lua` gunshots and radio calls, `sb_gas.lua` frag grenades, flashbangs and tear gas.
 
 ## Credits
-Operative voices and gunshots (`sounds/`): Escape from Tarkov, © Battlestate Games, used with permission.
+Operative voices, gunshots, coughs and grenade sounds (`sounds/`; the gas hiss and the ringing are made for this mod): Escape from Tarkov, © Battlestate Games, used with permission.

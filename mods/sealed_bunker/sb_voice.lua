@@ -4,8 +4,8 @@ local D, B = ctx.data, ctx.battle
 local V = { said = 0, shots = 0 }
 
 local GAP = 3200 -- ms between two calls; pain, death and kill may cut in
-local CHANCE = { contact = 1, wave = 1, attack = 0.45, push = 0.25, hit = 0.4, pain = 0.7, death = 1, mandown = 0.75, reload = 0.25, grenade = 0.9, kill = 1 }
-local CUTS_IN = { pain = true, death = true, kill = true }
+local CHANCE = { contact = 1, wave = 1, attack = 0.45, push = 0.25, hit = 0.4, pain = 0.7, death = 1, mandown = 0.75, reload = 0.25, grenade = 0.9, kill = 1, flash = 1, gas = 1, frag = 1 }
+local CUTS_IN = { pain = true, death = true, kill = true, flash = true, gas = true, frag = true }
 
 local voiceOf, nextVoice, lastLine, lastShot = {}, 1, {}, {}
 local quietUntil, shooter = 0, nil
@@ -71,8 +71,11 @@ function V.onStep(data) -- called for every step the board animates: attacks, hi
     if not u or data.animId == "unit_talk" then return end -- a speech bubble repeats the event it belongs to
     local op = role(u) ~= nil
     if event == "onAttack" then
-        shooter = op and u or nil
-        if op then
+        local nade = op and ctx.gas.kindOf(data.weapon1)
+        shooter = op and not nade and u or nil
+        if nade then
+            speak(u, nade)
+        elseif op then
             if not speak(u, "attack") then
                 B.after(1300, "voice reload", function()
                     if B.inRoom() and not u.isDead then speak(u, "reload") end
