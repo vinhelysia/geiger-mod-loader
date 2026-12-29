@@ -1,0 +1,11 @@
+{
+  "id": "belaz_nuclear_skyship",
+  "name": "BelAZ-A75 Nuclear Skyship",
+  "version": "1.0.0",
+  "author": "VinhElysia",
+  "game_version": "1.920.1.2+",
+  "icon": "assets/belaz_skyship.png",
+  "description": "Convert your BelAZ into the OP flying BelAZ-A75 'Burevestnik' Nuclear Skyship (180 km/h true all-terrain flight over oceans and mountains, 500t cargo, zero fuel, unbreakable, radiation-shielded). Includes a full 7-step try-hard endgame questline unlocked after completing the first BelAZ quest, plus instant Caps Shop, Item Spawner, and F9 Mod Menu access for cheat/sandbox players.",
+  "entry": "init.lua",
+  "enabled": true
+}

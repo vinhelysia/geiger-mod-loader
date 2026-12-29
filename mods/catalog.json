@@ -14640,6 +14640,89 @@
       "icon": "icon.png"
     },
     {
+      "id": "belaz_nuclear_skyship",
+      "name": "BelAZ-A75 Nuclear Skyship",
+      "version": "1.0.0",
+      "author": "VinhElysia",
+      "description": "Convert your BelAZ into the OP flying BelAZ-A75 'Burevestnik' Nuclear Skyship (180 km/h true all-terrain flight over oceans and mountains, 500t cargo, zero fuel, unbreakable, radiation-shielded). Includes a full 7-step try-hard endgame questline unlocked after completing the first BelAZ quest, plus instant Caps Shop, Item Spawner, and F9 Mod Menu access for cheat/sandbox players.",
+      "kind": "folder",
+      "entry": "init.lua",
+      "dependencies": [],
+      "total_bytes": 1787301,
+      "zip_path": "mod_packages/belaz_nuclear_skyship.zip",
+      "zip_size": 1730053,
+      "zip_sha256": "3e1768db4cd90618e9f495e73852b61e3da7a480b8dd3ca5b3d90d301ad751f5",
+      "files": [
+        {
+          "path": "README.md",
+          "repo_path": "mods/belaz_nuclear_skyship/README.md",
+          "size": 3234
+        },
+        {
+          "path": "assets/belaz_skyship.png",
+          "repo_path": "mods/belaz_nuclear_skyship/assets/belaz_skyship.png",
+          "size": 35366
+        },
+        {
+          "path": "assets/belaz_skyship_sheet.png",
+          "repo_path": "mods/belaz_nuclear_skyship/assets/belaz_skyship_sheet.png",
+          "size": 1151665
+        },
+        {
+          "path": "assets/npc_skyship_engineer.png",
+          "repo_path": "mods/belaz_nuclear_skyship/assets/npc_skyship_engineer.png",
+          "size": 127154
+        },
+        {
+          "path": "assets/skyship_blueprint.png",
+          "repo_path": "mods/belaz_nuclear_skyship/assets/skyship_blueprint.png",
+          "size": 28435
+        },
+        {
+          "path": "assets/skyship_grav_thrusters.png",
+          "repo_path": "mods/belaz_nuclear_skyship/assets/skyship_grav_thrusters.png",
+          "size": 29237
+        },
+        {
+          "path": "assets/skyship_gyro_keel.png",
+          "repo_path": "mods/belaz_nuclear_skyship/assets/skyship_gyro_keel.png",
+          "size": 39708
+        },
+        {
+          "path": "assets/skyship_reactor_core.png",
+          "repo_path": "mods/belaz_nuclear_skyship/assets/skyship_reactor_core.png",
+          "size": 48449
+        },
+        {
+          "path": "assets/transport_belaz_skyship.png",
+          "repo_path": "mods/belaz_nuclear_skyship/assets/transport_belaz_skyship.png",
+          "size": 246367
+        },
+        {
+          "path": "init.lua",
+          "repo_path": "mods/belaz_nuclear_skyship/init.lua",
+          "size": 16405
+        },
+        {
+          "path": "mod.json",
+          "repo_path": "mods/belaz_nuclear_skyship/mod.json",
+          "size": 638
+        },
+        {
+          "path": "skyship_data.lua",
+          "repo_path": "mods/belaz_nuclear_skyship/skyship_data.lua",
+          "size": 37167
+        },
+        {
+          "path": "skyship_menu.lua",
+          "repo_path": "mods/belaz_nuclear_skyship/skyship_menu.lua",
+          "size": 23476
+        }
+      ],
+      "game_version": "1.920.1.2+",
+      "icon": "assets/belaz_skyship.png"
+    },
+    {
       "id": "cn_pla_arsenal",
       "name": "China PLA & Norinco 5.8x42mm Arsenal",
       "version": "1.1.1",
