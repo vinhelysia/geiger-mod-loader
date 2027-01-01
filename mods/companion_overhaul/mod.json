@@ -3,7 +3,7 @@
   "name": "Companion Overhaul",
   "version": "1.3.0",
   "author": "VinhElysia",
-  "game_version": "1.922.3.5",
+  "game_version": "1.920.1.2+",
   "entry": "init.lua",
   "icon": "portraits/boris.jpg",
   "enabled": true,

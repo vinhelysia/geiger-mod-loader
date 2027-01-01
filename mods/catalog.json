@@ -14947,10 +14947,10 @@
       "kind": "folder",
       "entry": "init.lua",
       "dependencies": [],
-      "total_bytes": 246758,
+      "total_bytes": 246759,
       "zip_path": "mod_packages/companion_overhaul.zip",
-      "zip_size": 175357,
-      "zip_sha256": "c2b56a98ef8ba1f6f37c6be5ac41df0ac51d7d3813e14b778ebc6311a1bdea59",
+      "zip_size": 175356,
+      "zip_sha256": "8984f8a854d6ec5a374879fb24c21e16088fcbec419c6a1f293680828844c0fb",
       "files": [
         {
           "path": "camp.lua",
@@ -14975,7 +14975,7 @@
         {
           "path": "mod.json",
           "repo_path": "mods/companion_overhaul/mod.json",
-          "size": 506
+          "size": 507
         },
         {
           "path": "portraits/boris.jpg",
@@ -15008,7 +15008,7 @@
           "size": 53005
         }
       ],
-      "game_version": "1.922.3.5",
+      "game_version": "1.920.1.2+",
       "icon": "portraits/boris.jpg"
     },
     {
@@ -15412,10 +15412,10 @@
       "kind": "folder",
       "entry": "init.lua",
       "dependencies": [],
-      "total_bytes": 3262568,
+      "total_bytes": 3263859,
       "zip_path": "mod_packages/geiger_loot_ui_framework.zip",
-      "zip_size": 3107950,
-      "zip_sha256": "e9e511b073b2af5579210a609aa32174cf643ed09e52dd634458cf869e8f1911",
+      "zip_size": 3108022,
+      "zip_sha256": "0e90a1e56d0145d1f7694bd48942824246130eecb8cdbd4baa57340201d47e33",
       "files": [
         {
           "path": "README.md",
@@ -15460,12 +15460,12 @@
         {
           "path": "init.lua",
           "repo_path": "mods/geiger_loot_ui_framework/init.lua",
-          "size": 58669
+          "size": 59950
         },
         {
           "path": "mod.json",
           "repo_path": "mods/geiger_loot_ui_framework/mod.json",
-          "size": 621
+          "size": 631
         },
         {
           "path": "ui_kit.lua",
@@ -15479,16 +15479,16 @@
     {
       "id": "geiger_performance_pack",
       "name": "Geiger Performance Suite (No-Rebuild ModLoader Optimizations)",
-      "version": "1.4.0",
+      "version": "1.4.1",
       "author": "VinhElysia",
       "description": "Standalone Lua runtime optimizations for an existing Geiger install. Includes a table-driven AES-256-CBC path for the PC save encryption shim (autosave hitch on heavy mod sets drops from ~140 ms to ~20 ms, byte-identical output, self-tested at load), fast biome decoding with a Lua path for older builds, adaptive garbage collection, virtualized Workbench and Caps Shop lists, and an asset cache check. v1.4.0 adds stepped GC for the battle collect, memoized map tile updates, native AES-256-CBC encrypt (save hitch ~25 ms to ~5 ms) and an opt-in timing probe, each with a kill switch. Update the mod ZIP through Geiger without rebuilding the game APK.",
       "kind": "folder",
       "entry": "init.lua",
       "dependencies": [],
-      "total_bytes": 205733,
+      "total_bytes": 209748,
       "zip_path": "mod_packages/geiger_performance_pack.zip",
-      "zip_size": 63479,
-      "zip_sha256": "9b776eacb554ae2ecd7fd5fcf4b53c33aae5e84f22e12279dbf849ec593a5a55",
+      "zip_size": 63646,
+      "zip_sha256": "4a86d0174004e0f9f79aa32b78d853f9fe5d4d8e6218fbcffabd88c0ac59528f",
       "files": [
         {
           "path": "README.md",
@@ -15498,7 +15498,7 @@
         {
           "path": "aes_perf.lua",
           "repo_path": "mods/geiger_performance_pack/aes_perf.lua",
-          "size": 20725
+          "size": 21150
         },
         {
           "path": "gc_perf.lua",
@@ -15513,32 +15513,32 @@
         {
           "path": "init.lua",
           "repo_path": "mods/geiger_performance_pack/init.lua",
-          "size": 18320
+          "size": 18804
         },
         {
           "path": "map_perf.lua",
           "repo_path": "mods/geiger_performance_pack/map_perf.lua",
-          "size": 9837
+          "size": 10076
         },
         {
           "path": "mod.json",
           "repo_path": "mods/geiger_performance_pack/mod.json",
-          "size": 963
+          "size": 975
         },
         {
           "path": "perf_probe.lua",
           "repo_path": "mods/geiger_performance_pack/perf_probe.lua",
-          "size": 23687
+          "size": 24223
         },
         {
           "path": "shop_perf.lua",
           "repo_path": "mods/geiger_performance_pack/shop_perf.lua",
-          "size": 67693
+          "size": 69291
         },
         {
           "path": "wb_perf.lua",
           "repo_path": "mods/geiger_performance_pack/wb_perf.lua",
-          "size": 31838
+          "size": 32559
         }
       ],
       "game_version": "1.920.1.2+",
@@ -17310,785 +17310,6 @@
       ],
       "game_version": "1.920.1.2+",
       "icon": "assets/cgnl_nl545_gp.png"
-    },
-    {
-      "id": "smart_navigator",
-      "name": "Smart Navigator (Auto Water & Shore Detour)",
-      "version": "1.1.4",
-      "author": "VinhElysia",
-      "description": "Cross-platform navigation QoL for Windows PC and Android: automatically routes land vehicles, walkers, and boats around impassable water or land via the shortest passable bridge or shoreline, with live route lines on the world map. Zero save impact.",
-      "kind": "folder",
-      "entry": "init.lua",
-      "dependencies": [],
-      "total_bytes": 65248,
-      "zip_path": "mod_packages/smart_navigator.zip",
-      "zip_size": 17392,
-      "zip_sha256": "5a36f074585cb6869e3515ccff9441acc3bcc758bd55728aeaedd5cf665f3457",
-      "files": [
-        {
-          "path": "README.md",
-          "repo_path": "mods/smart_navigator/README.md",
-          "size": 1453
-        },
-        {
-          "path": "icon.png",
-          "repo_path": "mods/smart_navigator/icon.png",
-          "size": 1664
-        },
-        {
-          "path": "init.lua",
-          "repo_path": "mods/smart_navigator/init.lua",
-          "size": 61630
-        },
-        {
-          "path": "mod.json",
-          "repo_path": "mods/smart_navigator/mod.json",
-          "size": 501
-        }
-      ],
-      "game_version": "1.920.1.2+",
-      "icon": "icon.png"
-    },
-    {
-      "id": "vietnamese_translation",
-      "name": "Vietnamese Translation (Tiếng Việt 100%)",
-      "version": "2.1.5",
-      "author": "VinhElysia",
-      "description": "Adds Tiếng Việt (Vietnamese) with a native Vietnam flag directly into Day R's Language Settings alongside genuine English and all base languages, with instant live language switching, full Vietnamese diacritic font support, 19,918+ base game strings, and 100% Vietnamese localization for Geiger LAN Co-op, Wasteland PMC Squadmate, and all companion mods.",
-      "kind": "folder",
-      "entry": "init.lua",
-      "dependencies": [],
-      "total_bytes": 3006069,
-      "zip_path": "mod_packages/vietnamese_translation.zip",
-      "zip_size": 867012,
-      "zip_sha256": "775b8c148743c17e31ab7502849f0c14d4fa85d142c1fb1e347a991b486469c0",
-      "files": [
-        {
-          "path": "README.md",
-          "repo_path": "mods/vietnamese_translation/README.md",
-          "size": 3627
-        },
-        {
-          "path": "icon.png",
-          "repo_path": "mods/vietnamese_translation/icon.png",
-          "size": 24832
-        },
-        {
-          "path": "image/lang/vi.png",
-          "repo_path": "mods/vietnamese_translation/image/lang/vi.png",
-          "size": 17260
-        },
-        {
-          "path": "init.lua",
-          "repo_path": "mods/vietnamese_translation/init.lua",
-          "size": 39102
-        },
-        {
-          "path": "mod.json",
-          "repo_path": "mods/vietnamese_translation/mod.json",
-          "size": 618
-        },
-        {
-          "path": "translations/01_menus_ui_core.json",
-          "repo_path": "mods/vietnamese_translation/translations/01_menus_ui_core.json",
-          "size": 38488
-        },
-        {
-          "path": "translations/02_survival_world.json",
-          "repo_path": "mods/vietnamese_translation/translations/02_survival_world.json",
-          "size": 48456
-        },
-        {
-          "path": "translations/03_items_core.json",
-          "repo_path": "mods/vietnamese_translation/translations/03_items_core.json",
-          "size": 21569
-        },
-        {
-          "path": "translations/04_other_mods.json",
-          "repo_path": "mods/vietnamese_translation/translations/04_other_mods.json",
-          "size": 67228
-        },
-        {
-          "path": "translations/05_survival_perks_extra.json",
-          "repo_path": "mods/vietnamese_translation/translations/05_survival_perks_extra.json",
-          "size": 5747
-        },
-        {
-          "path": "translations/06_items_full.json",
-          "repo_path": "mods/vietnamese_translation/translations/06_items_full.json",
-          "size": 227072
-        },
-        {
-          "path": "translations/07_misc_ui_full.json",
-          "repo_path": "mods/vietnamese_translation/translations/07_misc_ui_full.json",
-          "size": 302900
-        },
-        {
-          "path": "translations/08_cities_locations.json",
-          "repo_path": "mods/vietnamese_translation/translations/08_cities_locations.json",
-          "size": 83883
-        },
-        {
-          "path": "translations/09_quests_npcs.json",
-          "repo_path": "mods/vietnamese_translation/translations/09_quests_npcs.json",
-          "size": 361725
-        },
-        {
-          "path": "translations/10_story.json",
-          "repo_path": "mods/vietnamese_translation/translations/10_story.json",
-          "size": 374853
-        },
-        {
-          "path": "translations/11_random_events_a.json",
-          "repo_path": "mods/vietnamese_translation/translations/11_random_events_a.json",
-          "size": 405197
-        },
-        {
-          "path": "translations/12_random_events_b.json",
-          "repo_path": "mods/vietnamese_translation/translations/12_random_events_b.json",
-          "size": 493655
-        },
-        {
-          "path": "translations/13_random_events_c.json",
-          "repo_path": "mods/vietnamese_translation/translations/13_random_events_c.json",
-          "size": 489491
-        },
-        {
-          "path": "translations/manifest.json",
-          "repo_path": "mods/vietnamese_translation/translations/manifest.json",
-          "size": 366
-        }
-      ],
-      "game_version": "1.920.1.2+",
-      "icon": "icon.png"
-    },
-    {
-      "id": "vn_medical_and_rations",
-      "name": "Cao Sao Vang & Vietnamese Field Medicine",
-      "version": "1.0.0",
-      "author": "VinhElysia",
-      "description": "Adds Golden Star Balm (Cao Sao Vang — scarce Soviet-import find in vanilla pharmacies & hospitals + full Vietnamese apothecary stock), Berberin, Xuyen Tam Lien, Ruou Thuoc, Truong Son Trauma Kit, Banh Chung, Hai Chau Ration Bar, and Saigon Iced Lime Tea. Standalone & native Asia Expansion integration.",
-      "kind": "folder",
-      "entry": "init.lua",
-      "dependencies": [],
-      "total_bytes": 308173,
-      "zip_path": "mod_packages/vn_medical_and_rations.zip",
-      "zip_size": 278686,
-      "zip_sha256": "b23313f7d549cae671649090c2aeaef8f8ce6670cb364b0a850aeaea42eb4703",
-      "files": [
-        {
-          "path": "README.md",
-          "repo_path": "mods/vn_medical_and_rations/README.md",
-          "size": 2358
-        },
-        {
-          "path": "assets/vn_med_berberin.png",
-          "repo_path": "mods/vn_medical_and_rations/assets/vn_med_berberin.png",
-          "size": 29941
-        },
-        {
-          "path": "assets/vn_med_cao_sao_vang.png",
-          "repo_path": "mods/vn_medical_and_rations/assets/vn_med_cao_sao_vang.png",
-          "size": 30932
-        },
-        {
-          "path": "assets/vn_med_field_kit.png",
-          "repo_path": "mods/vn_medical_and_rations/assets/vn_med_field_kit.png",
-          "size": 41697
-        },
-        {
-          "path": "assets/vn_med_ruou_thuoc.png",
-          "repo_path": "mods/vn_medical_and_rations/assets/vn_med_ruou_thuoc.png",
-          "size": 33660
-        },
-        {
-          "path": "assets/vn_med_xuyen_tam_lien.png",
-          "repo_path": "mods/vn_medical_and_rations/assets/vn_med_xuyen_tam_lien.png",
-          "size": 32447
-        },
-        {
-          "path": "assets/vn_rat_banh_chung.png",
-          "repo_path": "mods/vn_medical_and_rations/assets/vn_rat_banh_chung.png",
-          "size": 38871
-        },
-        {
-          "path": "assets/vn_rat_luong_kho.png",
-          "repo_path": "mods/vn_medical_and_rations/assets/vn_rat_luong_kho.png",
-          "size": 32143
-        },
-        {
-          "path": "assets/vn_rat_tra_da_chanh.png",
-          "repo_path": "mods/vn_medical_and_rations/assets/vn_rat_tra_da_chanh.png",
-          "size": 27074
-        },
-        {
-          "path": "init.lua",
-          "repo_path": "mods/vn_medical_and_rations/init.lua",
-          "size": 38393
-        },
-        {
-          "path": "mod.json",
-          "repo_path": "mods/vn_medical_and_rations/mod.json",
-          "size": 657
-        }
-      ],
-      "game_version": "1.920.1.2+",
-      "icon": "assets/vn_med_cao_sao_vang.png"
-    },
-    {
-      "id": "vn_z111_arsenal",
-      "name": "Vietnam Z111 & Resistance Arsenal",
-      "version": "1.1.1",
-      "author": "VinhElysia",
-      "description": "Adds 6 authentic Vietnamese resistance and Z111 Factory firearms (K-50M, SN-9P, STV-022, STV-215, STV-380, SBT-12M7) with custom hand-painted icons, white HUD combat silhouettes, Escape from Tarkov gunshot & magazine audio, 1-tap Dual-Ammo switching (EN/VI/RU), Workbench recipes, and seamless realistic_calibers + realistic_calibers_hardcore + asia_world_expansion compatibility.",
-      "kind": "folder",
-      "entry": "init.lua",
-      "dependencies": [],
-      "total_bytes": 597338,
-      "zip_path": "mod_packages/vn_z111_arsenal.zip",
-      "zip_size": 540913,
-      "zip_sha256": "3bfee33fe1870650345a2412aacf97080b8e07c1213f44f21e248ee04a8d81b2",
-      "files": [
-        {
-          "path": "README.md",
-          "repo_path": "mods/vn_z111_arsenal/README.md",
-          "size": 2235
-        },
-        {
-          "path": "assets/ammo_127x108.png",
-          "repo_path": "mods/vn_z111_arsenal/assets/ammo_127x108.png",
-          "size": 15078
-        },
-        {
-          "path": "assets/ammo_762x39.png",
-          "repo_path": "mods/vn_z111_arsenal/assets/ammo_762x39.png",
-          "size": 17138
-        },
-        {
-          "path": "assets/ammo_9x19_nato.png",
-          "repo_path": "mods/vn_z111_arsenal/assets/ammo_9x19_nato.png",
-          "size": 26110
-        },
-        {
-          "path": "assets/shell_127x108.png",
-          "repo_path": "mods/vn_z111_arsenal/assets/shell_127x108.png",
-          "size": 16665
-        },
-        {
-          "path": "assets/shell_762x39.png",
-          "repo_path": "mods/vn_z111_arsenal/assets/shell_762x39.png",
-          "size": 18264
-        },
-        {
-          "path": "assets/shell_9x19_nato.png",
-          "repo_path": "mods/vn_z111_arsenal/assets/shell_9x19_nato.png",
-          "size": 27336
-        },
-        {
-          "path": "assets/vn_k50m.png",
-          "repo_path": "mods/vn_z111_arsenal/assets/vn_k50m.png",
-          "size": 18749
-        },
-        {
-          "path": "assets/vn_k50m_battle.png",
-          "repo_path": "mods/vn_z111_arsenal/assets/vn_k50m_battle.png",
-          "size": 3417
-        },
-        {
-          "path": "assets/vn_sbt12m7.png",
-          "repo_path": "mods/vn_z111_arsenal/assets/vn_sbt12m7.png",
-          "size": 18608
-        },
-        {
-          "path": "assets/vn_sbt12m7_battle.png",
-          "repo_path": "mods/vn_z111_arsenal/assets/vn_sbt12m7_battle.png",
-          "size": 4422
-        },
-        {
-          "path": "assets/vn_sn9p.png",
-          "repo_path": "mods/vn_z111_arsenal/assets/vn_sn9p.png",
-          "size": 19745
-        },
-        {
-          "path": "assets/vn_sn9p_battle.png",
-          "repo_path": "mods/vn_z111_arsenal/assets/vn_sn9p_battle.png",
-          "size": 2983
-        },
-        {
-          "path": "assets/vn_stv022.png",
-          "repo_path": "mods/vn_z111_arsenal/assets/vn_stv022.png",
-          "size": 29274
-        },
-        {
-          "path": "assets/vn_stv022_battle.png",
-          "repo_path": "mods/vn_z111_arsenal/assets/vn_stv022_battle.png",
-          "size": 3181
-        },
-        {
-          "path": "assets/vn_stv215.png",
-          "repo_path": "mods/vn_z111_arsenal/assets/vn_stv215.png",
-          "size": 19879
-        },
-        {
-          "path": "assets/vn_stv215_battle.png",
-          "repo_path": "mods/vn_z111_arsenal/assets/vn_stv215_battle.png",
-          "size": 3974
-        },
-        {
-          "path": "assets/vn_stv380.png",
-          "repo_path": "mods/vn_z111_arsenal/assets/vn_stv380.png",
-          "size": 18843
-        },
-        {
-          "path": "assets/vn_stv380_battle.png",
-          "repo_path": "mods/vn_z111_arsenal/assets/vn_stv380_battle.png",
-          "size": 3770
-        },
-        {
-          "path": "init.lua",
-          "repo_path": "mods/vn_z111_arsenal/init.lua",
-          "size": 72736
-        },
-        {
-          "path": "mod.json",
-          "repo_path": "mods/vn_z111_arsenal/mod.json",
-          "size": 648
-        },
-        {
-          "path": "sounds/vn_ammo_switch.ogg",
-          "repo_path": "mods/vn_z111_arsenal/sounds/vn_ammo_switch.ogg",
-          "size": 21704
-        },
-        {
-          "path": "sounds/vn_k50m_shot.ogg",
-          "repo_path": "mods/vn_z111_arsenal/sounds/vn_k50m_shot.ogg",
-          "size": 31691
-        },
-        {
-          "path": "sounds/vn_sbt12m7_shot.ogg",
-          "repo_path": "mods/vn_z111_arsenal/sounds/vn_sbt12m7_shot.ogg",
-          "size": 49680
-        },
-        {
-          "path": "sounds/vn_sn9p_shot.ogg",
-          "repo_path": "mods/vn_z111_arsenal/sounds/vn_sn9p_shot.ogg",
-          "size": 37893
-        },
-        {
-          "path": "sounds/vn_stv022_shot.ogg",
-          "repo_path": "mods/vn_z111_arsenal/sounds/vn_stv022_shot.ogg",
-          "size": 35800
-        },
-        {
-          "path": "sounds/vn_stv215_shot.ogg",
-          "repo_path": "mods/vn_z111_arsenal/sounds/vn_stv215_shot.ogg",
-          "size": 37548
-        },
-        {
-          "path": "sounds/vn_stv380_shot.ogg",
-          "repo_path": "mods/vn_z111_arsenal/sounds/vn_stv380_shot.ogg",
-          "size": 39967
-        }
-      ],
-      "game_version": "1.920.1.2+",
-      "icon": "assets/vn_stv380.png"
-    },
-    {
-      "id": "wasteland_caps",
-      "name": "Wasteland Caps (Legitimate Offline Caps)",
-      "version": "1.0.1",
-      "author": "VinhElysia",
-      "description": "Cross-platform progression mod for Windows PC and Android: earn and spend Caps legitimately throughout normal gameplay via pre-war bottled sodas, scavenging shops/banks/bunkers, cracking safes and stashes, defeating bandits and bosses, and completing settlement quests. Zero custom item IDs (100% save-safe).",
-      "kind": "folder",
-      "entry": "init.lua",
-      "dependencies": [],
-      "total_bytes": 42010,
-      "zip_path": "mod_packages/wasteland_caps.zip",
-      "zip_size": 21519,
-      "zip_sha256": "684ccf71b35e2dea435729aabfcb01df9451c872ca0e0ac7faf7d005b0fd5c9f",
-      "files": [
-        {
-          "path": "README.md",
-          "repo_path": "mods/wasteland_caps/README.md",
-          "size": 2474
-        },
-        {
-          "path": "icon.png",
-          "repo_path": "mods/wasteland_caps/icon.png",
-          "size": 13759
-        },
-        {
-          "path": "init.lua",
-          "repo_path": "mods/wasteland_caps/init.lua",
-          "size": 25199
-        },
-        {
-          "path": "mod.json",
-          "repo_path": "mods/wasteland_caps/mod.json",
-          "size": 578
-        }
-      ],
-      "game_version": "1.920.1.2+",
-      "icon": "icon.png"
-    },
-    {
-      "id": "wasteland_perk_overhaul",
-      "name": "Wasteland Specializations & Perk Overhaul",
-      "version": "1.2.2",
-      "author": "VinhElysia",
-      "description": "A radial hex Specialization Field-Atlas for all 126 perks: 90 vanilla and 36 custom Pack A/B specializations. Hero cap raised to Lv.150 prestige, earning 316 perk points across Lv.2-150 to unlock all 126 perks. Includes 18 linked battle perks, EN/VI dossiers, three build loadouts, rebuildable 100% safe uninstall and touch controls. Standalone; no UI framework required.",
-      "kind": "folder",
-      "entry": "init.lua",
-      "dependencies": [],
-      "total_bytes": 1988618,
-      "zip_path": "mod_packages/wasteland_perk_overhaul.zip",
-      "zip_size": 1782156,
-      "zip_sha256": "1a0004120973e95d708fbb5172200f21ae0cdd3547960c8e4326fab0ed781819",
-      "files": [
-        {
-          "path": "README.md",
-          "repo_path": "mods/wasteland_perk_overhaul/README.md",
-          "size": 5242
-        },
-        {
-          "path": "assets/perks/default_image.png",
-          "repo_path": "mods/wasteland_perk_overhaul/assets/perks/default_image.png",
-          "size": 7726
-        },
-        {
-          "path": "assets/perks/ny_speed_winter.png",
-          "repo_path": "mods/wasteland_perk_overhaul/assets/perks/ny_speed_winter.png",
-          "size": 26972
-        },
-        {
-          "path": "assets/perks/wpo_ambush_marksman.png",
-          "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_ambush_marksman.png",
-          "size": 14070
-        },
-        {
-          "path": "assets/perks/wpo_ammo_scavenger.png",
-          "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_ammo_scavenger.png",
-          "size": 17233
-        },
-        {
-          "path": "assets/perks/wpo_apex_hunter.png",
-          "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_apex_hunter.png",
-          "size": 18837
-        },
-        {
-          "path": "assets/perks/wpo_armor_piercer.png",
-          "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_armor_piercer.png",
-          "size": 15369
-        },
-        {
-          "path": "assets/perks/wpo_assembly_line.png",
-          "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_assembly_line.png",
-          "size": 15541
-        },
-        {
-          "path": "assets/perks/wpo_combat_chemist.png",
-          "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_combat_chemist.png",
-          "size": 10796
-        },
-        {
-          "path": "assets/perks/wpo_cqb_pointman.png",
-          "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_cqb_pointman.png",
-          "size": 13347
-        },
-        {
-          "path": "assets/perks/wpo_demolitions_sapper.png",
-          "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_demolitions_sapper.png",
-          "size": 13623
-        },
-        {
-          "path": "assets/perks/wpo_fortified_stance.png",
-          "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_fortified_stance.png",
-          "size": 16261
-        },
-        {
-          "path": "assets/perks/wpo_fuel_alchemist.png",
-          "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_fuel_alchemist.png",
-          "size": 12701
-        },
-        {
-          "path": "assets/perks/wpo_ghost_recon.png",
-          "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_ghost_recon.png",
-          "size": 23597
-        },
-        {
-          "path": "assets/perks/wpo_juggernaut_plating.png",
-          "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_juggernaut_plating.png",
-          "size": 13372
-        },
-        {
-          "path": "assets/perks/wpo_keystone_bio_shield.png",
-          "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_keystone_bio_shield.png",
-          "size": 15725
-        },
-        {
-          "path": "assets/perks/wpo_keystone_blitz.png",
-          "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_keystone_blitz.png",
-          "size": 11761
-        },
-        {
-          "path": "assets/perks/wpo_keystone_convoy_master.png",
-          "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_keystone_convoy_master.png",
-          "size": 18014
-        },
-        {
-          "path": "assets/perks/wpo_keystone_field_surgeon.png",
-          "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_keystone_field_surgeon.png",
-          "size": 13399
-        },
-        {
-          "path": "assets/perks/wpo_keystone_gunfighter.png",
-          "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_keystone_gunfighter.png",
-          "size": 14491
-        },
-        {
-          "path": "assets/perks/wpo_keystone_master_armorer.png",
-          "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_keystone_master_armorer.png",
-          "size": 17301
-        },
-        {
-          "path": "assets/perks/wpo_keystone_tactical_rig.png",
-          "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_keystone_tactical_rig.png",
-          "size": 15748
-        },
-        {
-          "path": "assets/perks/wpo_master_botanist.png",
-          "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_master_botanist.png",
-          "size": 14106
-        },
-        {
-          "path": "assets/perks/wpo_night_polar_ranger.png",
-          "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_night_polar_ranger.png",
-          "size": 19103
-        },
-        {
-          "path": "assets/perks/wpo_overwatch_reflex.png",
-          "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_overwatch_reflex.png",
-          "size": 18764
-        },
-        {
-          "path": "assets/perks/wpo_pack_leader.png",
-          "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_pack_leader.png",
-          "size": 12814
-        },
-        {
-          "path": "assets/perks/wpo_salvage_engineer.png",
-          "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_salvage_engineer.png",
-          "size": 19218
-        },
-        {
-          "path": "assets/perks/wpo_second_wind.png",
-          "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_second_wind.png",
-          "size": 17061
-        },
-        {
-          "path": "assets/perks/wpo_shock_trooper.png",
-          "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_shock_trooper.png",
-          "size": 14164
-        },
-        {
-          "path": "assets/perks/wpo_silent_stalker.png",
-          "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_silent_stalker.png",
-          "size": 17221
-        },
-        {
-          "path": "assets/perks/wpo_smg_expert.png",
-          "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_smg_expert.png",
-          "size": 15746
-        },
-        {
-          "path": "assets/perks/wpo_suppressive_volley.png",
-          "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_suppressive_volley.png",
-          "size": 19378
-        },
-        {
-          "path": "assets/ui/default_image.png",
-          "repo_path": "mods/wasteland_perk_overhaul/assets/ui/default_image.png",
-          "size": 29963
-        },
-        {
-          "path": "assets/ui/wpo_border_keystone1.png",
-          "repo_path": "mods/wasteland_perk_overhaul/assets/ui/wpo_border_keystone1.png",
-          "size": 1059
-        },
-        {
-          "path": "assets/ui/wpo_border_keystone2.png",
-          "repo_path": "mods/wasteland_perk_overhaul/assets/ui/wpo_border_keystone2.png",
-          "size": 554
-        },
-        {
-          "path": "assets/ui/wpo_hex_core.png",
-          "repo_path": "mods/wasteland_perk_overhaul/assets/ui/wpo_hex_core.png",
-          "size": 62064
-        },
-        {
-          "path": "assets/ui/wpo_hex_t1.png",
-          "repo_path": "mods/wasteland_perk_overhaul/assets/ui/wpo_hex_t1.png",
-          "size": 47710
-        },
-        {
-          "path": "assets/ui/wpo_hex_t2.png",
-          "repo_path": "mods/wasteland_perk_overhaul/assets/ui/wpo_hex_t2.png",
-          "size": 51232
-        },
-        {
-          "path": "assets/ui/wpo_hex_t3.png",
-          "repo_path": "mods/wasteland_perk_overhaul/assets/ui/wpo_hex_t3.png",
-          "size": 53005
-        },
-        {
-          "path": "assets/ui/wpo_hex_t4.png",
-          "repo_path": "mods/wasteland_perk_overhaul/assets/ui/wpo_hex_t4.png",
-          "size": 55986
-        },
-        {
-          "path": "assets/ui/wpo_map_backdrop.jpg",
-          "repo_path": "mods/wasteland_perk_overhaul/assets/ui/wpo_map_backdrop.jpg",
-          "size": 598766
-        },
-        {
-          "path": "assets/ui/wpo_medal_keystone.png",
-          "repo_path": "mods/wasteland_perk_overhaul/assets/ui/wpo_medal_keystone.png",
-          "size": 203707
-        },
-        {
-          "path": "assets/ui/wpo_medal_keystone1.png",
-          "repo_path": "mods/wasteland_perk_overhaul/assets/ui/wpo_medal_keystone1.png",
-          "size": 78310
-        },
-        {
-          "path": "icon.png",
-          "repo_path": "mods/wasteland_perk_overhaul/icon.png",
-          "size": 24115
-        },
-        {
-          "path": "init.lua",
-          "repo_path": "mods/wasteland_perk_overhaul/init.lua",
-          "size": 5324
-        },
-        {
-          "path": "mod.json",
-          "repo_path": "mods/wasteland_perk_overhaul/mod.json",
-          "size": 651
-        },
-        {
-          "path": "wpo_data.lua",
-          "repo_path": "mods/wasteland_perk_overhaul/wpo_data.lua",
-          "size": 110529
-        },
-        {
-          "path": "wpo_logic.lua",
-          "repo_path": "mods/wasteland_perk_overhaul/wpo_logic.lua",
-          "size": 36588
-        },
-        {
-          "path": "wpo_ui.lua",
-          "repo_path": "mods/wasteland_perk_overhaul/wpo_ui.lua",
-          "size": 130354
-        }
-      ],
-      "game_version": "1.920.1.2+",
-      "icon": "icon.png"
-    },
-    {
-      "id": "wasteland_progression_rebalance",
-      "name": "Wasteland Progression & Blueprint Rebalance",
-      "version": "1.1.0",
-      "author": "VinhElysia",
-      "description": "Standalone toggleable progression, economy, crafting, and combat balance overhaul for modded wasteland arsenals: replaces early-camp finished guns with native Settlement Blueprints (recipe_*) spread across 20 story settlements from Leningrad to Irkutsk, syncs Firearms & Ammunition Workbenches (v1.6.0+), makes Workbench & Chemistry Lab upgrade costs/timers easier than vanilla grind (-35%), scales Caps Shop prices, rebalances outlier firearm & dual-ammo combat stats, tiers Combat Stimulators across mid/late medical hubs, and gates Tagilla raids to Level 45+ intentional encounters. Zero custom item IDs (100% save-safe).",
-      "kind": "folder",
-      "entry": "init.lua",
-      "dependencies": [],
-      "total_bytes": 152698,
-      "zip_path": "mod_packages/wasteland_progression_rebalance.zip",
-      "zip_size": 74262,
-      "zip_sha256": "9b6a91fac989473fd397214888459c4ae0e1f61e81c497e3d460c5493ab17dd2",
-      "files": [
-        {
-          "path": "README.md",
-          "repo_path": "mods/wasteland_progression_rebalance/README.md",
-          "size": 4570
-        },
-        {
-          "path": "icon.png",
-          "repo_path": "mods/wasteland_progression_rebalance/icon.png",
-          "size": 53607
-        },
-        {
-          "path": "init.lua",
-          "repo_path": "mods/wasteland_progression_rebalance/init.lua",
-          "size": 92817
-        },
-        {
-          "path": "mod.json",
-          "repo_path": "mods/wasteland_progression_rebalance/mod.json",
-          "size": 1704
-        }
-      ],
-      "game_version": "1.920.1.2+",
-      "icon": "icon.png"
-    },
-    {
-      "id": "world_terrain_blend",
-      "name": "World Terrain Blend",
-      "version": "1.0.2",
-      "author": "VinhElysia",
-      "description": "Eliminates square grid seams between city interiors and outer wilderness via a continuous 4-neighbor Simplex-warped GPU terrain splat shader, organic FBM city outskirts blending, and surface-matched isometric ground skirts beneath city buildings and streets.",
-      "kind": "folder",
-      "entry": "init.lua",
-      "dependencies": [],
-      "total_bytes": 173151,
-      "zip_path": "mod_packages/world_terrain_blend.zip",
-      "zip_size": 140669,
-      "zip_sha256": "af02601b6327f6a886cd7b4b4673270616a0621ea39fb291893dc1acebef8382",
-      "files": [
-        {
-          "path": "README.md",
-          "repo_path": "mods/world_terrain_blend/README.md",
-          "size": 1263
-        },
-        {
-          "path": "assets/earth_lot.png",
-          "repo_path": "mods/world_terrain_blend/assets/earth_lot.png",
-          "size": 26551
-        },
-        {
-          "path": "assets/icon.png",
-          "repo_path": "mods/world_terrain_blend/assets/icon.png",
-          "size": 20155
-        },
-        {
-          "path": "assets/moss_lot.png",
-          "repo_path": "mods/world_terrain_blend/assets/moss_lot.png",
-          "size": 27688
-        },
-        {
-          "path": "assets/road_verge.png",
-          "repo_path": "mods/world_terrain_blend/assets/road_verge.png",
-          "size": 27719
-        },
-        {
-          "path": "assets/urban_lot.png",
-          "repo_path": "mods/world_terrain_blend/assets/urban_lot.png",
-          "size": 28580
-        },
-        {
-          "path": "init.lua",
-          "repo_path": "mods/world_terrain_blend/init.lua",
-          "size": 40746
-        },
-        {
-          "path": "mod.json",
-          "repo_path": "mods/world_terrain_blend/mod.json",
-          "size": 449
-        }
-      ],
-      "game_version": "1.920.1.2+",
-      "icon": "assets/earth_lot.png"
     },
     {
       "id": "sealed_bunker",
@@ -20217,6 +19438,785 @@
       ],
       "game_version": "1.920.1.2+",
       "icon": "icon.png"
+    },
+    {
+      "id": "smart_navigator",
+      "name": "Smart Navigator (Auto Water & Shore Detour)",
+      "version": "1.1.4",
+      "author": "VinhElysia",
+      "description": "Cross-platform navigation QoL for Windows PC and Android: automatically routes land vehicles, walkers, and boats around impassable water or land via the shortest passable bridge or shoreline, with live route lines on the world map. Zero save impact.",
+      "kind": "folder",
+      "entry": "init.lua",
+      "dependencies": [],
+      "total_bytes": 65248,
+      "zip_path": "mod_packages/smart_navigator.zip",
+      "zip_size": 17392,
+      "zip_sha256": "5a36f074585cb6869e3515ccff9441acc3bcc758bd55728aeaedd5cf665f3457",
+      "files": [
+        {
+          "path": "README.md",
+          "repo_path": "mods/smart_navigator/README.md",
+          "size": 1453
+        },
+        {
+          "path": "icon.png",
+          "repo_path": "mods/smart_navigator/icon.png",
+          "size": 1664
+        },
+        {
+          "path": "init.lua",
+          "repo_path": "mods/smart_navigator/init.lua",
+          "size": 61630
+        },
+        {
+          "path": "mod.json",
+          "repo_path": "mods/smart_navigator/mod.json",
+          "size": 501
+        }
+      ],
+      "game_version": "1.920.1.2+",
+      "icon": "icon.png"
+    },
+    {
+      "id": "vietnamese_translation",
+      "name": "Vietnamese Translation (Tiếng Việt 100%)",
+      "version": "2.1.6",
+      "author": "VinhElysia",
+      "description": "Adds Tiếng Việt (Vietnamese) with a native Vietnam flag directly into Day R's Language Settings alongside genuine English and all base languages, with instant live language switching, full Vietnamese diacritic font support, 19,956+ base game strings, and 100% Vietnamese localization for Geiger LAN Co-op, Wasteland PMC Squadmate, and all companion mods.",
+      "kind": "folder",
+      "entry": "init.lua",
+      "dependencies": [],
+      "total_bytes": 3009826,
+      "zip_path": "mod_packages/vietnamese_translation.zip",
+      "zip_size": 868517,
+      "zip_sha256": "6ca8924905fd91bd96ce7e970161af7d61277b7c20f74025cbbe9b4ba9b496e8",
+      "files": [
+        {
+          "path": "README.md",
+          "repo_path": "mods/vietnamese_translation/README.md",
+          "size": 3627
+        },
+        {
+          "path": "icon.png",
+          "repo_path": "mods/vietnamese_translation/icon.png",
+          "size": 24832
+        },
+        {
+          "path": "image/lang/vi.png",
+          "repo_path": "mods/vietnamese_translation/image/lang/vi.png",
+          "size": 17260
+        },
+        {
+          "path": "init.lua",
+          "repo_path": "mods/vietnamese_translation/init.lua",
+          "size": 39102
+        },
+        {
+          "path": "mod.json",
+          "repo_path": "mods/vietnamese_translation/mod.json",
+          "size": 618
+        },
+        {
+          "path": "translations/01_menus_ui_core.json",
+          "repo_path": "mods/vietnamese_translation/translations/01_menus_ui_core.json",
+          "size": 39098
+        },
+        {
+          "path": "translations/02_survival_world.json",
+          "repo_path": "mods/vietnamese_translation/translations/02_survival_world.json",
+          "size": 48456
+        },
+        {
+          "path": "translations/03_items_core.json",
+          "repo_path": "mods/vietnamese_translation/translations/03_items_core.json",
+          "size": 21569
+        },
+        {
+          "path": "translations/04_other_mods.json",
+          "repo_path": "mods/vietnamese_translation/translations/04_other_mods.json",
+          "size": 67228
+        },
+        {
+          "path": "translations/05_survival_perks_extra.json",
+          "repo_path": "mods/vietnamese_translation/translations/05_survival_perks_extra.json",
+          "size": 5747
+        },
+        {
+          "path": "translations/06_items_full.json",
+          "repo_path": "mods/vietnamese_translation/translations/06_items_full.json",
+          "size": 228004
+        },
+        {
+          "path": "translations/07_misc_ui_full.json",
+          "repo_path": "mods/vietnamese_translation/translations/07_misc_ui_full.json",
+          "size": 303996
+        },
+        {
+          "path": "translations/08_cities_locations.json",
+          "repo_path": "mods/vietnamese_translation/translations/08_cities_locations.json",
+          "size": 83883
+        },
+        {
+          "path": "translations/09_quests_npcs.json",
+          "repo_path": "mods/vietnamese_translation/translations/09_quests_npcs.json",
+          "size": 362618
+        },
+        {
+          "path": "translations/10_story.json",
+          "repo_path": "mods/vietnamese_translation/translations/10_story.json",
+          "size": 374853
+        },
+        {
+          "path": "translations/11_random_events_a.json",
+          "repo_path": "mods/vietnamese_translation/translations/11_random_events_a.json",
+          "size": 405197
+        },
+        {
+          "path": "translations/12_random_events_b.json",
+          "repo_path": "mods/vietnamese_translation/translations/12_random_events_b.json",
+          "size": 493881
+        },
+        {
+          "path": "translations/13_random_events_c.json",
+          "repo_path": "mods/vietnamese_translation/translations/13_random_events_c.json",
+          "size": 489491
+        },
+        {
+          "path": "translations/manifest.json",
+          "repo_path": "mods/vietnamese_translation/translations/manifest.json",
+          "size": 366
+        }
+      ],
+      "game_version": "1.920.1.2+",
+      "icon": "icon.png"
+    },
+    {
+      "id": "vn_medical_and_rations",
+      "name": "Cao Sao Vang & Vietnamese Field Medicine",
+      "version": "1.0.0",
+      "author": "VinhElysia",
+      "description": "Adds Golden Star Balm (Cao Sao Vang — scarce Soviet-import find in vanilla pharmacies & hospitals + full Vietnamese apothecary stock), Berberin, Xuyen Tam Lien, Ruou Thuoc, Truong Son Trauma Kit, Banh Chung, Hai Chau Ration Bar, and Saigon Iced Lime Tea. Standalone & native Asia Expansion integration.",
+      "kind": "folder",
+      "entry": "init.lua",
+      "dependencies": [],
+      "total_bytes": 308173,
+      "zip_path": "mod_packages/vn_medical_and_rations.zip",
+      "zip_size": 278686,
+      "zip_sha256": "b23313f7d549cae671649090c2aeaef8f8ce6670cb364b0a850aeaea42eb4703",
+      "files": [
+        {
+          "path": "README.md",
+          "repo_path": "mods/vn_medical_and_rations/README.md",
+          "size": 2358
+        },
+        {
+          "path": "assets/vn_med_berberin.png",
+          "repo_path": "mods/vn_medical_and_rations/assets/vn_med_berberin.png",
+          "size": 29941
+        },
+        {
+          "path": "assets/vn_med_cao_sao_vang.png",
+          "repo_path": "mods/vn_medical_and_rations/assets/vn_med_cao_sao_vang.png",
+          "size": 30932
+        },
+        {
+          "path": "assets/vn_med_field_kit.png",
+          "repo_path": "mods/vn_medical_and_rations/assets/vn_med_field_kit.png",
+          "size": 41697
+        },
+        {
+          "path": "assets/vn_med_ruou_thuoc.png",
+          "repo_path": "mods/vn_medical_and_rations/assets/vn_med_ruou_thuoc.png",
+          "size": 33660
+        },
+        {
+          "path": "assets/vn_med_xuyen_tam_lien.png",
+          "repo_path": "mods/vn_medical_and_rations/assets/vn_med_xuyen_tam_lien.png",
+          "size": 32447
+        },
+        {
+          "path": "assets/vn_rat_banh_chung.png",
+          "repo_path": "mods/vn_medical_and_rations/assets/vn_rat_banh_chung.png",
+          "size": 38871
+        },
+        {
+          "path": "assets/vn_rat_luong_kho.png",
+          "repo_path": "mods/vn_medical_and_rations/assets/vn_rat_luong_kho.png",
+          "size": 32143
+        },
+        {
+          "path": "assets/vn_rat_tra_da_chanh.png",
+          "repo_path": "mods/vn_medical_and_rations/assets/vn_rat_tra_da_chanh.png",
+          "size": 27074
+        },
+        {
+          "path": "init.lua",
+          "repo_path": "mods/vn_medical_and_rations/init.lua",
+          "size": 38393
+        },
+        {
+          "path": "mod.json",
+          "repo_path": "mods/vn_medical_and_rations/mod.json",
+          "size": 657
+        }
+      ],
+      "game_version": "1.920.1.2+",
+      "icon": "assets/vn_med_cao_sao_vang.png"
+    },
+    {
+      "id": "vn_z111_arsenal",
+      "name": "Vietnam Z111 & Resistance Arsenal",
+      "version": "1.1.1",
+      "author": "VinhElysia",
+      "description": "Adds 6 authentic Vietnamese resistance and Z111 Factory firearms (K-50M, SN-9P, STV-022, STV-215, STV-380, SBT-12M7) with custom hand-painted icons, white HUD combat silhouettes, Escape from Tarkov gunshot & magazine audio, 1-tap Dual-Ammo switching (EN/VI/RU), Workbench recipes, and seamless realistic_calibers + realistic_calibers_hardcore + asia_world_expansion compatibility.",
+      "kind": "folder",
+      "entry": "init.lua",
+      "dependencies": [],
+      "total_bytes": 597338,
+      "zip_path": "mod_packages/vn_z111_arsenal.zip",
+      "zip_size": 540913,
+      "zip_sha256": "3bfee33fe1870650345a2412aacf97080b8e07c1213f44f21e248ee04a8d81b2",
+      "files": [
+        {
+          "path": "README.md",
+          "repo_path": "mods/vn_z111_arsenal/README.md",
+          "size": 2235
+        },
+        {
+          "path": "assets/ammo_127x108.png",
+          "repo_path": "mods/vn_z111_arsenal/assets/ammo_127x108.png",
+          "size": 15078
+        },
+        {
+          "path": "assets/ammo_762x39.png",
+          "repo_path": "mods/vn_z111_arsenal/assets/ammo_762x39.png",
+          "size": 17138
+        },
+        {
+          "path": "assets/ammo_9x19_nato.png",
+          "repo_path": "mods/vn_z111_arsenal/assets/ammo_9x19_nato.png",
+          "size": 26110
+        },
+        {
+          "path": "assets/shell_127x108.png",
+          "repo_path": "mods/vn_z111_arsenal/assets/shell_127x108.png",
+          "size": 16665
+        },
+        {
+          "path": "assets/shell_762x39.png",
+          "repo_path": "mods/vn_z111_arsenal/assets/shell_762x39.png",
+          "size": 18264
+        },
+        {
+          "path": "assets/shell_9x19_nato.png",
+          "repo_path": "mods/vn_z111_arsenal/assets/shell_9x19_nato.png",
+          "size": 27336
+        },
+        {
+          "path": "assets/vn_k50m.png",
+          "repo_path": "mods/vn_z111_arsenal/assets/vn_k50m.png",
+          "size": 18749
+        },
+        {
+          "path": "assets/vn_k50m_battle.png",
+          "repo_path": "mods/vn_z111_arsenal/assets/vn_k50m_battle.png",
+          "size": 3417
+        },
+        {
+          "path": "assets/vn_sbt12m7.png",
+          "repo_path": "mods/vn_z111_arsenal/assets/vn_sbt12m7.png",
+          "size": 18608
+        },
+        {
+          "path": "assets/vn_sbt12m7_battle.png",
+          "repo_path": "mods/vn_z111_arsenal/assets/vn_sbt12m7_battle.png",
+          "size": 4422
+        },
+        {
+          "path": "assets/vn_sn9p.png",
+          "repo_path": "mods/vn_z111_arsenal/assets/vn_sn9p.png",
+          "size": 19745
+        },
+        {
+          "path": "assets/vn_sn9p_battle.png",
+          "repo_path": "mods/vn_z111_arsenal/assets/vn_sn9p_battle.png",
+          "size": 2983
+        },
+        {
+          "path": "assets/vn_stv022.png",
+          "repo_path": "mods/vn_z111_arsenal/assets/vn_stv022.png",
+          "size": 29274
+        },
+        {
+          "path": "assets/vn_stv022_battle.png",
+          "repo_path": "mods/vn_z111_arsenal/assets/vn_stv022_battle.png",
+          "size": 3181
+        },
+        {
+          "path": "assets/vn_stv215.png",
+          "repo_path": "mods/vn_z111_arsenal/assets/vn_stv215.png",
+          "size": 19879
+        },
+        {
+          "path": "assets/vn_stv215_battle.png",
+          "repo_path": "mods/vn_z111_arsenal/assets/vn_stv215_battle.png",
+          "size": 3974
+        },
+        {
+          "path": "assets/vn_stv380.png",
+          "repo_path": "mods/vn_z111_arsenal/assets/vn_stv380.png",
+          "size": 18843
+        },
+        {
+          "path": "assets/vn_stv380_battle.png",
+          "repo_path": "mods/vn_z111_arsenal/assets/vn_stv380_battle.png",
+          "size": 3770
+        },
+        {
+          "path": "init.lua",
+          "repo_path": "mods/vn_z111_arsenal/init.lua",
+          "size": 72736
+        },
+        {
+          "path": "mod.json",
+          "repo_path": "mods/vn_z111_arsenal/mod.json",
+          "size": 648
+        },
+        {
+          "path": "sounds/vn_ammo_switch.ogg",
+          "repo_path": "mods/vn_z111_arsenal/sounds/vn_ammo_switch.ogg",
+          "size": 21704
+        },
+        {
+          "path": "sounds/vn_k50m_shot.ogg",
+          "repo_path": "mods/vn_z111_arsenal/sounds/vn_k50m_shot.ogg",
+          "size": 31691
+        },
+        {
+          "path": "sounds/vn_sbt12m7_shot.ogg",
+          "repo_path": "mods/vn_z111_arsenal/sounds/vn_sbt12m7_shot.ogg",
+          "size": 49680
+        },
+        {
+          "path": "sounds/vn_sn9p_shot.ogg",
+          "repo_path": "mods/vn_z111_arsenal/sounds/vn_sn9p_shot.ogg",
+          "size": 37893
+        },
+        {
+          "path": "sounds/vn_stv022_shot.ogg",
+          "repo_path": "mods/vn_z111_arsenal/sounds/vn_stv022_shot.ogg",
+          "size": 35800
+        },
+        {
+          "path": "sounds/vn_stv215_shot.ogg",
+          "repo_path": "mods/vn_z111_arsenal/sounds/vn_stv215_shot.ogg",
+          "size": 37548
+        },
+        {
+          "path": "sounds/vn_stv380_shot.ogg",
+          "repo_path": "mods/vn_z111_arsenal/sounds/vn_stv380_shot.ogg",
+          "size": 39967
+        }
+      ],
+      "game_version": "1.920.1.2+",
+      "icon": "assets/vn_stv380.png"
+    },
+    {
+      "id": "wasteland_caps",
+      "name": "Wasteland Caps (Legitimate Offline Caps)",
+      "version": "1.0.1",
+      "author": "VinhElysia",
+      "description": "Cross-platform progression mod for Windows PC and Android: earn and spend Caps legitimately throughout normal gameplay via pre-war bottled sodas, scavenging shops/banks/bunkers, cracking safes and stashes, defeating bandits and bosses, and completing settlement quests. Zero custom item IDs (100% save-safe).",
+      "kind": "folder",
+      "entry": "init.lua",
+      "dependencies": [],
+      "total_bytes": 42010,
+      "zip_path": "mod_packages/wasteland_caps.zip",
+      "zip_size": 21519,
+      "zip_sha256": "684ccf71b35e2dea435729aabfcb01df9451c872ca0e0ac7faf7d005b0fd5c9f",
+      "files": [
+        {
+          "path": "README.md",
+          "repo_path": "mods/wasteland_caps/README.md",
+          "size": 2474
+        },
+        {
+          "path": "icon.png",
+          "repo_path": "mods/wasteland_caps/icon.png",
+          "size": 13759
+        },
+        {
+          "path": "init.lua",
+          "repo_path": "mods/wasteland_caps/init.lua",
+          "size": 25199
+        },
+        {
+          "path": "mod.json",
+          "repo_path": "mods/wasteland_caps/mod.json",
+          "size": 578
+        }
+      ],
+      "game_version": "1.920.1.2+",
+      "icon": "icon.png"
+    },
+    {
+      "id": "wasteland_perk_overhaul",
+      "name": "Wasteland Specializations & Perk Overhaul",
+      "version": "1.2.2",
+      "author": "VinhElysia",
+      "description": "A radial hex Specialization Field-Atlas for all 126 perks: 90 vanilla and 36 custom Pack A/B specializations. Hero cap raised to Lv.150 prestige, earning 316 perk points across Lv.2-150 to unlock all 126 perks. Includes 18 linked battle perks, EN/VI dossiers, three build loadouts, rebuildable 100% safe uninstall and touch controls. Standalone; no UI framework required.",
+      "kind": "folder",
+      "entry": "init.lua",
+      "dependencies": [],
+      "total_bytes": 1993744,
+      "zip_path": "mod_packages/wasteland_perk_overhaul.zip",
+      "zip_size": 1782429,
+      "zip_sha256": "fe7aac6d4b8d68ad81982302c661f622a1c2eab695b621bbe989581f1b891c93",
+      "files": [
+        {
+          "path": "README.md",
+          "repo_path": "mods/wasteland_perk_overhaul/README.md",
+          "size": 5281
+        },
+        {
+          "path": "assets/perks/default_image.png",
+          "repo_path": "mods/wasteland_perk_overhaul/assets/perks/default_image.png",
+          "size": 7726
+        },
+        {
+          "path": "assets/perks/ny_speed_winter.png",
+          "repo_path": "mods/wasteland_perk_overhaul/assets/perks/ny_speed_winter.png",
+          "size": 26972
+        },
+        {
+          "path": "assets/perks/wpo_ambush_marksman.png",
+          "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_ambush_marksman.png",
+          "size": 14070
+        },
+        {
+          "path": "assets/perks/wpo_ammo_scavenger.png",
+          "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_ammo_scavenger.png",
+          "size": 17233
+        },
+        {
+          "path": "assets/perks/wpo_apex_hunter.png",
+          "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_apex_hunter.png",
+          "size": 18837
+        },
+        {
+          "path": "assets/perks/wpo_armor_piercer.png",
+          "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_armor_piercer.png",
+          "size": 15369
+        },
+        {
+          "path": "assets/perks/wpo_assembly_line.png",
+          "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_assembly_line.png",
+          "size": 15541
+        },
+        {
+          "path": "assets/perks/wpo_combat_chemist.png",
+          "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_combat_chemist.png",
+          "size": 10796
+        },
+        {
+          "path": "assets/perks/wpo_cqb_pointman.png",
+          "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_cqb_pointman.png",
+          "size": 13347
+        },
+        {
+          "path": "assets/perks/wpo_demolitions_sapper.png",
+          "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_demolitions_sapper.png",
+          "size": 13623
+        },
+        {
+          "path": "assets/perks/wpo_fortified_stance.png",
+          "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_fortified_stance.png",
+          "size": 16261
+        },
+        {
+          "path": "assets/perks/wpo_fuel_alchemist.png",
+          "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_fuel_alchemist.png",
+          "size": 12701
+        },
+        {
+          "path": "assets/perks/wpo_ghost_recon.png",
+          "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_ghost_recon.png",
+          "size": 23597
+        },
+        {
+          "path": "assets/perks/wpo_juggernaut_plating.png",
+          "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_juggernaut_plating.png",
+          "size": 13372
+        },
+        {
+          "path": "assets/perks/wpo_keystone_bio_shield.png",
+          "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_keystone_bio_shield.png",
+          "size": 15725
+        },
+        {
+          "path": "assets/perks/wpo_keystone_blitz.png",
+          "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_keystone_blitz.png",
+          "size": 11761
+        },
+        {
+          "path": "assets/perks/wpo_keystone_convoy_master.png",
+          "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_keystone_convoy_master.png",
+          "size": 18014
+        },
+        {
+          "path": "assets/perks/wpo_keystone_field_surgeon.png",
+          "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_keystone_field_surgeon.png",
+          "size": 13399
+        },
+        {
+          "path": "assets/perks/wpo_keystone_gunfighter.png",
+          "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_keystone_gunfighter.png",
+          "size": 14491
+        },
+        {
+          "path": "assets/perks/wpo_keystone_master_armorer.png",
+          "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_keystone_master_armorer.png",
+          "size": 17301
+        },
+        {
+          "path": "assets/perks/wpo_keystone_tactical_rig.png",
+          "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_keystone_tactical_rig.png",
+          "size": 15748
+        },
+        {
+          "path": "assets/perks/wpo_master_botanist.png",
+          "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_master_botanist.png",
+          "size": 14106
+        },
+        {
+          "path": "assets/perks/wpo_night_polar_ranger.png",
+          "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_night_polar_ranger.png",
+          "size": 19103
+        },
+        {
+          "path": "assets/perks/wpo_overwatch_reflex.png",
+          "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_overwatch_reflex.png",
+          "size": 18764
+        },
+        {
+          "path": "assets/perks/wpo_pack_leader.png",
+          "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_pack_leader.png",
+          "size": 12814
+        },
+        {
+          "path": "assets/perks/wpo_salvage_engineer.png",
+          "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_salvage_engineer.png",
+          "size": 19218
+        },
+        {
+          "path": "assets/perks/wpo_second_wind.png",
+          "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_second_wind.png",
+          "size": 17061
+        },
+        {
+          "path": "assets/perks/wpo_shock_trooper.png",
+          "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_shock_trooper.png",
+          "size": 14164
+        },
+        {
+          "path": "assets/perks/wpo_silent_stalker.png",
+          "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_silent_stalker.png",
+          "size": 17221
+        },
+        {
+          "path": "assets/perks/wpo_smg_expert.png",
+          "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_smg_expert.png",
+          "size": 15746
+        },
+        {
+          "path": "assets/perks/wpo_suppressive_volley.png",
+          "repo_path": "mods/wasteland_perk_overhaul/assets/perks/wpo_suppressive_volley.png",
+          "size": 19378
+        },
+        {
+          "path": "assets/ui/default_image.png",
+          "repo_path": "mods/wasteland_perk_overhaul/assets/ui/default_image.png",
+          "size": 29963
+        },
+        {
+          "path": "assets/ui/wpo_border_keystone1.png",
+          "repo_path": "mods/wasteland_perk_overhaul/assets/ui/wpo_border_keystone1.png",
+          "size": 1059
+        },
+        {
+          "path": "assets/ui/wpo_border_keystone2.png",
+          "repo_path": "mods/wasteland_perk_overhaul/assets/ui/wpo_border_keystone2.png",
+          "size": 554
+        },
+        {
+          "path": "assets/ui/wpo_hex_core.png",
+          "repo_path": "mods/wasteland_perk_overhaul/assets/ui/wpo_hex_core.png",
+          "size": 62064
+        },
+        {
+          "path": "assets/ui/wpo_hex_t1.png",
+          "repo_path": "mods/wasteland_perk_overhaul/assets/ui/wpo_hex_t1.png",
+          "size": 47710
+        },
+        {
+          "path": "assets/ui/wpo_hex_t2.png",
+          "repo_path": "mods/wasteland_perk_overhaul/assets/ui/wpo_hex_t2.png",
+          "size": 51232
+        },
+        {
+          "path": "assets/ui/wpo_hex_t3.png",
+          "repo_path": "mods/wasteland_perk_overhaul/assets/ui/wpo_hex_t3.png",
+          "size": 53005
+        },
+        {
+          "path": "assets/ui/wpo_hex_t4.png",
+          "repo_path": "mods/wasteland_perk_overhaul/assets/ui/wpo_hex_t4.png",
+          "size": 55986
+        },
+        {
+          "path": "assets/ui/wpo_map_backdrop.jpg",
+          "repo_path": "mods/wasteland_perk_overhaul/assets/ui/wpo_map_backdrop.jpg",
+          "size": 598766
+        },
+        {
+          "path": "assets/ui/wpo_medal_keystone.png",
+          "repo_path": "mods/wasteland_perk_overhaul/assets/ui/wpo_medal_keystone.png",
+          "size": 203707
+        },
+        {
+          "path": "assets/ui/wpo_medal_keystone1.png",
+          "repo_path": "mods/wasteland_perk_overhaul/assets/ui/wpo_medal_keystone1.png",
+          "size": 78310
+        },
+        {
+          "path": "icon.png",
+          "repo_path": "mods/wasteland_perk_overhaul/icon.png",
+          "size": 24115
+        },
+        {
+          "path": "init.lua",
+          "repo_path": "mods/wasteland_perk_overhaul/init.lua",
+          "size": 5482
+        },
+        {
+          "path": "mod.json",
+          "repo_path": "mods/wasteland_perk_overhaul/mod.json",
+          "size": 663
+        },
+        {
+          "path": "wpo_data.lua",
+          "repo_path": "mods/wasteland_perk_overhaul/wpo_data.lua",
+          "size": 112299
+        },
+        {
+          "path": "wpo_logic.lua",
+          "repo_path": "mods/wasteland_perk_overhaul/wpo_logic.lua",
+          "size": 36588
+        },
+        {
+          "path": "wpo_ui.lua",
+          "repo_path": "mods/wasteland_perk_overhaul/wpo_ui.lua",
+          "size": 133501
+        }
+      ],
+      "game_version": "1.920.1.2+",
+      "icon": "icon.png"
+    },
+    {
+      "id": "wasteland_progression_rebalance",
+      "name": "Wasteland Progression & Blueprint Rebalance",
+      "version": "1.1.0",
+      "author": "VinhElysia",
+      "description": "Standalone toggleable progression, economy, crafting, and combat balance overhaul for modded wasteland arsenals: replaces early-camp finished guns with native Settlement Blueprints (recipe_*) spread across 20 story settlements from Leningrad to Irkutsk, syncs Firearms & Ammunition Workbenches (v1.6.0+), makes Workbench & Chemistry Lab upgrade costs/timers easier than vanilla grind (-35%), scales Caps Shop prices, rebalances outlier firearm & dual-ammo combat stats, tiers Combat Stimulators across mid/late medical hubs, and gates Tagilla raids to Level 45+ intentional encounters. Zero custom item IDs (100% save-safe).",
+      "kind": "folder",
+      "entry": "init.lua",
+      "dependencies": [],
+      "total_bytes": 152698,
+      "zip_path": "mod_packages/wasteland_progression_rebalance.zip",
+      "zip_size": 74262,
+      "zip_sha256": "9b6a91fac989473fd397214888459c4ae0e1f61e81c497e3d460c5493ab17dd2",
+      "files": [
+        {
+          "path": "README.md",
+          "repo_path": "mods/wasteland_progression_rebalance/README.md",
+          "size": 4570
+        },
+        {
+          "path": "icon.png",
+          "repo_path": "mods/wasteland_progression_rebalance/icon.png",
+          "size": 53607
+        },
+        {
+          "path": "init.lua",
+          "repo_path": "mods/wasteland_progression_rebalance/init.lua",
+          "size": 92817
+        },
+        {
+          "path": "mod.json",
+          "repo_path": "mods/wasteland_progression_rebalance/mod.json",
+          "size": 1704
+        }
+      ],
+      "game_version": "1.920.1.2+",
+      "icon": "icon.png"
+    },
+    {
+      "id": "world_terrain_blend",
+      "name": "World Terrain Blend",
+      "version": "1.0.2",
+      "author": "VinhElysia",
+      "description": "Eliminates square grid seams between city interiors and outer wilderness via a continuous 4-neighbor Simplex-warped GPU terrain splat shader, organic FBM city outskirts blending, and surface-matched isometric ground skirts beneath city buildings and streets.",
+      "kind": "folder",
+      "entry": "init.lua",
+      "dependencies": [],
+      "total_bytes": 174171,
+      "zip_path": "mod_packages/world_terrain_blend.zip",
+      "zip_size": 140708,
+      "zip_sha256": "0f4fd29ac7d45001fd278db51378120163b9c4a4dbb4ba68c1d54567f0370c55",
+      "files": [
+        {
+          "path": "README.md",
+          "repo_path": "mods/world_terrain_blend/README.md",
+          "size": 1263
+        },
+        {
+          "path": "assets/earth_lot.png",
+          "repo_path": "mods/world_terrain_blend/assets/earth_lot.png",
+          "size": 26551
+        },
+        {
+          "path": "assets/icon.png",
+          "repo_path": "mods/world_terrain_blend/assets/icon.png",
+          "size": 20155
+        },
+        {
+          "path": "assets/moss_lot.png",
+          "repo_path": "mods/world_terrain_blend/assets/moss_lot.png",
+          "size": 27688
+        },
+        {
+          "path": "assets/road_verge.png",
+          "repo_path": "mods/world_terrain_blend/assets/road_verge.png",
+          "size": 27719
+        },
+        {
+          "path": "assets/urban_lot.png",
+          "repo_path": "mods/world_terrain_blend/assets/urban_lot.png",
+          "size": 28580
+        },
+        {
+          "path": "init.lua",
+          "repo_path": "mods/world_terrain_blend/init.lua",
+          "size": 41766
+        },
+        {
+          "path": "mod.json",
+          "repo_path": "mods/world_terrain_blend/mod.json",
+          "size": 449
+        }
+      ],
+      "game_version": "1.920.1.2+",
+      "icon": "assets/earth_lot.png"
     }
   ]
 }

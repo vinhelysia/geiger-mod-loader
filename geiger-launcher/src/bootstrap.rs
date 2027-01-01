@@ -2965,7 +2965,7 @@ do
         return nativeBiomeMod and nativeBiomeMod.decode_biome_packed or nil
     end
 
-    local KNOWN_BIOME_BUILDS = { ["1.920.1.2"] = true, ["1.922.3.5"] = true }
+    local KNOWN_BIOME_BUILDS = { ["1.920.1.2"] = true, ["1.922.3.5"] = true, ["1.923.1.1"] = true }
     local function isBiomeV5Compatible(origFn)
         local ver = _G.CURRENT_VERSION or (type(ModAPI) == "table" and ModAPI.gameVersion)
         if type(ver) == "string" and KNOWN_BIOME_BUILDS[ver] then
@@ -10828,6 +10828,16 @@ mod tests {
         assert!(!dir.join("modloader.lu").exists());
         assert!(MODLOADER_LUA.contains("1.922.3.5"));
         assert!(MODLOADER_LUA.contains("isBiomeV5Compatible"));
+
+        fs::write(dir.join("modloader.lu"), b"stale_bytecode_1923").unwrap();
+        let ver_1923 = GameVersionInfo {
+            version: "1.923.1.1".to_string(),
+            version_code: Some(9230101),
+        };
+        write_bootstrap_files(&dir, &ver_1923).unwrap();
+        assert!(!dir.join("modloader.lu").exists());
+        assert!(MODLOADER_LUA.contains("1.923.1.1"));
+        assert!(render_config_lua(&ver_1923).contains("1.923.1.1"));
         let _ = fs::remove_dir_all(&dir);
     }
 }

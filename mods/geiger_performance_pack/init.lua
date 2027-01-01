@@ -6,7 +6,7 @@ if not ModAPI then
 end
 
 local MOD_ID = "geiger_performance_pack"
-local MOD_VERSION = "1.4.0"
+local MOD_VERSION = "1.4.1"
 local MOD_BIOME_VER = 5
 local MOD_GC_VER = 1
 local MAX_ASSET_CACHE_ENTRIES = 8192
@@ -179,6 +179,7 @@ do
     local KNOWN_BIOME_BUILDS = {
         ["1.920.1.2"] = true,
         ["1.922.3.5"] = true,
+        ["1.923.1.1"] = true,
     }
 
     local function isBiomeV5Compatible(origFn)
