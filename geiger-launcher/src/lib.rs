@@ -4,6 +4,7 @@ pub mod car;
 pub mod extract;
 pub mod i18n;
 pub mod installer;
+pub mod ios;
 pub mod lua51;
 pub mod mod_repo;
 pub mod patches;

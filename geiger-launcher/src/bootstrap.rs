@@ -148,7 +148,7 @@ settings = {
 }
 "#;
 
-const PLUGIN_OPENSSL_COMPAT_LUA: &str = r#"-- OpenSSL-compatible AES-256-CBC (PKCS#7) shim for Solar2D desktop runtime
+pub(crate) const PLUGIN_OPENSSL_COMPAT_LUA: &str = r#"-- OpenSSL-compatible AES-256-CBC (PKCS#7) shim for Solar2D desktop runtime
 -- Matches coronalabs/com.coronalabs-plugin.openssl cipher:encrypt/decrypt key/iv semantics
 -- without requiring MSVCR120.dll.
 
@@ -454,7 +454,7 @@ local unpack = table.unpack or unpack
 
 local ModAPI = {
     version = "4.0",
-    loaderRevision = "1.8.2",
+    loaderRevision = "1.8.6",
     platform = (system and system.getInfo and system.getInfo("platform")) or "unknown",
     gameVersion = "unknown",
     loadedMods = {},
@@ -1434,11 +1434,117 @@ local function installSharedAssetOverlay()
         return origFn(a1, a2, a3, a4, a5, ...)
     end
 
+    local iosAudioCache = {}
+    local iosAudioCacheCount = 0
+    local iosAudioExts = { ".m4a", ".mp3", ".wav" }
+    local isIosPlat = (ModAPI.platform == "ios")
+
+    local function tryIosCandidate(relPath, baseDir)
+        if assetType(relPath) ~= "string" then return nil, nil end
+        local checkDir = baseDir or system.ResourceDirectory
+        if checkDir ~= nil then
+            local full = origPathForFile(relPath, checkDir)
+            if isReadableFile(full) then
+                return relPath, checkDir
+            end
+        end
+        if system.DocumentsDirectory ~= nil and checkDir ~= system.DocumentsDirectory then
+            local full = origPathForFile(relPath, system.DocumentsDirectory)
+            if isReadableFile(full) then
+                return relPath, system.DocumentsDirectory
+            end
+        end
+        if system.ResourceDirectory ~= nil and checkDir ~= system.ResourceDirectory then
+            local full = origPathForFile(relPath, system.ResourceDirectory)
+            if isReadableFile(full) then
+                return relPath, system.ResourceDirectory
+            end
+        end
+        return nil, nil
+    end
+
+    local function resolveIosAudio(filename, baseDir)
+        if assetType(filename) ~= "string" then
+            return nil, nil
+        end
+        local rel, dir = resolveAsset(filename)
+        if rel then
+            if isIosPlat and string.lower(string.sub(rel, -4)) == ".ogg" then
+                local stem = string.sub(rel, 1, -5)
+                for i = 1, #iosAudioExts do
+                    local cr, cd = tryIosCandidate(stem .. iosAudioExts[i], dir)
+                    if cr then return cr, cd end
+                end
+            end
+            return rel, dir
+        end
+        if not isIosPlat then
+            return nil, nil
+        end
+        local norm = normalizeVirtualPath(filename)
+        if not norm then
+            return nil, nil
+        end
+        local cacheKey = norm .. "|" .. tostring(baseDir or "")
+        local cached = iosAudioCache[cacheKey]
+        if cached ~= nil then
+            if cached == false then return nil, nil end
+            return cached[1], cached[2]
+        end
+        if iosAudioCacheCount >= 2048 then
+            iosAudioCache = {}
+            iosAudioCacheCount = 0
+        end
+        iosAudioCacheCount = iosAudioCacheCount + 1
+
+        local lower = string.lower(norm)
+        local needsFallback = (string.sub(lower, -4) == ".ogg")
+        if not needsFallback then
+            local origFull = origPathForFile(norm, baseDir or system.ResourceDirectory)
+            needsFallback = not isReadableFile(origFull)
+        end
+        if needsFallback then
+            local stem = string.gsub(norm, "%.[%w]+$", "")
+            local stems = { stem }
+            if string.sub(string.lower(stem), 1, 14) == "sound/android/" then
+                stems[#stems + 1] = "sound/ios/" .. string.sub(stem, 15)
+            elseif string.sub(string.lower(stem), 1, 10) == "sound/ios/" then
+                stems[#stems + 1] = "sound/android/" .. string.sub(stem, 11)
+            end
+            for si = 1, #stems do
+                local st = stems[si]
+                for ei = 1, #iosAudioExts do
+                    local cr, cd = tryIosCandidate(st .. iosAudioExts[ei], baseDir)
+                    if cr then
+                        iosAudioCache[cacheKey] = { cr, cd }
+                        return cr, cd
+                    end
+                end
+            end
+        end
+        iosAudioCache[cacheKey] = false
+        return nil, nil
+    end
+
     system.pathForFile = function(filename, baseDir)
         if assetType(filename) == "string" then
             local _, _, full = resolveAsset(filename)
             if full then
                 return full
+            end
+            if isIosPlat then
+                local orig = origPathForFile(filename, baseDir)
+                if orig ~= nil then
+                    return orig
+                end
+                local tail = string.lower(string.sub(filename, -4))
+                if tail == ".ogg" or tail == ".mp3" then
+                    local rel, dir = resolveIosAudio(filename, baseDir)
+                    if rel then
+                        return origPathForFile(rel, dir)
+                    end
+                end
+                return nil
             end
         end
         return origPathForFile(filename, baseDir)
@@ -1502,7 +1608,7 @@ local function installSharedAssetOverlay()
             local origLoadSound = audio.loadSound
             audio.loadSound = function(filename, baseDir)
                 if assetType(filename) == "string" then
-                    local rel, dir = resolveAsset(filename)
+                    local rel, dir = resolveIosAudio(filename, baseDir)
                     if rel then
                         return origLoadSound(rel, dir)
                     end
@@ -1514,7 +1620,7 @@ local function installSharedAssetOverlay()
             local origLoadStream = audio.loadStream
             audio.loadStream = function(filename, baseDir)
                 if assetType(filename) == "string" then
-                    local rel, dir = resolveAsset(filename)
+                    local rel, dir = resolveIosAudio(filename, baseDir)
                     if rel then
                         return origLoadStream(rel, dir)
                     end
@@ -1523,6 +1629,11 @@ local function installSharedAssetOverlay()
             end
         end
     end
+end
+
+-- Install iOS audio redirect unconditionally so vanilla converted sounds play even when 0 mods register assets.
+if ModAPI.platform == "ios" then
+    installSharedAssetOverlay()
 end
 
 function ModAPI.registerAsset(virtualPath, relPath)
@@ -8853,7 +8964,10 @@ _G.ModAPI = ModAPI
 return ModAPI
 "##;
 
-const MAIN_LUA: &str = r#"-- Generated by dayr-launcher: CAR v1 loader + mobile plugin shims + ModLoader v2
+pub(crate) const MAIN_LUA: &str = r##"-- Generated by dayr-launcher: CAR v1 loader + mobile plugin shims + ModLoader v4.0
+if system and type(system.getInfo) == "function" and system.getInfo("platform") == "ios" then
+    _G.DAYR_OFFLINE_NO_GPGS = true
+end
 local function writeErrorLog(msg, trace)
     local line = string.format("[%s] %s\n%s\n", os.date("%Y-%m-%d %H:%M:%S"), tostring(msg), tostring(trace or ""))
     local f = io.open("dayr_pc_error.log", "a")
@@ -9049,6 +9163,92 @@ end
 
 package.preload["bit"] = function()
     return require("plugin.bit")
+end
+
+-- Pure-Lua fallback for plugin.bit when running inside arm64 iOS Simulator where legacy plugin.bit.a lacks an arm64-sim slice
+do
+    local okBit = pcall(require, "plugin.bit")
+    if not okBit then
+        package.loaded["plugin.bit"] = nil
+        package.preload["plugin.bit"] = function()
+            local function norm32(x)
+                x = math.floor(tonumber(x) or 0) % 4294967296
+                if x < 0 then x = x + 4294967296 end
+                return x
+            end
+            local function tobit(x)
+                x = norm32(x)
+                if x >= 2147483648 then x = x - 4294967296 end
+                return x
+            end
+            local function band(a, b, ...)
+                a = norm32(a)
+                b = norm32(b)
+                local res, bitval = 0, 1
+                while a > 0 and b > 0 do
+                    local ra, rb = a % 2, b % 2
+                    if ra == 1 and rb == 1 then res = res + bitval end
+                    a = (a - ra) / 2
+                    b = (b - rb) / 2
+                    bitval = bitval * 2
+                end
+                if select("#", ...) > 0 then return band(res, ...) end
+                return tobit(res)
+            end
+            local function bor(a, b, ...)
+                a = norm32(a)
+                b = norm32(b)
+                local res, bitval = 0, 1
+                while a > 0 or b > 0 do
+                    local ra, rb = a % 2, b % 2
+                    if ra == 1 or rb == 1 then res = res + bitval end
+                    a = (a - ra) / 2
+                    b = (b - rb) / 2
+                    bitval = bitval * 2
+                end
+                if select("#", ...) > 0 then return bor(res, ...) end
+                return tobit(res)
+            end
+            local function bxor(a, b, ...)
+                a = norm32(a)
+                b = norm32(b)
+                local res, bitval = 0, 1
+                while a > 0 or b > 0 do
+                    local ra, rb = a % 2, b % 2
+                    if ra ~= rb then res = res + bitval end
+                    a = (a - ra) / 2
+                    b = (b - rb) / 2
+                    bitval = bitval * 2
+                end
+                if select("#", ...) > 0 then return bxor(res, ...) end
+                return tobit(res)
+            end
+            local function bnot(a)
+                return tobit(4294967295 - norm32(a))
+            end
+            local function lshift(a, n)
+                return tobit((norm32(a) * (2 ^ (n % 32))) % 4294967296)
+            end
+            local function rshift(a, n)
+                return tobit(math.floor(norm32(a) / (2 ^ (n % 32))))
+            end
+            local function arshift(a, n)
+                n = n % 32
+                local v = tobit(a)
+                return math.floor(v / (2 ^ n))
+            end
+            return {
+                tobit = tobit,
+                band = band,
+                bor = bor,
+                bxor = bxor,
+                bnot = bnot,
+                lshift = lshift,
+                rshift = rshift,
+                arshift = arshift,
+            }
+        end
+    end
 end
 
 package.preload["plugin.openssl"] = function()
@@ -9321,7 +9521,7 @@ end
 local bootRes = entryFn()
 ModAPI._fireGameBoot()
 return bootRes
-"#;
+"##;
 
 pub fn render_android_main_lua(disable_gpgs: bool) -> String {
     let gpgs_preamble = if disable_gpgs {

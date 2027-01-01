@@ -12,7 +12,7 @@ use geiger_launcher::updater::{
     check_google_play_version, detect_version_from_source, find_newer_local_packages,
     find_pc_save_dir, prepare_pc_runtime, read_installed_version, RemoteVersionCheck,
 };
-use geiger_launcher::{android, installer, runtime};
+use geiger_launcher::{android, installer, ios, runtime};
 
 #[derive(Parser)]
 #[command(
@@ -133,6 +133,45 @@ enum Commands {
         /// Build a clean Offline No-GPGS ModLoader Base APK (no baked mods, relies on GeigerModManager app)
         #[arg(long)]
         base_only: bool,
+    },
+    /// Build an unsigned sideloadable iOS IPA from the free Android .xapk/.apk (Beta)
+    BuildIos {
+        /// Path to game .xapk or .apk
+        #[arg(long)]
+        source: PathBuf,
+        /// Output unsigned iOS IPA path
+        #[arg(long, default_value = "DayR_Geiger_iOS.ipa")]
+        out: PathBuf,
+        /// Optional path to a local Geiger-iOS-Template.ipa (auto-downloads from GitHub Releases if omitted)
+        #[arg(long)]
+        template: Option<PathBuf>,
+        /// Optional mods directory to bundle into Payload/*.app/mods/
+        #[arg(long)]
+        mods_dir: Option<PathBuf>,
+        /// Optional path to Solar2D runtime (used to precompile modloader.lu)
+        #[arg(long)]
+        solar2d_dir: Option<PathBuf>,
+        /// Disable Caps patch
+        #[arg(long)]
+        no_caps: bool,
+        /// Disable Premium unlock
+        #[arg(long)]
+        no_premium: bool,
+        /// Disable shop/licensing bypass
+        #[arg(long)]
+        no_shop_bypass: bool,
+        /// Disable BelAZ auto-grant
+        #[arg(long)]
+        no_belaz: bool,
+        /// Disable unbreakable BelAZ patch
+        #[arg(long)]
+        no_unbreakable_belaz: bool,
+        /// Allow Game Center online auth (NOT recommended when using mods)
+        #[arg(long)]
+        allow_online: bool,
+        /// Skip converting .ogg audio files to iOS-compatible .m4a/.wav
+        #[arg(long)]
+        no_audio_convert: bool,
     },
     /// Download and unpack portable Solar2D desktop runtime into <out>
     InstallRuntime {
@@ -386,6 +425,60 @@ fn main() -> Result<()> {
                 report.modules_patched,
                 report.total_modules,
                 if report.modloader_injected { "YES" } else { "NO" }
+            );
+            println!("Bundled mod files: {}", report.bundled_mods);
+            for w in &report.warnings {
+                println!("  ! WARNING: {w}");
+            }
+        }
+        Commands::BuildIos {
+            source,
+            out,
+            template,
+            mods_dir,
+            solar2d_dir,
+            no_caps,
+            no_premium,
+            no_shop_bypass,
+            no_belaz,
+            no_unbreakable_belaz,
+            allow_online,
+            no_audio_convert,
+        } => {
+            let cfg = PatchConfig {
+                desktop_mode: false,
+                caps: if no_caps { None } else { Some(2_147_483_647.0) },
+                premium: !no_premium,
+                shop_bypass: !no_shop_bypass,
+                grant_belaz: !no_belaz,
+                unbreakable_belaz: !no_unbreakable_belaz,
+                disable_gpgs: !allow_online,
+                word_size_bits: 32,
+                target: PatchTarget::Ios,
+            };
+            let report = ios::build_ios_ipa(
+                &source,
+                &out,
+                mods_dir.as_deref(),
+                template.as_deref(),
+                solar2d_dir.as_deref(),
+                cfg,
+                !no_audio_convert,
+                |_pct, msg| println!("{msg}"),
+            )?;
+            println!(
+                "Built iOS IPA: {} ({} bytes)",
+                report.output_ipa.display(),
+                report.ipa_bytes
+            );
+            println!("Game version: {}", report.version_info.version);
+            println!(
+                "CAR modules patched: {}/{}",
+                report.modules_patched, report.total_modules
+            );
+            println!(
+                "Assets written: {} | Audio converted: {} ({})",
+                report.assets_written, report.audio_converted, report.audio_backend
             );
             println!("Bundled mod files: {}", report.bundled_mods);
             for w in &report.warnings {

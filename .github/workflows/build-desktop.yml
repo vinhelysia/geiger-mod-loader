@@ -81,9 +81,9 @@ jobs:
             <key>CFBundlePackageType</key>
             <string>APPL</string>
             <key>CFBundleShortVersionString</key>
-            <string>1.8.5</string>
+            <string>1.8.6</string>
             <key>CFBundleVersion</key>
-            <string>1.8.5</string>
+            <string>1.8.6</string>
             <key>LSMinimumSystemVersion</key>
             <string>11.0</string>
             <key>NSHighResolutionCapable</key>
@@ -223,9 +223,354 @@ jobs:
             geiger-launcher/target/release/Geiger-Launcher.exe
             geiger-launcher/target/release/geiger-cli.exe
 
+  build-ios-template:
+    name: iOS arm64 Template IPA + Simulator E2E
+    runs-on: macos-latest
+    env:
+      SOLAR2D_BUILD: "3740"
+      SOLAR2D_VER: "2026.3740"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust iOS targets
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios,aarch64-apple-ios-sim
+
+      - name: Build plugin-geiger-native staticlibs (iOS device & sim)
+        run: |
+          set -euo pipefail
+          mkdir -p dist /tmp/ios_dev_libs /tmp/ios_sim_libs
+          CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_STRIP=false \
+            cargo rustc --release --manifest-path plugin-geiger-native/Cargo.toml --target aarch64-apple-ios --crate-type staticlib
+          CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_STRIP=false \
+            cargo rustc --release --manifest-path plugin-geiger-native/Cargo.toml --target aarch64-apple-ios-sim --crate-type staticlib
+          cp plugin-geiger-native/target/aarch64-apple-ios/release/libplugin_geiger_native.a /tmp/ios_dev_libs/libplugin_geiger_native.a
+          cp plugin-geiger-native/target/aarch64-apple-ios-sim/release/libplugin_geiger_native.a /tmp/ios_sim_libs/libplugin_geiger_native.a
+          (nm -gU /tmp/ios_dev_libs/libplugin_geiger_native.a 2>/dev/null || true) | grep luaopen_plugin_geiger_native
+          (nm -gU /tmp/ios_sim_libs/libplugin_geiger_native.a 2>/dev/null || true) | grep luaopen_plugin_geiger_native
+
+      - name: Download & mount Solar2D 2026.3740 macOS DMG
+        run: |
+          set -euo pipefail
+          DMG="/tmp/Solar2D-macOS-${SOLAR2D_VER}.dmg"
+          curl -fSL "https://github.com/coronalabs/corona/releases/download/${SOLAR2D_BUILD}/Solar2D-macOS-${SOLAR2D_VER}.dmg" -o "$DMG"
+          mkdir -p /tmp/solar2d_mnt
+          hdiutil attach "$DMG" -nobrowse -readonly -mountpoint /tmp/solar2d_mnt
+          CORONA_DIR="$(find /tmp/solar2d_mnt -maxdepth 1 -type d -name 'Corona-*' | head -n 1)"
+          test -d "$CORONA_DIR/Native"
+          mkdir -p "$HOME/Library/Application Support/Corona"
+          ln -sfn "$CORONA_DIR/Native" "$HOME/Library/Application Support/Corona/Native"
+          LUAC_BIN="$(find "$CORONA_DIR/Native/Corona/mac/bin" -name 'luac' | head -n 1)"
+          test -x "$LUAC_BIN"
+          echo "CORONA_DIR=$CORONA_DIR" >> "$GITHUB_ENV"
+          echo "LUAC_BIN=$LUAC_BIN" >> "$GITHUB_ENV"
+
+      - name: Download official Solar2D iOS device plugins (bit, utf8, memoryBitmap)
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/ios_plugins
+          fetch_dev() {
+            local name="$1" repo="$2" tag="$3" prefix="$4"
+            local dest="/tmp/ios_plugins/${name}"
+            mkdir -p "$dest"
+            curl -fSL "https://github.com/${repo}/releases/download/${tag}/${prefix}-iphone.tgz" -o "/tmp/ios_plugins/${name}.tgz"
+            tar -xzf "/tmp/ios_plugins/${name}.tgz" -C "$dest"
+            for lib in $(find "$dest" -type f -name '*.a' | sort); do
+              if lipo -info "$lib" | grep -q 'arm64'; then
+                cp "$lib" "/tmp/ios_dev_libs/$(basename "$lib")"
+              fi
+            done
+          }
+          fetch_dev utf8 coronalabs/com.coronalabs-plugin.utf8 v6 2020.3627
+          fetch_dev bit coronalabs/com.coronalabs-plugin.bit v5 2020.3627
+          fetch_dev memoryBitmap coronalabs/com.coronalabs-plugin.memoryBitmap v7 2020.3627
+
+      - name: Assemble Geiger iOS template Xcode project
+        run: |
+          set -euo pipefail
+          rm -rf /tmp/ios_tpl_app
+          cp -R "$CORONA_DIR/Native/Project Template/App" /tmp/ios_tpl_app
+          CORONA_SRC="/tmp/ios_tpl_app/Corona"
+          mkdir -p "$CORONA_SRC"
+
+          cat > "$CORONA_SRC/config.lua" <<'EOF'
+          local appVer = "1.923.1.1"
+          local vp = system.pathForFile("dayr_version.txt", system.ResourceDirectory)
+          if vp then
+              local f = io.open(vp, "r")
+              if f then
+                  local raw = f:read("*a")
+                  f:close()
+                  raw = raw and raw:gsub("^%s*(.-)%s*$", "%1")
+                  if raw and #raw > 0 then appVer = raw end
+              end
+          end
+          application = {
+              content = {
+                  width = 1080,
+                  height = 1920,
+                  scale = "letterbox",
+                  fps = 60,
+                  imageSuffix = {
+                      ["@2x"] = 2,
+                      ["@4x"] = 4,
+                  },
+                  shaderPrecision = "highp",
+              },
+              metadata = {
+                  appName = "Day R Survival",
+                  appVersion = appVer,
+                  appPackageId = "com.gm_shaber.dayr",
+                  mode = "release",
+                  build = "2026.3740",
+                  coronaBuild = "2026.3740",
+              },
+          }
+          EOF
+
+          cat > "$CORONA_SRC/build.settings" <<'EOF'
+          settings = {
+              orientation = {
+                  default = "portrait",
+                  supported = { "portrait", "portraitUpsideDown" },
+              },
+              iphone = {
+                  plist = {
+                      CFBundleDisplayName = "Day R Geiger",
+                      UIFileSharingEnabled = true,
+                      LSSupportsOpeningDocumentsInPlace = true,
+                      UIStatusBarHidden = true,
+                      UIRequiresFullScreen = true,
+                  },
+              },
+          }
+          EOF
+
+          cat > "$CORONA_SRC/main.lua" <<'EOF'
+          local bootPath = system.pathForFile("dayr_boot.lua", system.ResourceDirectory)
+          if bootPath then
+              local chunk, err = loadfile(bootPath)
+              if not chunk then
+                  error("Failed to compile dayr_boot.lua: " .. tostring(err))
+              end
+              return chunk()
+          end
+          display.setDefault("background", 0.08, 0.09, 0.11)
+          local txt = display.newText({
+              text = "Geiger iOS Template\n\nBuild DayR_Geiger_iOS.ipa from your Day R .xapk using Geiger Launcher (geiger-cli build-ios) and sideload the output .ipa.",
+              x = display.contentCenterX,
+              y = display.contentCenterY,
+              width = display.contentWidth - 80,
+              font = native.systemFont,
+              fontSize = 36,
+              align = "center",
+          })
+          txt:setFillColor(0.92, 0.87, 0.72)
+          EOF
+
+          PLIST="/tmp/ios_tpl_app/ios/App-Info.plist"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier com.vinhelysia.geigerdayr" "$PLIST" || /usr/libexec/PlistBuddy -c "Add :CFBundleIdentifier string com.vinhelysia.geigerdayr" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName Day R Geiger" "$PLIST" || /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string Day R Geiger" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Set :UIFileSharingEnabled true" "$PLIST" || /usr/libexec/PlistBuddy -c "Add :UIFileSharingEnabled bool true" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Set :LSSupportsOpeningDocumentsInPlace true" "$PLIST" || /usr/libexec/PlistBuddy -c "Add :LSSupportsOpeningDocumentsInPlace bool true" "$PLIST"
+
+      - name: Build unsigned arm64 Geiger-iOS-Template.ipa
+        run: |
+          set -euo pipefail
+          LINK_FLAGS=""
+          for lib in /tmp/ios_dev_libs/*.a; do
+            LINK_FLAGS="${LINK_FLAGS} -force_load ${lib}"
+          done
+          xcodebuild \
+            -project /tmp/ios_tpl_app/ios/App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath /tmp/dd_ios \
+            ARCHS=arm64 \
+            ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CORONA_CUSTOM_LDFLAGS="${LINK_FLAGS}"
+
+          BUILT_APP="$(find /tmp/dd_ios/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' | head -n 1)"
+          test -d "$BUILT_APP"
+          lipo -info "$BUILT_APP/$(basename "$BUILT_APP" .app)"
+          /usr/libexec/PlistBuddy -c "Print :UIFileSharingEnabled" "$BUILT_APP/Info.plist"
+
+          rm -rf /tmp/ipa_stage
+          mkdir -p /tmp/ipa_stage/Payload
+          cp -R "$BUILT_APP" /tmp/ipa_stage/Payload/App.app
+          rm -rf /tmp/ipa_stage/Payload/App.app/_CodeSignature
+          rm -rf /tmp/ipa_stage/Payload/App.app/AndroidResources
+          rm -f /tmp/ipa_stage/Payload/App.app/Frameworks/libplayer.a
+          (cd /tmp/ipa_stage && zip -qr "$GITHUB_WORKSPACE/dist/Geiger-iOS-Template.ipa" Payload)
+          ls -lh dist/Geiger-iOS-Template.ipa
+
+      - name: Run headless iOS Simulator E2E verification
+        run: |
+          set -euo pipefail
+          LINK_FLAGS="-force_load /tmp/ios_sim_libs/libplugin_geiger_native.a"
+          xcodebuild \
+            -project /tmp/ios_tpl_app/ios/App.xcodeproj \
+            -scheme App \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -derivedDataPath /tmp/dd_sim \
+            ARCHS=arm64 \
+            ONLY_ACTIVE_ARCH=YES \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CORONA_CUSTOM_LDFLAGS="${LINK_FLAGS}"
+
+          SIM_APP="$(find /tmp/dd_sim/Build/Products/Debug-iphonesimulator -maxdepth 1 -name '*.app' | head -n 1)"
+          test -d "$SIM_APP"
+
+          python3 - "$SIM_APP" "$LUAC_BIN" <<'PYEOF'
+          import os, re, struct, subprocess, sys, tempfile, wave, math
+
+          sim_app, luac_bin = sys.argv[1], sys.argv[2]
+          bs = open("geiger-launcher/src/bootstrap.rs", "r", encoding="utf-8").read()
+
+          def extract_raw(decl, delim):
+              m = re.search(decl + r'\s*=\s*r' + re.escape(delim) + r'"(.*?)"' + re.escape(delim) + r';', bs, re.S)
+              assert m, f"failed to extract {decl}"
+              return m.group(1)
+
+          open(os.path.join(sim_app, "dayr_boot.lua"), "w", encoding="utf-8").write(extract_raw(r"pub\(crate\) const MAIN_LUA: &str", "##"))
+          open(os.path.join(sim_app, "modloader.lua"), "w", encoding="utf-8").write(extract_raw(r"pub const MODLOADER_LUA: &str", "##"))
+          open(os.path.join(sim_app, "plugin_openssl_compat.lua"), "w", encoding="utf-8").write(extract_raw(r"pub\(crate\) const PLUGIN_OPENSSL_COMPAT_LUA: &str", "#"))
+          open(os.path.join(sim_app, "dayr_version.txt"), "w", encoding="utf-8").write("1.923.1.1")
+
+          def build_car(entries):
+              idx_size = sum(12 + ((len(n) + 4) & ~3) for n, _ in entries)
+              idx_len = 4 + idx_size
+              data_base = 12 + idx_len
+              idx_buf, data_buf = bytearray(), bytearray()
+              for name, payload in entries:
+                  nb = name.encode("utf-8")
+                  padded = (len(nb) + 4) & ~3
+                  idx_buf.extend(struct.pack("<III", 1, data_base + len(data_buf), len(nb)))
+                  idx_buf.extend(nb)
+                  idx_buf.extend(b"\x00" * (padded - len(nb)))
+                  dlen_un = 4 + len(payload)
+                  dlen_al = (dlen_un + 3) & ~3
+                  data_buf.extend(struct.pack("<III", 2, dlen_al, len(payload)))
+                  data_buf.extend(payload)
+                  data_buf.extend(b"\x00" * (dlen_al - dlen_un))
+              return bytes(b"rac\x01" + struct.pack("<III", 1, idx_len, len(entries)) + idx_buf + data_buf)
+
+          test_mod_src = 'return { value = 10, label = "vanilla" }\n'
+          main_car_src = r'''
+          local json = require("json")
+          local res = { checks = {}, allPassed = true }
+          local function check(name, ok, detail)
+              res.checks[name] = { ok = not not ok, detail = tostring(detail) }
+              if not ok then res.allPassed = false end
+          end
+          check("platform_ios", system.getInfo("platform") == "ios", system.getInfo("platform"))
+          check("offline_flag", _G.DAYR_OFFLINE_NO_GPGS == true, _G.DAYR_OFFLINE_NO_GPGS)
+          check("car_loader_active", _G.__dayr_car_loader_active == true, _G.__dayr_car_loader_active)
+          local okTm, tm = pcall(require, "lib.test_mod")
+          check("mod_hook_fired", okTm and type(tm) == "table" and tm.value == 99 and tm.hookedBy == "ios_smoke_mod", okTm and (tostring(tm.value) .. "/" .. tostring(tm.hookedBy)) or tostring(tm))
+          local okN, nat = pcall(require, "plugin.geiger_native")
+          check("native_table", okN and type(nat) == "table" and type(nat.decode_biome_packed) == "function", type(nat))
+          if okN and type(nat) == "table" then
+              check("native_version", type(nat.version()) == "string", nat.version())
+              local packed, parts = nat.decode_biome_packed("[262140,1,20,10,2,0,3,4]")
+              check("native_biome", type(packed) == "table" and #packed == 17476 and type(parts) == "table", packed and #packed)
+              local ct = nat.aes256_cbc_encrypt("hello-ios-geiger", "01234567890123456789012345678901", "abcdef0123456789")
+              check("native_aes", type(ct) == "string" and #ct == 32, ct and #ct)
+              local path, reached = nat.astar_subgrid(string.rep("\1", 64), 8, 8, "\1", 0, 0, 7, 7, 1, 500)
+              check("native_astar", reached == true and type(path) == "table" and #path >= 2, tostring(reached))
+          end
+          local okS, ssl = pcall(require, "plugin.openssl")
+          if okS and type(ssl) == "table" and type(ssl.get_cipher) == "function" then
+              local cipher = ssl.get_cipher("aes-256-cbc")
+              local pt = "dayr-ios-roundtrip-check"
+              local key, iv = "01234567890123456789012345678901", "abcdef0123456789"
+              local dec = cipher:decrypt(cipher:encrypt(pt, key, iv), key, iv)
+              check("openssl_compat_roundtrip", dec == pt, tostring(dec))
+          else
+              check("openssl_compat_roundtrip", false, tostring(ssl))
+          end
+          local okA, h = pcall(audio.loadSound, "sound/android/probe.ogg")
+          local dur = (okA and h ~= nil) and audio.getDuration(h) or nil
+          check("ios_ogg_to_m4a_redirect", okA and h ~= nil and type(dur) == "number" and dur > 100, tostring(okA) .. "/" .. tostring(h ~= nil) .. "/" .. tostring(dur))
+          if h ~= nil then pcall(audio.dispose, h) end
+          local mp3Resolved = system.pathForFile("sound/ios/probe.mp3", system.ResourceDirectory)
+          check("ios_path_for_mp3_redirect", type(mp3Resolved) == "string" and string.sub(mp3Resolved, -4) == ".m4a", tostring(mp3Resolved))
+          local outPath = system.pathForFile("geiger_ios_e2e.json", system.DocumentsDirectory)
+          if outPath then
+              local f = io.open(outPath, "wb")
+              if f then f:write(json.encode(res)); f:close() end
+          end
+          '''
+
+          with tempfile.TemporaryDirectory() as td:
+              entries = []
+              for name, src in [("main.lu", main_car_src), ("lib.test_mod.lu", test_mod_src)]:
+                  sf, lf = os.path.join(td, name + ".lua"), os.path.join(td, name)
+                  open(sf, "w", encoding="utf-8").write(src)
+                  subprocess.run([luac_bin, "-s", "-o", lf, sf], check=True)
+                  entries.append((name, open(lf, "rb").read()))
+              open(os.path.join(sim_app, "dayr_patched.car"), "wb").write(build_car(entries))
+              wav_p = os.path.join(td, "probe.wav")
+              sr = 44100; n = sr // 4
+              with wave.open(wav_p, "wb") as wf:
+                  wf.setnchannels(1); wf.setsampwidth(2); wf.setframerate(sr)
+                  wf.writeframes(b"".join(struct.pack("<h", int(12000 * math.sin(2 * math.pi * 440.0 * i / sr))) for i in range(n)))
+              os.makedirs(os.path.join(sim_app, "sound", "ios"), exist_ok=True)
+              subprocess.run(["afconvert", "-f", "m4af", "-d", "aac", wav_p, os.path.join(sim_app, "sound", "ios", "probe.m4a")], check=True)
+          PYEOF
+
+          UDID="$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          for rt, devs in sorted(json.load(sys.stdin).get("devices", {}).items(), reverse=True):
+              if "iOS" not in rt: continue
+              for d in devs:
+                  if d.get("isAvailable") and "iPhone" in d.get("name", ""):
+                      print(d["udid"]); raise SystemExit(0)
+          raise SystemExit(1)
+          ')"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" "$SIM_APP"
+          DATA_DIR="$(xcrun simctl get_app_container "$UDID" com.vinhelysia.geigerdayr data)"
+          mkdir -p "$DATA_DIR/Documents/mods/ios_smoke_mod"
+          echo '{"id":"ios_smoke_mod","name":"iOS Smoke Mod","version":"1.0.0","entry":"init.lua","enabled":true}' > "$DATA_DIR/Documents/mods/ios_smoke_mod/mod.json"
+          printf 'local ModAPI = ...\nModAPI.onModule("lib.test_mod", function(t) if type(t)=="table" then t.value=99; t.hookedBy="ios_smoke_mod" end return t end)\n' > "$DATA_DIR/Documents/mods/ios_smoke_mod/init.lua"
+          xcrun simctl launch "$UDID" com.vinhelysia.geigerdayr
+          for i in $(seq 1 25); do
+            if [ -f "$DATA_DIR/Documents/geiger_ios_e2e.json" ]; then break; fi
+            sleep 1
+          done
+          test -f "$DATA_DIR/Documents/geiger_ios_e2e.json"
+          python3 - "$DATA_DIR/Documents/geiger_ios_e2e.json" <<'PYEOF'
+          import json, sys
+          d = json.load(open(sys.argv[1]))
+          print(json.dumps(d, indent=2))
+          assert d.get("allPassed") is True, "iOS Simulator E2E check failed"
+          PYEOF
+          xcrun simctl shutdown "$UDID" || true
+
+      - name: Unmount Solar2D DMG
+        if: always()
+        run: hdiutil detach /tmp/solar2d_mnt -force || true
+
+      - name: Upload iOS template artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-template
+          path: dist/Geiger-iOS-Template.ipa
+
   publish-release:
     name: Attach Desktop Binaries to GitHub Release
-    needs: [build-macos, build-linux, build-windows]
+    needs: [build-macos, build-linux, build-windows, build-ios-template]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
@@ -241,7 +586,8 @@ jobs:
           sha256sum Geiger-Launcher.exe \
             Geiger-Launcher-macOS-universal.tar.gz \
             Geiger-Launcher-macOS-universal.dmg \
-            Geiger-Launcher-Linux-x86_64.tar.gz > SHA256SUMS.txt
+            Geiger-Launcher-Linux-x86_64.tar.gz \
+            Geiger-iOS-Template.ipa > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
       - name: Upload assets to GitHub Release
@@ -253,4 +599,5 @@ jobs:
             release_assets/Geiger-Launcher-macOS-universal.tar.gz
             release_assets/Geiger-Launcher-macOS-universal.dmg
             release_assets/Geiger-Launcher-Linux-x86_64.tar.gz
+            release_assets/Geiger-iOS-Template.ipa
             release_assets/SHA256SUMS.txt

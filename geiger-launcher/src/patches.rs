@@ -11,6 +11,7 @@ pub enum PatchTarget {
     #[default]
     PcDesktop,
     Android,
+    Ios,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -644,21 +645,28 @@ pub fn apply_patches(car: &mut CarArchive, cfg: &PatchConfig) -> Result<PatchRep
             "desktop_mode (WINDOWS=true, auth=simulator, PC keyboard/mouse, yookassa + menu fix)"
                 .to_string(),
         );
-    } else if cfg.target == PatchTarget::Android {
+    } else if matches!(cfg.target, PatchTarget::Android | PatchTarget::Ios) {
         if let Err(e) = patch_main_global_bool(&mut main_chunk.proto, "IS_SEND_INCIDENTS_TO_SERVER", false) {
-            warnings.push(format!("android incident telemetry patch skipped: {e}"));
+            warnings.push(format!("mobile incident telemetry patch skipped: {e}"));
         } else {
             touched[0] = true;
         }
         if cfg.disable_gpgs {
             if let Err(e) = patch_auth_get_platform(&mut auth_chunk.proto) {
-                warnings.push(format!("android no_gpgs auth patch skipped: {e}"));
+                warnings.push(format!("offline auth patch skipped: {e}"));
             } else {
                 touched[1] = true;
-                applied.push(
-                    "no_gpgs (Google Play Games auth disabled -> offline simulator profile)"
-                        .to_string(),
-                );
+                if cfg.target == PatchTarget::Ios {
+                    applied.push(
+                        "no_gamecenter (Game Center online auth disabled -> offline simulator profile)"
+                            .to_string(),
+                    );
+                } else {
+                    applied.push(
+                        "no_gpgs (Google Play Games auth disabled -> offline simulator profile)"
+                            .to_string(),
+                    );
+                }
             }
         }
     }

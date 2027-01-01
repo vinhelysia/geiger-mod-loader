@@ -177,28 +177,28 @@ mod dyn_sym {
     }
 }
 
-#[cfg(not(target_os = "windows"))]
+#[cfg(all(not(target_os = "windows"), not(target_os = "ios")))]
 mod dyn_sym {
     use core::ffi::{c_char, c_int, c_void};
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(target_vendor = "apple"))]
     use core::ptr;
 
     const RTLD_LAZY: c_int = 1;
     // Darwin `<dlfcn.h>` defines `RTLD_DEFAULT` as `(void *)-2`, whereas glibc/Bionic define `(void *)0`.
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     const RTLD_DEFAULT: *mut c_void = (-2isize) as *mut c_void;
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(target_vendor = "apple"))]
     const RTLD_DEFAULT: *mut c_void = ptr::null_mut();
 
-    #[cfg_attr(not(target_os = "macos"), link(name = "dl"))]
+    #[cfg_attr(not(target_vendor = "apple"), link(name = "dl"))]
     extern "C" {
         fn dlopen(filename: *const c_char, flag: c_int) -> *mut c_void;
         fn dlsym(handle: *mut c_void, symbol: *const c_char) -> *mut c_void;
     }
 
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     const FALLBACK_LUA_LIBS: &[&[u8]] = &[b"liblua.dylib\0", b"liblua.5.1.dylib\0"];
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(target_vendor = "apple"))]
     const FALLBACK_LUA_LIBS: &[&[u8]] = &[b"liblua.so\0", b"liblua5.1.so.0\0", b"liblua5.1.so\0"];
 
     pub unsafe fn resolve_lua_symbol(name_nul: &[u8]) -> Option<*mut c_void> {
@@ -219,6 +219,26 @@ mod dyn_sym {
     }
 }
 
+#[cfg(target_os = "ios")]
+mod ios_lua_sys {
+    use super::{c_char, c_double, c_int, LuaCFunction, LuaInteger, LuaState};
+
+    extern "C" {
+        pub fn lua_createtable(l: *mut LuaState, narr: c_int, nrec: c_int);
+        pub fn lua_setfield(l: *mut LuaState, idx: c_int, k: *const c_char);
+        pub fn lua_pushcclosure(l: *mut LuaState, f: LuaCFunction, n: c_int);
+        pub fn lua_pushlstring(l: *mut LuaState, s: *const c_char, len: usize);
+        pub fn lua_pushinteger(l: *mut LuaState, n: LuaInteger);
+        pub fn lua_pushnumber(l: *mut LuaState, n: c_double);
+        pub fn lua_pushboolean(l: *mut LuaState, b: c_int);
+        pub fn lua_pushnil(l: *mut LuaState);
+        pub fn lua_rawseti(l: *mut LuaState, idx: c_int, n: c_int);
+        pub fn lua_tolstring(l: *mut LuaState, idx: c_int, len: *mut usize) -> *const c_char;
+        pub fn lua_tointeger(l: *mut LuaState, idx: c_int) -> LuaInteger;
+        pub fn lua_tonumber(l: *mut LuaState, idx: c_int) -> c_double;
+    }
+}
+
 struct ApiSlot {
     state: AtomicU8, // 0 = uninit, 1 = busy, 2 = ready, 3 = failed
     val: UnsafeCell<MaybeUninit<LuaApi>>,
@@ -230,6 +250,25 @@ static API_SLOT: ApiSlot = ApiSlot {
     val: UnsafeCell::new(MaybeUninit::uninit()),
 };
 
+#[cfg(target_os = "ios")]
+unsafe fn build_lua_api() -> Option<LuaApi> {
+    Some(LuaApi {
+        lua_createtable: ios_lua_sys::lua_createtable,
+        lua_setfield: ios_lua_sys::lua_setfield,
+        lua_pushcclosure: ios_lua_sys::lua_pushcclosure,
+        lua_pushlstring: ios_lua_sys::lua_pushlstring,
+        lua_pushinteger: ios_lua_sys::lua_pushinteger,
+        lua_pushnumber: ios_lua_sys::lua_pushnumber,
+        lua_pushboolean: ios_lua_sys::lua_pushboolean,
+        lua_pushnil: ios_lua_sys::lua_pushnil,
+        lua_rawseti: ios_lua_sys::lua_rawseti,
+        lua_tolstring: ios_lua_sys::lua_tolstring,
+        lua_tointeger: ios_lua_sys::lua_tointeger,
+        lua_tonumber: ios_lua_sys::lua_tonumber,
+    })
+}
+
+#[cfg(not(target_os = "ios"))]
 unsafe fn build_lua_api() -> Option<LuaApi> {
     macro_rules! sym {
         ($s:literal) => {{

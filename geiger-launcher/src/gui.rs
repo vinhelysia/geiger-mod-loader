@@ -37,7 +37,7 @@ use geiger_launcher::updater::{
     AppUpdateCheck, PcSaveBackupEntry, RemoteVersionCheck, SavedModRef, APP_VERSION,
     GITHUB_RELEASES_URL,
 };
-use geiger_launcher::{android, installer, runtime};
+use geiger_launcher::{android, installer, ios, runtime};
 
 const BG_OBSIDIAN: Color32 = Color32::from_rgb(10, 11, 13);
 const BG_BAR: Color32 = Color32::from_rgba_premultiplied(9, 10, 12, 242);
@@ -99,6 +99,14 @@ struct LauncherConfig {
     android_no_gpgs: bool,
     #[serde(default)]
     android_bake_mods: bool,
+    #[serde(default)]
+    ios_out_ipa: String,
+    #[serde(default)]
+    ios_template_path: String,
+    #[serde(default = "default_true")]
+    ios_no_gamecenter: bool,
+    #[serde(default)]
+    ios_bake_mods: bool,
     #[serde(default)]
     language: Lang,
     no_console: bool,
@@ -256,6 +264,12 @@ fn load_or_default_config(base_dir: &Path, config_path: &Path) -> LauncherConfig
             if parsed.android_keystore.trim().is_empty() {
                 parsed.android_keystore = base_dir.join("mod_signing.p12").display().to_string();
             }
+            if parsed.ios_out_ipa.trim().is_empty() {
+                parsed.ios_out_ipa = base_dir
+                    .join("DayR_Geiger_iOS.ipa")
+                    .display()
+                    .to_string();
+            }
             return parsed;
         }
     }
@@ -275,6 +289,13 @@ fn load_or_default_config(base_dir: &Path, config_path: &Path) -> LauncherConfig
         android_modloader: true,
         android_no_gpgs: true,
         android_bake_mods: false,
+        ios_out_ipa: base_dir
+            .join("DayR_Geiger_iOS.ipa")
+            .display()
+            .to_string(),
+        ios_template_path: String::new(),
+        ios_no_gamecenter: true,
+        ios_bake_mods: false,
         language: Lang::En,
         no_console: true,
         desktop_mode: true,
@@ -1581,6 +1602,7 @@ impl LauncherApp {
         });
     }
 
+
     fn start_android_build_worker(&mut self) {
         if self.busy {
             return;
@@ -1644,6 +1666,84 @@ impl LauncherApp {
                         r.version_info.version,
                         r.bundled_mods,
                         r.apk_bytes as f64 / (1024.0 * 1024.0)
+                    )
+                })
+                .map_err(|e| format!("{e:#}"));
+            let _ = tx.send(WorkerEvent::Done(done));
+        });
+    }
+
+    fn start_ios_build_worker(&mut self) {
+        if self.busy {
+            return;
+        }
+        let mut patch_cfg = match self.build_patch_config(PatchTarget::Ios) {
+            Ok(c) => c,
+            Err(e) => {
+                self.log(format!("Patch config error: {e}"));
+                return;
+            }
+        };
+        patch_cfg.target = PatchTarget::Ios;
+        patch_cfg.disable_gpgs = self.cfg.ios_no_gamecenter;
+
+        let source = PathBuf::from(self.cfg.source_path.trim());
+        if !source.is_file() {
+            self.log("Select a valid game .xapk or .apk in Settings first.");
+            return;
+        }
+        let out_ipa = PathBuf::from(self.cfg.ios_out_ipa.trim());
+        let template_arg = if self.cfg.ios_template_path.trim().is_empty() {
+            None
+        } else {
+            Some(PathBuf::from(self.cfg.ios_template_path.trim()))
+        };
+        let rt_dir = PathBuf::from(self.cfg.runtime_dir.trim());
+        let mods_dir = runtime::resource_dir_for(&rt_dir).join("mods");
+        let mods_arg = if self.cfg.ios_bake_mods {
+            Some(mods_dir)
+        } else {
+            None
+        };
+        let solar2d_dir = if !self.cfg.solar2d_override.trim().is_empty() {
+            Some(PathBuf::from(self.cfg.solar2d_override.trim()))
+        } else if !self.cfg.solar2d_dir.trim().is_empty() {
+            Some(PathBuf::from(self.cfg.solar2d_dir.trim()))
+        } else {
+            None
+        };
+
+        self.save_config();
+        self.busy = true;
+        self.progress = 0.04;
+        self.log("Building unsigned sideloadable iOS IPA (Beta)...");
+
+        let (tx, rx) = mpsc::channel();
+        self.worker_rx = Some(rx);
+
+        thread::spawn(move || {
+            let res = ios::build_ios_ipa(
+                &source,
+                &out_ipa,
+                mods_arg.as_deref(),
+                template_arg.as_deref(),
+                solar2d_dir.as_deref(),
+                patch_cfg,
+                true,
+                |pct, msg| {
+                    let _ = tx.send(WorkerEvent::Progress(pct, msg.to_string()));
+                },
+            );
+            let done = res
+                .map(|r| {
+                    format!(
+                        "iOS IPA built: {} (v{}, {} audio via {}, {} mods bundled, {:.1} MB).",
+                        r.output_ipa.display(),
+                        r.version_info.version,
+                        r.audio_converted,
+                        r.audio_backend,
+                        r.bundled_mods,
+                        r.ipa_bytes as f64 / (1024.0 * 1024.0)
                     )
                 })
                 .map_err(|e| format!("{e:#}"));
@@ -1853,6 +1953,7 @@ impl LauncherApp {
             let _ = tx.send(WorkerEvent::Done(done));
         });
     }
+
 
     fn export_saves_zip_dialog(&mut self) {
         let Some(save_dir) = find_pc_save_dir() else {
@@ -5213,6 +5314,9 @@ impl LauncherApp {
 
     fn ui_android_tab(&mut self, ui: &mut egui::Ui) {
         let t = ui_text(self.cfg.language);
+        egui::ScrollArea::vertical()
+            .auto_shrink([false, false])
+            .show(ui, |ui| {
         ui.add_space(14.0);
         egui::Frame::new()
             .fill(BG_PANEL_GLASS)
@@ -5427,6 +5531,109 @@ impl LauncherApp {
                         open_folder(&parent);
                     }
                 });
+            });
+
+        ui.add_space(16.0);
+        egui::Frame::new()
+            .fill(BG_PANEL_GLASS)
+            .stroke(Stroke::new(1.0, BORDER_STEEL))
+            .corner_radius(CornerRadius::same(5))
+            .inner_margin(egui::Margin::same(20))
+            .show(ui, |ui| {
+                ui.set_width((ui.available_width() - 28.0).max(520.0));
+                ui.horizontal(|ui| {
+                    draw_inline_icon(ui, 20.0, UiIcon::Phone, SAND_BRIGHT);
+                    ui.add_space(8.0);
+                    ui.label(
+                        RichText::new(t.ios_header)
+                            .size(16.0)
+                            .strong()
+                            .color(SAND_BRIGHT),
+                    );
+                });
+                ui.add_space(6.0);
+                ui.separator();
+                ui.add_space(10.0);
+
+                if settings_path_row(ui, t.ios_out_ipa, &mut self.cfg.ios_out_ipa, None) {
+                    if let Some(p) = rfd::FileDialog::new()
+                        .add_filter("iOS IPA", &["ipa"])
+                        .save_file()
+                    {
+                        self.cfg.ios_out_ipa = p.display().to_string();
+                        self.save_config();
+                    }
+                }
+                ui.add_space(8.0);
+
+                if settings_path_row(
+                    ui,
+                    t.ios_template_path,
+                    &mut self.cfg.ios_template_path,
+                    None,
+                ) {
+                    if let Some(p) = rfd::FileDialog::new()
+                        .add_filter("iOS Template IPA", &["ipa"])
+                        .pick_file()
+                    {
+                        self.cfg.ios_template_path = p.display().to_string();
+                        self.save_config();
+                    }
+                }
+                ui.label(RichText::new(t.ios_template_hint).size(11.0).color(TEXT_MUTED));
+                ui.add_space(8.0);
+
+                if ui
+                    .checkbox(&mut self.cfg.ios_no_gamecenter, t.ios_cb_no_gamecenter)
+                    .changed()
+                {
+                    self.save_config();
+                }
+                if ui
+                    .checkbox(&mut self.cfg.ios_bake_mods, t.ios_cb_bake_mods)
+                    .changed()
+                {
+                    self.save_config();
+                }
+                ui.add_space(6.0);
+                ui.label(RichText::new(t.ios_hint).size(11.5).color(TEXT_MUTED));
+                ui.add_space(14.0);
+                ui.horizontal(|ui| {
+                    let can_build =
+                        !self.busy && Path::new(self.cfg.source_path.trim()).is_file();
+                    if ui
+                        .add_enabled(
+                            can_build,
+                            egui::Button::new(
+                                RichText::new(t.btn_build_ios_ipa)
+                                    .size(14.0)
+                                    .strong()
+                                    .color(SAND_BRIGHT),
+                            )
+                            .fill(Color32::from_rgb(38, 46, 58))
+                            .stroke(Stroke::new(1.0, SAND_HOVER))
+                            .min_size(Vec2::new(210.0, 40.0)),
+                        )
+                        .clicked()
+                    {
+                        self.start_ios_build_worker();
+                    }
+                    ui.add_space(12.0);
+                    if ui
+                        .add(
+                            egui::Button::new(RichText::new(t.btn_open_ipa_dir).size(13.5))
+                                .min_size(Vec2::new(150.0, 40.0)),
+                        )
+                        .clicked()
+                    {
+                        let parent = PathBuf::from(&self.cfg.ios_out_ipa)
+                            .parent()
+                            .map(|p| p.to_path_buf())
+                            .unwrap_or_else(|| self.base_dir.clone());
+                        open_folder(&parent);
+                    }
+                });
+            });
             });
     }
 
